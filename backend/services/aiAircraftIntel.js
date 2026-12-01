@@ -15,7 +15,7 @@
  */
 
 import { loadCache, saveCache } from './diskCache.js';
-import { generateJSON, aiEnabled } from './llm.js';
+import { generateJSON, aiEnabled, hasProvider } from './llm.js';
 
 // ── In-memory LRU cache ─────────────────────────────────────────────────────
 const MAX_CACHE = 2000;
@@ -219,8 +219,25 @@ async function runWorker() {
  * uncached ones for background identification. Never waits for the model:
  * newly identified aircraft carry `.aiIntel` from the next poll on.
  */
+// Background identifications per UTC day when only Gemini is available: its free
+// tier has a small daily quota shared with the threat analysis, and up to
+// 10 identifications/min would use it up and leave the analysis failing (429).
+// No cap with a self-hosted Ollama.
+const GEMINI_DAILY_BUDGET = () => {
+  const v = parseInt(process.env.AI_INTEL_DAILY_BUDGET, 10);
+  return Number.isFinite(v) && v >= 0 ? v : 200;   // 0 disables background identification
+};
+let budget = { day: '', used: 0 };
+function backgroundBudgetLeft() {
+  if (hasProvider('ollama')) return Infinity;
+  const day = new Date().toISOString().slice(0, 10);
+  if (budget.day !== day) budget = { day, used: 0 };
+  return GEMINI_DAILY_BUDGET() - budget.used;
+}
+
 export function enrichBatchWithIntel(aircraft, maxNew = 5) {
   if (!aiEnabled() || !aircraft?.length) return aircraft;
+  const budgetLeft = backgroundBudgetLeft();
 
   let queued = 0;
   const enriched = aircraft.map(ac => {
@@ -228,12 +245,13 @@ export function enrichBatchWithIntel(aircraft, maxNew = 5) {
     if (!cacheKey) return ac;
     const cached = cachedEntry(cacheKey);
     if (cached) return cached.confidence !== 'FAILED' ? { ...ac, aiIntel: cached } : ac;
-    if (queued < maxNew && !queue.has(cacheKey) && queue.size < MAX_QUEUE) {
+    if (queued < maxNew && queued < budgetLeft && !queue.has(cacheKey) && queue.size < MAX_QUEUE) {
       queue.set(cacheKey, {
         callsign: ac.callsign, icao24: ac.icao24, registration: ac.registration,
         aircraftType: ac.aircraftType, country: ac.country,
       });
       queued++;
+      if (budgetLeft !== Infinity) budget.used++;
     }
     return ac;
   });
@@ -257,5 +275,5 @@ export function getCachedIntel(entityId) {
  * Get cache stats.
  */
 export function getIntelCacheStats() {
-  return { size: intelCache.size, max: MAX_CACHE, queued: queue.size };
+  return { size: intelCache.size, max: MAX_CACHE, queued: queue.size, backgroundBudgetLeft: backgroundBudgetLeft() === Infinity ? null : backgroundBudgetLeft() };
 }

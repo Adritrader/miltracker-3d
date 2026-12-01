@@ -212,7 +212,20 @@ const DEFAULT_TIMEOUT = { ollama: 90_000, gemini: 20_000 };
 
 // ─── Public API ──────────────────────────────────────────────────────────────
 
-const stats = { lastProvider: null, lastModel: null, lastSuccessAt: null, calls: 0, failures: 0 };
+const stats = { lastProvider: null, lastModel: null, lastSuccessAt: null, calls: 0, failures: 0, lastError: null };
+
+/** Short, non-sensitive reason for /api/status (never the raw provider text). */
+function errorReason(err) {
+  const m = String(err?.message || '');
+  const http = m.match(/HTTP (\d{3})/);
+  if (http) return `HTTP ${http[1]}`;
+  if (/abort|timeout|timed out/i.test(m)) return 'timeout';
+  if (/not valid JSON|truncated/i.test(m)) return 'invalid JSON';
+  if (/fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|socket/i.test(m)) return 'network';
+  if (/No usable Gemini model/i.test(m)) return 'no usable model';
+  if (/queue full|waiting for Ollama/i.test(m)) return 'busy';
+  return 'error';
+}
 
 /**
  * Ask the first available provider for a JSON answer.
@@ -251,6 +264,7 @@ export async function generateJSON({
       return { data: out.data, provider: p, model: out.model };
     } catch (err) {
       stats.failures++;
+      stats.lastError = { provider: p, reason: errorReason(err), task: String(task).split(' ')[0], at: new Date().toISOString() };
       const msg = sanitizeGeminiError(err.message);
       errors.push(`${p}: ${msg}`);
       console.warn(`[LLM] ${task} failed on ${p}: ${msg}`);
@@ -289,5 +303,8 @@ export function getAIStatus() {
     lastProvider: stats.lastProvider,
     lastModel: stats.lastModel,
     lastSuccessAt: stats.lastSuccessAt,
+    lastError: stats.lastError,   // e.g. { provider: 'gemini', reason: 'HTTP 429', task: 'aircraft-intel' }
+    calls: stats.calls,
+    failures: stats.failures,
   };
 }
