@@ -75,6 +75,21 @@ test('alerts: one alert per syndicated story', () => {
   assert.equal(alerts[0].classifiedBy, 'rules');
 });
 
+test('zone activity counts place-level reports only, over 72 h', async () => {
+  const { analyzeLocalDanger } = await import('../services/aiDanger.js');
+  const now = new Date().toISOString();
+  const old = new Date(Date.now() - 80 * 3600_000).toISOString();
+  const news = [
+    geocodeNewsItem({ title: 'Israeli strike in Rafah', url: 'u1', publishedAt: now }),
+    geocodeNewsItem({ title: 'Israel cabinet meets on budget', url: 'u2', publishedAt: now }),   // country centroid
+    geocodeNewsItem({ title: 'Shelling in Khan Younis', url: 'u3', publishedAt: old }),          // too old
+  ];
+  const gaza = analyzeLocalDanger([], [], news).dangerZones.find(z => z.id === 'gaza');
+  assert.equal(gaza.recentReports, 1);
+  assert.ok(gaza.lastReportAt);
+  assert.ok(!/under attack/i.test(analyzeLocalDanger([], [], []).dangerZones.map(z => z.name).join(' ')));
+});
+
 test('carrier ops: never from home-port baselines, needs real evidence', () => {
   const carrier = { name: 'USS GEORGE WASHINGTON CVN-73', lat: 35.29, lon: 139.67, type: 'Carrier' };
   const nearby = { callsign: 'RCH123', icao24: 'ae07e1', aircraftType: 'C17', lat: 35.4, lon: 139.4, altitudeFt: 2000, on_ground: false };

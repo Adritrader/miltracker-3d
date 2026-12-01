@@ -351,6 +351,9 @@ const KNOWN_LOCATIONS = [
   { kw: 'nigeria', lat: 9.08, lon: 8.68 }, { kw: 'myanmar', lat: 19.15, lon: 96.12 },
 ];
 const matchPlace = createPlaceMatcher(KNOWN_LOCATIONS);
+// Country-level matches are pinned on the country centroid: fine for the news
+// layer, too coarse to count as a report inside a small conflict zone
+const COUNTRY_KW = new Set(KNOWN_LOCATIONS.slice(KNOWN_LOCATIONS.findIndex(p => p.kw === 'ukraine')).map(p => p.kw));
 
 export function geocodeNewsItem(newsItem) {
   // Title first: descriptions often mention background places ("…since the war in Ukraine")
@@ -363,5 +366,6 @@ export function geocodeNewsItem(newsItem) {
     lat: place.lat + stableJitter(seed + 'lat', 0.5),
     lon: place.lon + stableJitter(seed + 'lon', 0.5),
     geocodedFrom: place.kw,
+    geoPrecision: COUNTRY_KW.has(place.kw) ? 'country' : 'place',
   };
 }

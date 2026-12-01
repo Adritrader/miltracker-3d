@@ -33,9 +33,11 @@ const CONFLICT_ZONES = [
   { id: 'persiangulf',   name: 'Persian Gulf / Strait of Hormuz', lat: 26.50, lon: 53.00, radius: 450, severity: 'critical', color: '#ff0000' },
   { id: 'red_sea',       name: 'Red Sea (Houthi Zone)',          lat: 20.00, lon: 38.00, radius: 500, severity: 'critical', color: '#ff0000' },
   { id: 'iraq_syria',    name: 'Iraq-Syria Border Ops',          lat: 34.00, lon: 40.00, radius: 350, severity: 'high',     color: '#ff6600' },
-  // Mar 2026: Iranian missile/drone attacks on coalition bases
-  { id: 'kuwait',        name: 'Kuwait / US Base (Under Attack)', lat: 29.37, lon: 47.98, radius: 150, severity: 'critical', color: '#ff0000' },
-  { id: 'cyprus',        name: 'Cyprus (RAF Akrotiri Attacked)', lat: 34.72, lon: 33.05, radius: 120, severity: 'critical', color: '#ff0000' },
+  // Added Mar 2026 after Iranian missile/drone attacks on coalition bases. Names are
+  // neutral on purpose ("Under Attack" stayed on the map for months): current
+  // activity comes from recentReports (see analyzeLocalDanger). Last reviewed 2026-12-01.
+  { id: 'kuwait',        name: 'Kuwait / US Bases',              lat: 29.37, lon: 47.98, radius: 150, severity: 'critical', color: '#ff0000' },
+  { id: 'cyprus',        name: 'Cyprus / RAF Akrotiri',          lat: 34.72, lon: 33.05, radius: 120, severity: 'critical', color: '#ff0000' },
   { id: 'taiwan_strait', name: 'Taiwan Strait Tensions',               lat: 24.50, lon: 119.50,radius: 300, severity: 'high',     color: '#ff6600' },
   { id: 'south_cs',      name: 'South China Sea',                lat: 14.00, lon: 115.00,radius: 800, severity: 'high',     color: '#ff6600' },
   { id: 'uae_op_zone',   name: 'UAE Operational Zone',           lat: 24.50, lon: 54.50, radius: 200, severity: 'high',     color: '#ff6600' },
@@ -419,14 +421,24 @@ export function alertsFromNews(newsItems = [], context = {}) {
 }
 
 // ─── Local rule-based analysis (zones only — no alert generation) ─────────────
-export function analyzeLocalDanger(aircraft, ships, news) {
-  // Only return static danger zones for the globe overlay.
-  // Alerts are now derived exclusively from real news (see alertsFromNews).
-  return {
-    dangerZones: CONFLICT_ZONES,
-    alerts: [],
-  };
+const ZONE_WINDOW_MS = 72 * 3600_000;
 
+export function analyzeLocalDanger(aircraft, ships, news = []) {
+  // Static zones for the globe overlay, each with the number of geolocated news
+  // reports inside it over the last 72 h, so the map shows current evidence
+  // instead of a fixed label. Alerts come exclusively from news (alertsFromNews).
+  const since = Date.now() - ZONE_WINDOW_MS;
+  // Only reports pinned to a specific place: a country-level match sits on the
+  // country centroid ("Israel" lands inside the 80 km Gaza zone)
+  const recent = (news || []).filter(n =>
+    n.lat != null && n.lon != null && n.geoPrecision === 'place'
+    && Date.parse(n.publishedAt || n.firstSeenAt || 0) >= since);
+  const dangerZones = CONFLICT_ZONES.map(z => {
+    const inside = recent.filter(n => distKm(z.lat, z.lon, n.lat, n.lon) <= z.radius);
+    const last = inside.reduce((m, n) => Math.max(m, Date.parse(n.publishedAt || n.firstSeenAt || 0) || 0), 0);
+    return { ...z, recentReports: inside.length, lastReportAt: last ? new Date(last).toISOString() : null };
+  });
+  return { dangerZones, alerts: [] };
 }
 
 // ─── AI threat analysis (Ollama → Gemini, see llm.js) ───────────────────────────

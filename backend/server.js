@@ -183,7 +183,7 @@ function hashArr(arr) {
   ).join(',');
 }
 function hashDanger(zones, alerts) {
-  const z = (zones || []).map(z => z.id || z.label || '').join(',');
+  const z = (zones || []).map(z => `${z.id || z.label || ''}:${z.recentReports ?? ''}`).join(',');
   // Severity/position included: an AI review can change them without changing ids
   const a = (alerts || []).map(a => `${a.id || ''}:${a.severity || ''}:${a.geocodedFrom || ''}`).join(',');
   return `${z}|${a}`;
@@ -226,6 +226,15 @@ const conflictStore = buildStore(loadCache('conflicts', []), CONFLICT_TTL);
 const newsStore     = buildStore(loadCache('news',      []), NEWS_TTL);
 const dupesOnLoad = dedupeStoreByHeadline(newsStore);
 if (dupesOnLoad) console.log(`[News] Removed ${dupesOnLoad} syndicated duplicates from the cached store`);
+// Items cached by an older version were geocoded with substring matching
+// ("women" → Oman…): every news position comes from geocodeNewsItem, so redo it
+let regeocoded = 0;
+for (const [id, item] of newsStore) {
+  if (item.geoPrecision) continue;
+  newsStore.set(id, geocodeNewsItem({ ...item, lat: null, lon: null, geocodedFrom: undefined }));
+  regeocoded++;
+}
+if (regeocoded) console.log(`[News] Re-geocoded ${regeocoded} cached items`);
 
 // Load persisted AI insight (served immediately on connect, refreshed every ~30min)
 let cachedAiInsight = loadCache('ai_insight', null);

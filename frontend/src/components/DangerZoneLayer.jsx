@@ -283,7 +283,11 @@ const DangerZoneLayer = ({ viewer, dangerZones, alerts, visible }) => {
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 2e7),
           },
           label: {
-            text: zone.name.toUpperCase(),
+            // Report count = geolocated news inside the zone over 72 h (backend);
+            // older backends don't send it
+            text: zone.recentReports != null
+              ? `${zone.name.toUpperCase()}\n${zone.recentReports} REPORT${zone.recentReports === 1 ? '' : 'S'} · 72H`
+              : zone.name.toUpperCase(),
             font: 'bold 12px "Share Tech Mono", monospace',
             fillColor: col,
             outlineColor: Cesium.Color.BLACK,
