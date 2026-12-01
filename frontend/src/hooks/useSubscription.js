@@ -1,34 +1,51 @@
 /**
  * useSubscription.js — Fetches the authenticated user's subscription plan.
  *
- * Reads directly from Supabase (profiles table) using the client-side session,
- * avoiding backend roundtrips and RLS issues.
+ * Reads the plan directly from Supabase (profiles table, RLS "read own profile")
+ * using the client-side session. Whether the user is an admin (permanent Pro) is
+ * answered by the backend (/api/profile → isAdmin, from the server-only
+ * ADMIN_EMAILS variable) so the admin list is never shipped in the bundle.
  *
- * Returns: { profile, plan, isPro, loading, refresh }
+ * Returns: { profile, plan, isPro, isAdmin, loading, refresh }
  */
 
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../utils/supabaseClient.js';
+import { BACKEND } from '../utils/config.js';
 
-// Comma-separated admin emails in VITE_ADMIN_EMAILS get permanent Pro access
-const ADMIN_EMAILS = (import.meta.env.VITE_ADMIN_EMAILS || '')
-  .split(',')
-  .map(e => e.trim().toLowerCase())
-  .filter(Boolean);
+async function fetchAdminFlag() {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) return false;
+    const res = await fetch(`${BACKEND}/api/profile`, { headers: { Authorization: `Bearer ${token}` } });
+    // isAdmin also comes with a 500 (profiles table unavailable): admin access
+    // does not depend on the database
+    const body = await res.json().catch(() => null);
+    return body?.isAdmin === true;
+  } catch {
+    return false;
+  }
+}
 
 export function useSubscription(authUser) {
   const [profile, setProfile]   = useState(null);
+  const [isAdmin, setIsAdmin]   = useState(false);
   const [loading, setLoading]   = useState(false);
 
   const fetchProfile = useCallback(async (user) => {
-    if (!user || !supabase) { setProfile(null); return; }
+    if (!user || !supabase) { setProfile(null); setIsAdmin(false); return; }
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, plan, stripe_customer_id, stripe_subscription_id, stripe_price_id, subscription_status, plan_expires_at, created_at')
-        .eq('id', user.id)
-        .single();
+      const [{ data, error }, admin] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, plan, stripe_customer_id, stripe_subscription_id, stripe_price_id, subscription_status, plan_expires_at, created_at')
+          .eq('id', user.id)
+          .single(),
+        fetchAdminFlag(),
+      ]);
+      setIsAdmin(admin);
 
       if (error) {
         // Profile row may not exist yet for brand-new users — treat as free
@@ -50,8 +67,6 @@ export function useSubscription(authUser) {
   }, [authUser, fetchProfile]);
 
   const plan  = profile?.plan || 'free';
-  const isAdmin = !!authUser?.email &&
-    ADMIN_EMAILS.includes(authUser.email.toLowerCase());
   const isPro = isAdmin ||
     (plan === 'pro' && ['active', 'trialing', 'past_due'].includes(profile?.subscription_status || ''));
 

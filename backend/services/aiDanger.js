@@ -1,15 +1,15 @@
 /**
  * AI Danger Detection Service
- * 
+ *
  * 1. Rule-based local analysis (no API required)
- * 2. Google Gemini API (free: 1500 req/day with key)
- *    – Get key at: https://aistudio.google.com/app/apikey
+ * 2. LLM threat assessment via llm.js — self-hosted Ollama first, Google Gemini
+ *    as fallback (free key: https://aistudio.google.com/app/apikey)
  */
 
-import fetch from 'node-fetch';
-import { resolveGeminiModel, reportGeminiFailure, sanitizeGeminiError as sanitizeErr } from './geminiModel.js';
-
-const GEMINI_HOST = 'https://generativelanguage.googleapis.com';
+import { resolveGeminiModel } from './geminiModel.js';
+import { generateJSON, aiEnabled } from './llm.js';
+import { cleanHeadline, headlineKey, createPlaceMatcher, stableJitter } from './textUtils.js';
+import { getClassification } from './newsClassifier.js';
 
 /** Call this at startup to log the selected model immediately (see geminiModel.js). */
 export async function probeGeminiModel(key) {
@@ -131,32 +131,24 @@ const ALERT_LOCATIONS = [
   { kw: 'kashmir',          lat: 34.080, lon: 74.800 },
 ];
 
-// Deterministic jitter — same title+keyword always maps to the same offset so
-// alerts don't jump position between poll cycles.
-function stableJitter(seed, range) {
-  let h = 0x12345678;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 0x9e3779b9) | 0;
-  return ((h >>> 0) / 0xFFFFFFFF - 0.5) * range;
-}
+// Whole-word, most-specific-first matching (textUtils.createPlaceMatcher):
+// plain substring search mapped "bin Laden" to Aden and "Nigeria" to Niger.
+const matchAlertLocation = createPlaceMatcher(ALERT_LOCATIONS);
 
 /**
- * Try to assign lat/lon to an alert by keyword-matching its title + message.
- * Returns { lat, lon } or null if no match.
+ * Try to assign lat/lon to an alert by keyword-matching its title, then message.
+ * Returns { lat, lon, geocodedFrom } or null if no match.
  */
 function geocodeAlert(title = '', message = '') {
-  const text = `${title} ${message}`.toLowerCase();
-  for (const loc of ALERT_LOCATIONS) {
-    if (text.includes(loc.kw)) {
-      // Stable jitter based on title+keyword so same alert never changes position
-      const seed = title.slice(0, 40) + loc.kw;
-      return {
-        lat: loc.lat + stableJitter(seed + 'lat', 0.15),
-        lon: loc.lon + stableJitter(seed + 'lon', 0.15),
-        geocodedFrom: loc.kw,
-      };
-    }
-  }
-  return null;
+  const loc = matchAlertLocation(title) || matchAlertLocation(message);
+  if (!loc) return null;
+  // Stable jitter based on title+keyword so the same alert never changes position
+  const seed = title.slice(0, 40) + loc.kw;
+  return {
+    lat: loc.lat + stableJitter(seed + 'lat', 0.15),
+    lon: loc.lon + stableJitter(seed + 'lon', 0.15),
+    geocodedFrom: loc.kw,
+  };
 }
 
 // ── Haversine distance in km ──────────────────────────────────────────────────
@@ -170,42 +162,47 @@ export function distKm(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-// ─── Severity classification from news headline+description ──────────────────
-const CRITICAL_KW = [
-  // Generic combat
-  /\b(war|warfare|missile.?strike|airstrike|air.?strike|bomb(ing)?|explosion|blast|warhead|invasion|nuclear|hypersonic|attack(ed|s)?|naval.?battle|combat|offensive|strikes?)\b/i,
-  // Ground warfare — tanks, armor, infantry, convoys
-  /\b(tank(s)?|armou?red.?vehicle|APC|IFV|artillery|shell(ing|ed)|mortar|ground.?(offensive|assault|forces|troops|invasion)|infantry|battalion|brigade|convoy|column|mechanized|armou?r)\b/i,
-  // Casualties
-  /\b(killed|dead|casualties|fatalities|civilians.?dead|wounded|injured|mass.?casualt|death.?toll|body.?count)\b/i,
-  // Iran / Israel specific
-  /\b(ballistic.?missile|cruise.?missile|missile.?launch|missile.?barrage|missile.?salvo|missile.?attack)\b/i,
-  /\b(Iron.?Dome|David.?Sling|Arrow.?3|intercept(ed|s)?|air.?defense.?intercept)\b/i,
-  /\b(IRGC|Quds.?Force|Islamic.?Revolutionary|Hezbollah|Hamas|Islamic.?Jihad)\b/i,
-  /\b(IDF.?strike|Israeli.?airstrike|Israel.?attack|Israel.?bomb)\b/i,
-  /\b(Iran.?missile|Iran.?attack|Iran.?nuclear|Iran.?strike|Iranian.?strike)\b/i,
-  /\b(Natanz|Fordow|Bushehr|Isfahan.?nuclear|uranium.?enrichment)\b/i,
-  /\b(Houthi.?(missile|rocket|drone|attack|strike)|Ansarallah.?attack)\b/i,
-  /\b(Red.?Sea.?(attack|missile|ship.?hit)|Strait.?of.?Hormuz.?(seized|blocked|closed))\b/i,
-];
-const HIGH_KW = [
-  /\b(military|troops|deployed|warship|air.?force|navy|marines|special.?forces|fighter.?(jet|aircraft)|intercept|escalat|conflict|hostil|threat|alert|clash|incursion|provoc)\b/i,
-  /\b(IRGC|IDF|Hezbollah|Hamas|Houthi|Patriot|F-35|F-15|Su-57|drone.?strike|UAV.?attack)\b/i,
-  /\b(Iran|Israel|Gaza|Lebanon|Syria|Iraq|Yemen|Hormuz|Persian.?Gulf|Red.?Sea)\b/i,
-  // Troop movements, logistics, military operations
-  /\b(troop.?movement|reinforcement|advance|retreat|withdrawal|frontline|front.?line|counter.?offensive|siege|fortif|bunker|checkpoint|blockade|encircl)\b/i,
-  /\b(howitzer|MLRS|HIMARS|Leopard|Abrams|T-72|T-90|Bradley|Stryker|ATACMS|JDAM|GLSDB)\b/i,
-];
-const MEDIUM_KW = [
-  /\b(drill|exercise|sanction|tension|standoff|mobiliz|reinforce|dispatch|patrol|surveillance|warning|buildup)\b/i,
-];
+// ─── Severity classification from news headline (+description) ───────────────
+// "critical" means something was fired, struck, blew up or invaded. The previous
+// rules fired on words such as "war", "nuclear", "Hamas" or a country name, which
+// made 44 of 79 live alerts critical — opinion pieces and politics included.
 
-function classifySeverity(title = '', description = '') {
-  const text = `${title} ${description}`;
-  if (CRITICAL_KW.some(re => re.test(text))) return 'critical';
-  if (HIGH_KW.some(re => re.test(text)))     return 'high';
-  if (MEDIUM_KW.some(re => re.test(text)))   return 'medium';
-  return 'low';
+// Specific kinetic events
+const KINETIC_RE = /\b(air ?strikes?|missile (strikes?|attacks?|barrage|salvo|launch(es)?|fire)|ballistic missiles?|cruise missiles?|hypersonic missiles?|drone (strikes?|attacks?|swarms?)|kamikaze drones?|shaheds?|rocket (fire|attacks?|barrage)|rockets? (fired|launched)|bomb(ing|ings|ed)|shell(ing|ed)|artillery (fire|strikes?|barrage)|explosions?|blasts? (at|in|near|on|hits?|kills?|rocks?)|intercept(ed|s|ion)?|shot down|(downs?|downed) (over )?[\d,]+|invasion|invad(ed|es|ing)|ground (offensive|assault|incursion)|naval battle|sank|sunk|torpedo(ed)?)\b/i;
+// Generic attack verbs: only kinetic together with a military actor/asset or casualties
+const ATTACK_VERB_RE = /\b(attack(ed|s|ing)?|strikes?|struck|stormed|raid(ed|s)?|ambush(ed)?|fired on|opened fire)\b/i;
+const CASUALTY_RE = /\b(killed|kills|dead|deaths?|died|casualties|fatalities|wounded|injured|death toll)\b/i;
+const MILITARY_RE = /\b(military|troops|soldiers|army|navy|naval|air force|marines|warships?|destroyers?|frigates?|carriers?|submarines?|fighter jets?|jets|bombers?|drones?|uavs?|missiles?|rockets?|artillery|tanks?|idf|irgc|hezbollah|hamas|houthis?|militants?|militias?|forces|bases?|frontline|front line|brigades?|battalions?|special forces|quds force|wagner)\b/i;
+const MEDIUM_RE = /\b(drills?|exercises?|sanctions?|tensions?|standoff|mobiliz\w*|reinforce\w*|deploy(s|ed|ment)?|patrols?|surveillance|warns?|warning|buildup|escalat\w*|clash(es)?|incursions?|provocat\w*|ceasefire|hostages?|blockade|siege|nuclear)\b/i;
+const HOT_PLACE_RE = /\b(iran(ian)?s?|israel(i)?s?|gaza(ns?)?|leban(on|ese)|syrian?s?|iraq(i)?s?|yemen(i)?s?|hormuz|persian gulf|red sea|ukrain(e|ian)s?|russian?s?|kremlin|taiwan(ese)?|north korean?s?|sudan(ese)?|west bank|crimea|donbas)\b/i;
+// Commentary, explainers, politics: lower by one level / cap at medium
+const OPINION_RE = /^(opinion|analysis|explainer|editorial|commentary|podcast|watch|video|in pictures|interview|letters?)\b|\b(op-ed|opinion)\b|\?\s*$|\b(must|should) (be|end|stop|not)\b|\bunderstanding\b|\blessons\b|\bthe case (for|against)\b|^(why|how|what) /i;
+const NON_KINETIC_RE = /\b(talks|negotiat\w*|elections?|vote[sd]?|summit|diplomat\w*|meets?|meeting|visits?|budget|contracts?|procurement|lawmakers?|bill|court|trial|arrest(s|ed)?|sentenced|appoint\w*|resign\w*|nominat\w*|says he|says she)\b/i;
+
+const SPONSORED_RE = /\b(sponsored( content)?|advertorial|partner content|paid post)\b/i;
+
+const DOWNGRADE = { critical: 'high', high: 'medium', medium: 'low', low: 'low' };
+
+export function classifySeverity(title = '', description = '') {
+  const t = String(title);
+  const full = `${t} ${description || ''}`;
+  if (SPONSORED_RE.test(t)) return 'low';
+
+  // Deaths only count as conflict news with a military or conflict-zone context
+  // ("Hippo kills tourist" passed the old rules as critical)
+  const conflictContext = MILITARY_RE.test(full) || HOT_PLACE_RE.test(full);
+  const casualty = CASUALTY_RE.test(t) && conflictContext;
+
+  let level;
+  const kineticInTitle = KINETIC_RE.test(t) || (ATTACK_VERB_RE.test(t) && (MILITARY_RE.test(t) || casualty));
+  if (kineticInTitle) level = 'critical';
+  else if (casualty || MILITARY_RE.test(t) || KINETIC_RE.test(full)) level = 'high';
+  else if (MEDIUM_RE.test(t) || HOT_PLACE_RE.test(t) || MILITARY_RE.test(full)) level = 'medium';
+  else level = 'low';
+
+  if (OPINION_RE.test(t)) level = DOWNGRADE[level];
+  if (!kineticInTitle && NON_KINETIC_RE.test(t) && (level === 'critical' || level === 'high')) level = 'medium';
+  return level;
 }
 
 // ─── Cross-Reference Credibility Engine ──────────────────────────────────────
@@ -352,13 +349,38 @@ export function computeHotspots({ alerts = [], aircraft = [], ships = [], confli
  */
 export function alertsFromNews(newsItems = [], context = {}) {
   const alerts = [];
+  const seenStories = new Set();
   for (const item of newsItems) {
-    const severity = classifySeverity(item.title, item.description);
+    // Same story syndicated by many outlets → one alert
+    const storyKey = headlineKey(item.title);
+    if (storyKey) {
+      if (seenStories.has(storyKey)) continue;
+      seenStories.add(storyKey);
+    }
+
+    // LLM review (newsClassifier.js) overrides the keyword rules when available
+    const ai = getClassification(item);
+    let severity = classifySeverity(item.title, item.description);
+    if (ai) {
+      if (!ai.relevant) continue;
+      severity = ai.severity;
+      if (ai.kind === 'opinion' || ai.kind === 'analysis') severity = DOWNGRADE[severity];
+      if (ai.kind === 'politics' && severity === 'critical') severity = 'high';
+    }
     if (severity === 'low') continue; // skip low-relevance items
     const id = `news-${Buffer.from(item.url || item.title || '').toString('base64').slice(0, 24)}`;
-    const geo = (item.lat != null && item.lon != null)
-      ? { lat: item.lat, lon: item.lon }
-      : (geocodeAlert(item.title, item.description) ?? { lat: null, lon: null });
+
+    // Prefer the place the model read from context; fall back to keyword geocoding
+    const aiPlace = ai && (matchAlertLocation(ai.place) || matchAlertLocation(ai.country));
+    let geo;
+    if (aiPlace) {
+      const seed = String(item.title || '').slice(0, 40) + aiPlace.kw;
+      geo = { lat: aiPlace.lat + stableJitter(seed + 'lat', 0.15), lon: aiPlace.lon + stableJitter(seed + 'lon', 0.15), geocodedFrom: aiPlace.kw };
+    } else if (item.lat != null && item.lon != null) {
+      geo = { lat: item.lat, lon: item.lon, geocodedFrom: item.geocodedFrom };
+    } else {
+      geo = geocodeAlert(item.title, item.description) ?? { lat: null, lon: null };
+    }
     alerts.push({
       id,
       type: 'news_alert',
@@ -372,6 +394,7 @@ export function alertsFromNews(newsItems = [], context = {}) {
       lat: geo.lat,
       lon: geo.lon,
       geocodedFrom: geo.geocodedFrom || null,
+      classifiedBy: ai ? 'ai' : 'rules',
     });
   }
 
@@ -405,67 +428,82 @@ export function analyzeLocalDanger(aircraft, ships, news) {
 
 }
 
-// ─── Gemini AI analysis ────────────────────────────────────────────────────────
-export async function analyzeWithGemini(newsItems, aircraft, ships) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return null;
+// ─── AI threat analysis (Ollama → Gemini, see llm.js) ───────────────────────────
+const THREAT_LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+const THREAT_SCHEMA = {
+  type: 'object',
+  properties: {
+    threatLevel: { type: 'string', enum: THREAT_LEVELS },
+    summary: { type: 'string' },
+    hotspots: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          location: { type: 'string' },
+          lat: { type: 'number' },
+          lon: { type: 'number' },
+          reason: { type: 'string' },
+        },
+        required: ['location', 'lat', 'lon', 'reason'],
+      },
+    },
+    recommendations: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['threatLevel', 'summary', 'hotspots', 'recommendations'],
+};
 
-  const headlines = newsItems.map(n => n.title).join('\n');
+const validCoord = (lat, lon) =>
+  Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+  && !(lat === 0 && lon === 0);
+
+/**
+ * Global threat assessment from the latest headlines + a sample of live tracks.
+ * Returns null when no AI provider is configured; throws when all providers fail.
+ */
+export async function analyzeThreats(newsItems, aircraft, ships) {
+  if (!aiEnabled()) return null;
+
+  const headlines = newsItems.slice(0, 15).map(n =>
+    `- ${cleanHeadline(n.title)} (${n.source || 'unknown source'}${n.publishedAt ? `, ${String(n.publishedAt).slice(0, 16)}Z` : ''})`
+  ).join('\n');
   const acSummary = aircraft.slice(0, 10).map(a =>
-    `${a.callsign} (${a.country}) at ${Math.round(a.altitude)}m near lat:${a.lat?.toFixed(1)} lon:${a.lon?.toFixed(1)}`
-  ).join(', ');
-  const shipSummary = ships.slice(0, 5).map(s =>
-    `${s.name} (${s.flag})`
-  ).join(', ');
+    `${a.callsign || a.icao24} (${a.country || '?'}, ${a.aircraftType || 'type ?'}) near ${a.lat?.toFixed(1)},${a.lon?.toFixed(1)}`
+  ).join('; ');
+  const shipSummary = ships.filter(s => !s.isBaseline).slice(0, 5).map(s => `${s.name} (${s.flag})`).join('; ');
 
-  const prompt = `You are a military intelligence analyst AI. Analyze the following real-time data and provide a brief threat assessment.
+  const system = 'You are a careful open-source intelligence (OSINT) analyst. You only state what the provided data supports. You never invent events, numbers, places or casualties.';
+  const prompt = `Write a brief global military threat assessment from this real-time data.
 
-CURRENT NEWS HEADLINES:
-${headlines}
+LATEST NEWS HEADLINES:
+${headlines || '(none)'}
 
-ACTIVE MILITARY AIRCRAFT (sample): ${acSummary || 'No data'}
-ACTIVE WARSHIPS (sample): ${shipSummary || 'No data'}
+LIVE MILITARY AIRCRAFT (sample): ${acSummary || 'no data'}
+LIVE WARSHIPS WITH AIS (sample): ${shipSummary || 'no data'}
 
-Provide a JSON response with:
-{
-  "threatLevel": "LOW|MEDIUM|HIGH|CRITICAL",
-  "summary": "2-3 sentence geopolitical summary",
-  "hotspots": [{"location": "name", "lat": number, "lon": number, "reason": "short explanation"}],
-  "recommendations": ["watch item 1", "watch item 2"],
-  "timestamp": "ISO timestamp"
-}
+Rules:
+- threatLevel: overall level for the world right now (LOW, MEDIUM, HIGH or CRITICAL).
+- summary: 2-3 factual sentences based only on the headlines above.
+- hotspots: up to 4 places named in the headlines, with approximate coordinates of that place and a short reason.
+- recommendations: 2-3 short items to watch.
+- Aircraft/ship positions are routine unless a headline links them to an event.`;
 
-Be factual, concise, and analytical. Do not speculate beyond available data.`;
-
-  const body = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.3, maxOutputTokens: 600 },
-  };
-
-  // Discover the best available model (cached after first call)
-  const { apiVer, model } = await resolveGeminiModel(key);
-  const url = `${GEMINI_HOST}/${apiVer}/models/${model}:generateContent?key=${key}`;
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20000),
+  const { data, provider, model } = await generateJSON({
+    task: 'threat-analysis', system, prompt, schema: THREAT_SCHEMA,
+    temperature: 0.3, maxTokens: 700, timeoutMs: { ollama: 150_000 },
   });
 
-  if (!res.ok) {
-    const errTxt = await res.text();
-    // 404 = model retired → pick another next time; quota/5xx keep the choice
-    reportGeminiFailure(model, res.status);
-    throw new Error(`Gemini ${model} HTTP ${res.status}: ${sanitizeErr(errTxt.slice(0, 300))}`);
-  }
-
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const jsonMatch = text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error(`No JSON in ${model} response`);
-
-  const result = JSON.parse(jsonMatch[0]);
-  console.log(`[AI] Analysis complete — model: ${model}`);
-  return { ...result, model, source: 'gemini', timestamp: new Date().toISOString() };
+  const hotspots = (Array.isArray(data.hotspots) ? data.hotspots : [])
+    .map(h => ({ ...h, lat: Number(h.lat), lon: Number(h.lon) }))
+    .filter(h => h.location && validCoord(h.lat, h.lon))
+    .slice(0, 4);
+  return {
+    threatLevel: THREAT_LEVELS.includes(String(data.threatLevel).toUpperCase()) ? String(data.threatLevel).toUpperCase() : 'MEDIUM',
+    summary: String(data.summary || '').trim(),
+    hotspots,
+    recommendations: (Array.isArray(data.recommendations) ? data.recommendations : []).map(String).slice(0, 3),
+    model,
+    source: provider,
+    timestamp: new Date().toISOString(),
+  };
 }

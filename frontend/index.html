@@ -46,26 +46,14 @@
     ══════════════════════════════════════════════════ -->
     <title>LiveWar3D — Real-Time Military Tracking on a 3D Globe</title>
     <meta name="description" content="LiveWar3D: track military aircraft, warships and active conflict zones live on a free interactive 3D globe. Real-time OSINT — AI threat analysis, live conflict cameras, NASA FIRMS fire data, ACLED events and breaking war news updated every 30 seconds. Monitor Ukraine, Gaza, Taiwan Strait, Red Sea, Korean DMZ and more." />
-    <meta name="keywords" content="live war map, military tracking, real-time conflict map, warship tracker, military aircraft live, 3D globe war, ukraine war live, russia ukraine tracker, taiwan strait conflict, south china sea, korean dmz, red sea houthi, military intelligence, OSINT tracker, live war camera, defense tracking, military radar, conflict monitor, nato tracker, warzone live, military aircraft tracker, navy ship tracker, live conflict news, war news real time, geopolitical tracker, armed conflict map, military satellite, live drone tracker, airstrike map, explosion tracker, frontline map, battle map live, missile tracker, warship radar, air defense tracker, military flight tracker, nato military, russia military, china military, israel war, iran tracker, ukraine frontline, middle east conflict, indo-pacific military, black sea fleet, aircraft carrier tracker, military base map, defense intelligence, threat assessment, adsb military, AIS ship tracker, fire hotspot map, FIRMS nasa, ACLED conflict, GDELT news, live military intel, geopolitical risk, world war tracker, osint military, conflict zone, war tracker 2025, war tracker 2026, military news live" />
+    <!-- No meta keywords / revisit-after / coverage / distribution / target / geo.*:
+         search engines ignore them, and a 60-term keywords list looks like spam. -->
     <meta name="author" content="LiveWar3D" />
-    <meta name="copyright" content="LiveWar3D" />
     <link rel="canonical" href="https://livewar3d.com/" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
-    <meta name="googlebot" content="index, follow" />
     <meta name="google-adsense-account" content="ca-pub-6813391861469052" />
     <meta name="monetag" content="4acf7699309f1fca6a3c86dbdc38c57f" />
-    <meta name="rating" content="general" />
-    <meta name="revisit-after" content="1 day" />
-    <meta name="language" content="English" />
-    <meta name="geo.region" content="US" />
-    <meta name="geo.placename" content="Global" />
-    <meta name="category" content="News, Military, Defense, Geopolitics" />
-    <meta name="classification" content="Military Intelligence, OSINT, News" />
-    <meta name="news_keywords" content="ukraine war, russia ukraine, israel gaza, taiwan china, red sea, houthi attack, airstrike, military aircraft, warship, conflict, nato, breaking news" />
-    <meta name="subject" content="Real-time military tracking and conflict monitoring" />
-    <meta name="coverage" content="Worldwide" />
-    <meta name="distribution" content="Global" />
-    <meta name="target" content="all" />
+    <link rel="alternate" type="text/html" title="Daily conflict briefings" href="https://livewar3d.com/briefings/" />
 
     <!-- ══════════════════════════════════════════════════
          OPEN GRAPH — Facebook / Discord / WhatsApp / LinkedIn
@@ -158,7 +146,7 @@
           "name": "What is LiveWar3D?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "LiveWar3D is a free real-time OSINT platform that tracks military aircraft, warships and active conflict zones on an interactive 3D globe. It aggregates live ADS-B flight data, AIS ship positions, ACLED conflict events, NASA FIRMS fire data and breaking geopolitical news updated every 30 seconds."
+            "text": "LiveWar3D is a free real-time OSINT platform that tracks military aircraft, warships and active conflict zones on an interactive 3D globe. It combines live ADS-B flight data (updated every 30 seconds), AIS ship positions, geolocated conflict reports from the GDELT Project and ReliefWeb, NASA FIRMS satellite fire detections and breaking news from major outlets."
           }
         },
         {
@@ -174,7 +162,7 @@
           "name": "What military data does LiveWar3D show?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "LiveWar3D shows real-time positions of military aircraft (fighters, bombers, tankers, ISR platforms, patrol aircraft), warships (aircraft carriers, destroyers, frigates, submarines surface signatures), active conflict zones with ACLED event data, AI-scored danger zones, NASA FIRMS wildfire hotspots and live breaking geopolitical news."
+            "text": "LiveWar3D shows real-time positions of military aircraft that broadcast ADS-B (fighters, bombers, tankers, ISR platforms, patrol and transport aircraft), warships (live where public AIS is available, otherwise their last known home port, clearly marked), active conflict zones, geolocated conflict reports, NASA FIRMS thermal anomalies and breaking geopolitical news. Many military aircraft and ships switch transponders off, so the map shows what public networks can see."
           }
         },
         {
@@ -274,8 +262,8 @@
         <h2>What You Can Track</h2>
         <ul>
           <li><strong>Military Aircraft</strong> — Live positions of fighters, bombers, ISR aircraft, tankers, transport jets, and drones via public ADS-B transponder feeds.</li>
-          <li><strong>Warships &amp; Naval Vessels</strong> — Aircraft carriers, destroyers, frigates, and submarines tracked via public AIS transponder data.</li>
-          <li><strong>Active Conflict Zones</strong> — Colour-coded danger zones based on ACLED conflict event data covering Ukraine, Gaza, Taiwan Strait, Red Sea, and more.</li>
+          <li><strong>Warships &amp; Naval Vessels</strong> — Aircraft carriers, destroyers, frigates and other vessels: live positions from public AIS transponder data where available, otherwise their last known home port (marked as such).</li>
+          <li><strong>Active Conflict Zones</strong> — Colour-coded danger zones covering Ukraine, Gaza, Taiwan Strait, Red Sea and more, with geolocated conflict reports from the GDELT Project and ReliefWeb.</li>
           <li><strong>NASA FIRMS Fire Data</strong> — Satellite thermal anomalies from NASA's FIRMS system, updated every few hours.</li>
           <li><strong>Live War News</strong> — Geolocated breaking conflict news from the GDELT Project, pinned to the globe.</li>
           <li><strong>Live Conflict Cameras</strong> — Curated live camera feeds from active conflict regions.</li>
@@ -298,12 +286,13 @@
         <h2>Data Sources</h2>
         <p>All data is sourced exclusively from public, unclassified networks:</p>
         <ul>
-          <li>Aircraft: adsb.lol, adsb.fi (cooperative ADS-B transponder network)</li>
-          <li>Ships: public AIS transponder aggregators</li>
-          <li>News: GDELT Project (gdeltproject.org)</li>
+          <li>Aircraft: adsb.fi, adsb.lol, airplanes.live (cooperative ADS-B receiver networks)</li>
+          <li>Ships: public AIS feeds (Norwegian Coastal Administration, Finnish Digitraffic) plus a catalogue of known warships at their home ports</li>
+          <li>News: GDELT Project (gdeltproject.org) and RSS feeds from major news and defence outlets</li>
           <li>Fire data: NASA FIRMS (firms.modaps.eosdis.nasa.gov)</li>
-          <li>Conflict events: ACLED (acleddata.com)</li>
+          <li>Conflict reports: GDELT GEO and ReliefWeb (OCHA)</li>
         </ul>
+        <p><a href="/briefings/">Daily conflict briefings</a> — a short, sourced summary of each conflict zone, updated every day.</p>
 
         <h2>Free &amp; Pro Plans</h2>
         <p>LiveWar3D is free to use with full access to live aircraft and ship tracking, conflict zones, danger alerts, and breaking news. The Pro plan ($9.99/month) unlocks unlimited alerts, live conflict cameras, AI threat analysis, historical flight and voyage trails, timeline replay, and SITREP capture.</p>

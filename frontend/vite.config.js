@@ -1,9 +1,33 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import cesium from 'vite-plugin-cesium';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+// Everything prefixed VITE_ ends up in the public JavaScript bundle. A Supabase
+// service_role / sb_secret_ key there gives anyone full read/write access to the
+// database, bypassing RLS. Refuse to build with one.
+function assertPublicSupabaseKey(key = '') {
+  const fail = (what) => {
+    throw new Error([
+      `[security] VITE_SUPABASE_ANON_KEY is a Supabase ${what} key. It would be published in the bundle.`,
+      '  Use the "anon" (or "sb_publishable_…") key here; the service_role key belongs only in the',
+      '  backend (SUPABASE_SERVICE_ROLE_KEY on Railway). Rotate the leaked key in Supabase → Settings → API.',
+    ].join('\n'));
+  };
+  if (!key) return;
+  if (key.startsWith('sb_secret_')) fail('secret');
+  const parts = key.split('.');
+  if (parts.length !== 3) return;
+  let payload = null;
+  try {
+    payload = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+  } catch { /* not a JWT — nothing to check */ }
+  if (payload?.role === 'service_role') fail('service_role');
+}
+
+export default defineConfig(({ mode }) => {
+  assertPublicSupabaseKey(loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_ANON_KEY);
+  return {
   plugins: [
     react(),
     cesium(),
@@ -46,6 +70,10 @@ export default defineConfig({
           // No /api/ rule: the backend lives on another origin, where a path
           // regex never matches (and if it did it would cache /api/profile).
         ],
+        // The SPA lives only at "/" (state in query params). Without this allowlist
+        // the service worker answered EVERY navigation with index.html, so returning
+        // visitors got the app instead of a new daily briefing or a real 404 page.
+        navigateFallbackAllowlist: [/^\/(index\.html)?(\?.*)?$/],
         // Don't precache Cesium's huge static tree — it's loaded dynamically
         globIgnores: [
           '**/cesium/**',
@@ -54,6 +82,10 @@ export default defineConfig({
           // Pro-only chunk (history panel + recharts, ~420 kB): free users
           // should not download it in the service-worker precache.
           '**/HistoryPanel-*.js',
+          // Static SEO pages change daily (briefings) and are not needed offline
+          '**/briefings/**',
+          '**/conflicts/**',
+          'about.html', 'privacy.html', 'terms.html', '404.html',
         ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB
       },
@@ -93,4 +125,5 @@ export default defineConfig({
   optimizeDeps: {
     include: ['cesium', 'resium', 'react', 'react-dom', 'socket.io-client'],
   },
+};
 });

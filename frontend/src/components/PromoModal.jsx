@@ -25,7 +25,7 @@ const COMPARE = [
   { label: 'Tracked aircraft & ships',          free: '2 (account)', pro: 'Unlimited'    },
   { label: 'Country & mission filters',         free: '--',          pro: '+'            },
   { label: 'Regional activity vs 24h',          free: '--',          pro: '+'            },
-  { label: 'AI threat analysis (Gemini)',       free: '--',          pro: '+'            },
+  { label: 'AI threat analysis',       free: '--',          pro: '+'            },
   { label: 'Historical flight & ship trails',   free: '--',          pro: '+'            },
   { label: 'Timeline replay',                   free: '--',          pro: '+'            },
   { label: 'Live conflict cameras',             free: '--',          pro: '+'            },

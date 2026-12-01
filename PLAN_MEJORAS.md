@@ -1,0 +1,229 @@
+# LiveWar3D — Plan de mejoras (SEO, IA con Ollama, calidad de datos, negocio)
+
+> Creado el **2026-12-01**. Documento de trabajo: aquí se recopilan bugs, mejoras, optimizaciones e ideas de negocio, y se marca lo que se va haciendo.
+> Historial anterior: [CHECKLIST.md](CHECKLIST.md) y [AUDITORIA_2026-11.md](AUDITORIA_2026-11.md). Aquí solo se repite lo que sigue abierto y es prioritario.
+>
+> **Leyenda:** `[x]` hecho · `[ ]` pendiente · `[~]` hecho en parte · 🔴 crítico · 🟠 importante · 🟢 menor · 👤 lo tienes que hacer tú (paneles de Vercel, Cloudflare, Supabase, Railway…)
+>
+> **Cómo se ha revisado:** leyendo el código del commit `196bf2c` y consultando la web y la API de producción (`livewar3d.com` y el backend de Railway) el 2026-12-01.
+> **Nada está commiteado:** todos los cambios están en el árbol de trabajo para que los revises (ver §9).
+
+---
+
+## 0. 🚨 Acciones urgentes (antes de desplegar nada)
+
+Las tres requieren tocar paneles externos, así que no las puedo hacer yo.
+
+- [ ] 🔴👤 **Claves de Supabase en Vercel.** Detalle en `SEGURIDAD.local.md` (archivo local, fuera de git: el repositorio es público). Resumen de pasos:
+  1. Supabase → Project Settings → API → **rotar las claves**.
+  2. Vercel (Production y Preview) → `VITE_SUPABASE_ANON_KEY` = la clave **anon** (o `sb_publishable_…`), nunca la `service_role`.
+  3. Railway → `SUPABASE_SERVICE_ROLE_KEY` = la nueva `service_role` (solo en el backend).
+  4. Redeploy de los dos.
+  - [x] Protección en código: `frontend/vite.config.js` **aborta el build** si `VITE_SUPABASE_ANON_KEY` es una clave `service_role` o `sb_secret_`. ⚠️ Si la variable de Vercel no es la `anon`, **el build de Vercel fallará** (a propósito) y producción seguirá con el bundle anterior.
+- [ ] 🔴👤 **La base de datos de producción no tiene tablas.** `GET /api/status` devuelve `"database":"schema_missing"`. Falta ejecutar [backend/migrations/setup_new_project.sql](backend/migrations/setup_new_project.sql) en el SQL Editor del proyecto nuevo (pendiente desde CHECKLIST §11). Mientras tanto: no hay historial ni analíticas, los emails del newsletter se pierden y **la tabla `profiles` no existe, así que un pago en Stripe no activa Pro**.
+- [ ] 🔴👤 **Cloudflare bloquea a los buscadores de IA.** `GPTBot`, `ClaudeBot` y `PerplexityBot` reciben **403** en cualquier página, y Cloudflare antepone su `robots.txt` gestionado con `Disallow: /` para GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, Baiduspider… Todo el trabajo de `llms.txt` queda anulado. Cloudflare → *AI Crawl Control* / *Security → Bots*: desactivar "Block AI bots" y "Managed robots.txt", o permitir al menos los bots de búsqueda y cita (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Perplexity-User`, `ClaudeBot`, `Claude-SearchBot`). Si se quiere bloquear solo el entrenamiento: bloquear `GPTBot`, `CCBot`, `Google-Extended`.
+- [ ] 🟠👤 Variables nuevas antes del próximo deploy del backend: `ADMIN_EMAILS` en Railway (sustituye a `VITE_ADMIN_EMAILS`, que hay que **borrar de Vercel**; si no, el admin pierde el Pro permanente). Opcionales: ver §2.3.
+
+---
+
+## 1. SEO y tráfico
+
+### Diagnóstico
+
+- La web es una SPA con WebGL: de la home, Google indexa el `<noscript>` y las meta. Contenido indexable real: 6 páginas de conflicto + about/privacy/terms = **9 URL**. Con eso es muy difícil crecer.
+- Las páginas de conflicto decían "Updated: July 2026" y no cambiaban desde septiembre: cero frescura en un tema de actualidad.
+- Cualquier URL inexistente devolvía 200 con la app (soft 404).
+- `www.livewar3d.com` responde 200 en vez de redirigir (contenido duplicado; el `canonical` lo mitiga).
+- Bots de IA bloqueados por Cloudflare (§0).
+- Cobertura de noticias muy sesgada a Oriente Medio: hoy **0 titulares** sobre Corea o el Mar de China Meridional en 72 h (ver §3).
+
+### Hecho
+
+- [x] 🟠 **Briefings diarios** — [scripts/generate-briefings.mjs](scripts/generate-briefings.mjs). Lee la API pública del backend (noticias, alertas, aviones, barcos, FIRMS), filtra por zona con el mismo clasificador que las alertas (fuera opinión, patrocinado y temas ajenos), pide a Ollama un resumen que **solo** puede usar esos titulares (cada punto enlaza a su fuente) y escribe:
+  - bloque "Latest situation" en las 6 páginas de `/conflicts/` (entre marcadores `LIVE-BRIEF`), fecha visible y `dateModified`;
+  - `/briefings/AAAA-MM-DD.html` (incluye además la zona Irán/Golfo, que no tiene página) y el índice `/briefings/`;
+  - `sitemap.xml` regenerado con fechas reales.
+  Ventana de 24 h, o 72 h si la zona tiene menos de 3 titulares (se indica en la página). Sin Ollama (o con `--no-ai`) genera la versión "lista de titulares con fuente".
+  - **Generado ya el de hoy (2026-12-01) en modo `--no-ai`**, porque tu GPU estaba ocupada con otro proyecto. Para la versión con resúmenes: `node scripts/generate-briefings.mjs` cuando la GPU esté libre.
+- [x] 🟠 **Página 404 real**: [frontend/public/404.html](frontend/public/404.html) + `vercel.json` (las rutas que no existen devuelven 404; `/` y `/briefings/` siguen igual). La SPA solo usa `/` (comprobado: OAuth y Stripe vuelven a `/`). ⚠️ Verificar tras desplegar: `curl -I https://livewar3d.com/no-existe` → 404.
+- [x] 🟠 **Service worker (PWA) servía la app en cualquier navegación**: un visitante recurrente que abriera un briefing nuevo o una URL rota veía la SPA. Ahora solo responde con la app en `/` (`navigateFallbackAllowlist`) y las páginas estáticas ya no se precachean (precache 31 → 19 entradas).
+- [x] 🟢 `index.html`: fuera la meta `keywords` de 60 términos ("war tracker 2025"…) y `revisit-after`, `distribution`, `target`, `coverage`, `geo.*`, `rating`… Añadido enlace a `/briefings/`.
+- [x] 🟢 **Textos con datos falsos corregidos** (`index.html` FAQ/`noscript` y `llms.txt`): anunciaban **ACLED**, que no está activo en producción (y su licencia no permite uso comercial gratis), cadencias inventadas (noticias cada 15 min, conflictos cada hora…) y barcos "en vivo" cuando 131 de 142 son posiciones de puerto base. Ahora dicen lo que hay.
+- [x] 🟢 Título dinámico de la pestaña: usaba campos inexistentes (`aircraft_type`, `icao`, `ship_type`), mostraba la altitud en metros como si fueran pies y nunca detectaba barcos (`type` es "Military"; el indicador es `type_entity`).
+
+### Pendiente
+
+- [ ] 🟠👤 **Redirigir `www` → apex** en Vercel → Domains ("Redirect to livewar3d.com", 308).
+- [ ] 🟠👤 **Programar los briefings**: Programador de tareas de Windows, cada día a las 07:00: `node scripts/generate-briefings.mjs` y después `git add frontend/public && git commit -m "Daily briefing" && git push`. (Si prefieres que no dependa de tu PC: el mismo script puede correr en GitHub Actions con `--no-ai` o con Gemini.)
+- [ ] 🟠 **Enlaces directos a entidades** (`/?aircraft=ae1234`, `/?ship=…`) para compartir en redes — lo que más tráfico social genera en webs de tracking.
+- [ ] 🟠 **Páginas por tipo de avión/buque** (`/aircraft/b52.html`, `/ships/uss-gerald-r-ford.html`) generadas en build con los datos que ya existen (`mediaLookup.js`, `shipWiki.js`). Long tail: "B-52 live tracker", "where is USS Gerald Ford now".
+- [ ] 🟠 **Página de Irán / Golfo Pérsico** (ya aparece en los briefings y es la zona con más noticias) y otras: Sudán, Sahel, Báltico.
+- [ ] 🟢 Versión en **español** de las páginas estáticas (`/es/…` + `hreflang`), traducida con Ollama.
+- [ ] 🟢 **Widget embebible** (`/embed?region=red-sea`) para blogs y medios: backlinks.
+- [ ] 🟢👤 Google Search Console + Bing Webmaster Tools: enviar el sitemap y revisar "rastreada, no indexada".
+
+### Canales fuera del SEO
+
+- [ ] 🟠 X: publicar el briefing diario (hilo + enlace a `/briefings/AAAA-MM-DD.html`) y capturas SITREP; ya existe `twitterService.js`.
+- [ ] 🟠 Canal de Telegram/Discord con vuelos notables (bombarderos, E-4B, squawk 7700).
+- [ ] 🟢 Reddit (r/OSINT, r/flightradar24…) respetando sus normas, con enlace directo a la entidad.
+- [ ] 🟢 Newsletter semanal con el resumen de Ollama (falta envío y doble opt-in).
+
+---
+
+## 2. IA con Ollama
+
+### 2.1 Situación
+
+- Antes toda la IA usaba **Gemini** (análisis de amenazas cada ~30 min e identificación de aviones).
+- En local tienes **Ollama** con `qwen3.5:9b` (Q4_K_M, 6,6 GB) en una **GTX 1070 Ti de 8 GB que compartes con otros proyectos**. Con contexto de 16k el modelo no cabía entero en la GPU (14 % en CPU); con 4k sí.
+- El backend de producción está en Railway y Ollama en tu PC, así que hay dos formas de conectarlos:
+  1. **Generación local** (sin exponer nada): el script de briefings corre en tu PC y publica HTML estático. Es lo que alimenta el SEO.
+  2. **Ollama como proveedor del backend**: Cloudflare Tunnel + Cloudflare Access (§2.3). Si tu PC está apagado o la GPU ocupada, el backend pasa solo a Gemini y, si tampoco, a las reglas locales.
+
+### 2.2 Hecho
+
+- [x] 🟠 **Capa de proveedores** [backend/services/llm.js](backend/services/llm.js): `generateJSON()` prueba los proveedores en orden (`AI_PROVIDERS=ollama,gemini`), con salida JSON forzada por esquema (Ollama `format`, Gemini `responseMimeType`), `think:false` (qwen3.5 si no gasta el presupuesto razonando; reintenta sin él si el modelo no lo admite), y pensada para una GPU compartida: **una petición a la vez**, contexto 4096, `keep_alive` 5 min, y **circuit breaker** (si Ollama falla o no responde se salta 1 → 2 → 4… 15 min, sin añadir latencia).
+- [x] 🟠 Análisis de amenazas ([aiDanger.js](backend/services/aiDanger.js)) e identificación de aviones ([aiAircraftIntel.js](backend/services/aiAircraftIntel.js)) pasan por esa capa; la respuesta indica proveedor y modelo. Las coordenadas que devuelve el modelo se validan; "Unknown"/"N/A" pasan a `null`.
+- [x] 🔴 **El sondeo de aviones esperaba hasta 5 llamadas a Gemini en serie** (15 s cada una) antes de emitir posiciones: hasta 75 s de retraso en el mapa. Ahora la identificación va en una cola en segundo plano.
+- [x] 🟠 **Revisión de titulares con IA** ([newsClassifier.js](backend/services/newsClassifier.js)): por lotes de 12, decide si cada titular es un evento militar real, su severidad, si es opinión/política y el lugar; resultado cacheado por titular (3 días). Corrige severidades y ubicaciones de §3. El mapa se actualiza al momento con las reglas y **los tuits esperan al resultado revisado**, para no tuitear un falso "critical". Por defecto solo con Ollama (`AI_CLASSIFY_NEWS=auto`).
+- [x] 🟢 `/api/status` incluye `ai` (proveedores, estado de Ollama/Gemini, último modelo usado). Textos de la UI ya no dicen "(Gemini)".
+- [x] 🟢 Variables documentadas en [backend/.env.example](backend/.env.example).
+
+**Verificado:** 6 tests contra un servidor que imita la API de Ollama (esquema, cabeceras de Cloudflare Access, circuit breaker, cola, reintento sin `think`…) y una prueba de humo del backend completo, aislado (sin Twitter/Supabase/Stripe), con noticias y aviones reales: 3 lotes de titulares revisados, 21 alertas reclasificadas y análisis de amenazas por la vía Ollama.
+**No verificado:** la calidad de las respuestas del `qwen3.5:9b` real (la GPU estaba ocupada; mi primera prueba no respondió en 2 min con contexto 16k). Primera prueba recomendada: `node scripts/generate-briefings.mjs --dry-run` con la GPU libre.
+
+### 2.3 Cómo usarlo
+
+**Local:** en `backend/.env` → `OLLAMA_URL=http://localhost:11434` y `OLLAMA_MODEL=qwen3.5:9b`.
+
+**Briefings:** `node scripts/generate-briefings.mjs` (con `--dry-run` muestra el resultado sin escribir; `--no-ai` sin Ollama). Cada zona tarda lo que tarde el modelo en ~150 palabras; con la GPU libre deberían ser segundos.
+
+**Producción con tu Ollama (opcional):**
+1. `cloudflared tunnel create ollama` → `ollama.livewar3d.com` → `http://localhost:11434`.
+2. Zero Trust → Access → Application para ese host, política *Service Auth*, crear un **service token**.
+3. Railway: `OLLAMA_URL=https://ollama.livewar3d.com`, `OLLAMA_CF_ACCESS_CLIENT_ID`, `OLLAMA_CF_ACCESS_CLIENT_SECRET`, `AI_PROVIDERS=ollama,gemini`, y si quieres `AI_ANALYSIS_INTERVAL_MIN=10`.
+4. **Nunca** publicar Ollama sin Access: no tiene autenticación propia.
+
+### 2.4 Pendiente / ideas
+
+- [ ] 🟠 Traducción al español de briefings y fichas con Ollama.
+- [ ] 🟢 Resumen "últimas 24 h" por región dentro de la app.
+- [ ] 🟢 Usar la visión de qwen3.5 para comprobar que la foto de Wikipedia/Planespotters corresponde al tipo de avión o buque.
+- [ ] 🟢 Para los briefings (no son en tiempo real) se puede probar un modelo mayor si la VRAM lo permite.
+
+---
+
+## 3. Calidad y exactitud de los datos
+
+Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 alertas).
+
+### Hecho
+
+- [x] 🔴 **138 de 174 aviones aparecían como "operando desde un portaaviones"** (56 "desde el USS George Washington", 49 "desde el USS Kearsarge"…). Tres fallos en [carrierAirWing.js](backend/services/carrierAirWing.js): el rango hex `AE0000–AFFFFF` es **todo** el bloque militar de EE. UU. (no solo la Navy) y se enlazaba al portaaviones más cercano a cualquier distancia; la regla de proximidad usaba "≤ 3000 ft **o** en vuelo"; y los portaaviones usados eran las posiciones de **puerto base**, no reales. Ahora: solo portaaviones con AIS en vivo, avión en vuelo y bajo, tipo embarcable, y callsigns de escuadrón con formato exacto. Con los datos de hoy: 0 etiquetados (no hay portaaviones con AIS en vivo).
+- [x] 🔴 **Noticias sindicadas duplicadas**: la misma nota de AP aparecía **10+ veces** como alertas críticas distintas. Deduplicación por historia (título normalizado, sin sufijos de agencia o "and other Mideast news"), también contra lo ya almacenado. En la prueba: 100 noticias → 68 alertas antes, 46 después.
+- [x] 🔴 **Geocodificadores con errores de bulto** (4 copias: `newsService.js`, `aiDanger.js`, `conflictService.js` y `newsGeocoder.js` del frontend): buscaban subcadenas, así que "women" → **Omán**, "Nigeria" → **Níger**, "bin Laden"/"maiden" → **Adén**, y lo genérico ganaba a lo concreto ("South China Sea" → **centro de China**, "Kherson, Ukraine" → centro de Ucrania). Ahora: palabra completa, lo más específico primero, y una coincidencia contenida en otra más larga se ignora. "NATO" ya no se pinta en Bruselas.
+- [x] 🟠 **Severidad inflada**: 44 de 79 alertas eran "critical" (opinión y política incluidas). Reglas nuevas (crítico exige un hecho cinético; muertes sin contexto bélico no cuentan; opinión baja un nivel; patrocinado fuera) → 17 de 100. Más la revisión con IA (§2.2).
+- [x] 🟠 **Filtro de relevancia por subcadena**: "war" coincidía con "award"/"software", "dead" con "deadline", "tank" con "think tank".
+- [x] 🟠 **GDELT casi siempre devolvía 429**: se lanzaban ~90 consultas cada 10 min, hasta 19 a la vez, y GDELT admite 1 cada 5 s (confirmado: 429 "Please limit requests to one every 5 seconds"). Además las consultas exigían *todas* las palabras ("military ukraine russia war airstrike"). Ahora una cola común ([gdeltClient.js](backend/services/gdeltClient.js)) con 5,5 s entre peticiones, pausa de 5 min tras un 429 y 11 consultas agrupadas con `OR`. ⚠️ **No verificado en vivo**: mi IP quedó penalizada por GDELT tras la prueba; comprobar en los logs de Railway que aparece `[GDELT-NEWS] Got N raw articles`.
+- [x] 🟠 Aviones sin callsign (el backend pone el literal `UNKNOWN`) **compartían una sola identificación de IA**. Ahora se usa el código ICAO.
+- [x] 🟠 Posiciones de noticias con `Math.random()`: los pines saltaban en cada sondeo. Ahora desplazamiento estable.
+- [x] 🟢 Titulares con entidades HTML (`&#8217;`) y espacios rotos de GDELT ("Tolyatti , Nizhnekamsk"); los eventos GDELT-GEO sin nombre usaban la consulta como título.
+- [x] 🟢 `daily_stats` guardaba el último valor del día; ahora el **máximo** (sembrado desde la fila existente tras un reinicio).
+- [x] 🟢 Tras un reinicio las alertas quedaban vacías hasta que llegaba una noticia nueva; ahora se calculan al arrancar.
+
+### Pendiente
+
+- [ ] 🟠 **Cobertura de noticias de Asia-Pacífico casi nula** (0 titulares de Corea y Mar de China Meridional en 72 h). Añadir fuentes: Yonhap, NK News, Focus Taiwan / Taipei Times, The Diplomat, Philippine News Agency, The Defense Post. Antes, sustituir `rss2json.com` por lectura directa de RSS (ya está `xml2js` en dependencias): con 28 feeds cada 5 min son ~8.000 peticiones/día a un tercero con cuota.
+- [ ] 🟠 **Zonas de conflicto fijas y desactualizadas** (`CONFLICT_ZONES` en `aiDanger.js`): "Kuwait / US Base (Under Attack)" o "Cyprus (RAF Akrotiri Attacked)" son de marzo de 2026 y se muestran siempre. Calcular la severidad con la densidad de eventos de 72 h o, como mínimo, revisar a mano con fecha.
+- [ ] 🟠 **131 de 142 barcos son posiciones de puerto base** y la mayoría de MMSI del catálogo son inventados. El contador principal debería ser "11 en vivo"; los demás, capa opcional "Home ports". 👤 Registrar `AISSTREAM_KEY` (gratis).
+- [ ] 🟠 Las asignaciones callsign → ala embarcada → portaaviones de `carrierAirWing.js` son de 2025-2026 y cambian con cada despliegue: revisar o mostrar "unidad probable".
+- [ ] 🟠 Solo una fuente de aviones aporta datos a la vez (hoy `adsb.fi` o `adsb.lol`). Mostrar en la UI la antigüedad de los datos.
+- [ ] 🟢 "Credibilidad" de alertas: +10 por "aviones militares a < 150 km" cuenta transportes en ruta; ponderar por rol o quitar.
+- [ ] 🟢 Revisar cada trimestre los textos fijos de las páginas de conflicto ("mid-2026", "fourth year"…).
+
+---
+
+## 4. Bugs, fiabilidad y calidad de código
+
+- [x] 🟠 Bloqueo del sondeo de aviones por la IA (§2.2).
+- [x] 🟠 **Primeros tests del proyecto** (había 0): `cd backend && npm test` — 14 tests (reglas de datos + IA contra un Ollama falso). Añadidos al CI junto con la comprobación de sintaxis del script de briefings.
+- [x] 🟢 Código muerto eliminado: `isInOpZone`/`OPERATIONAL_ZONES` en `server.js`, `MILITARY_QUERIES` y `fetchGDELTGeoEvents` en `newsService.js`, `batchedFetch` en `conflictService.js`, reglas de rango hex en `carrierAirWing.js`.
+- [ ] 🟠 **ESLint en el CI** (`no-undef`, `rules-of-hooks`): habría evitado el fallo de octubre.
+- [ ] 🟠 Los `ErrorBoundary` silenciosos esconden capas rotas: aviso discreto + error a GA/Sentry.
+- [ ] 🟢 Analíticas devuelven `[]` si falla la base de datos (no se distingue "sin datos" de "error").
+- [ ] 🟢 Más código muerto: `PricingModal.jsx`, handler `request_data`, `backend/tweet-test.mjs`, `scripts/archive/`.
+- [ ] 🟢 `supabaseStore.js` y `stripeService.js` leen `process.env` al importarse, antes de `dotenv.config()`: en local con `.env` quedan desactivados (en Railway funciona porque las variables vienen del entorno).
+
+---
+
+## 5. Rendimiento
+
+(De la auditoría de noviembre; siguen abiertos, por impacto en móvil.)
+
+- [ ] 🔴 Estelas: una entidad Cesium por segmento (~19 000 con 500 aviones) → una polilínea por avión.
+- [ ] 🟠 `requestRenderMode = false` (60 fps aunque nada cambie).
+- [ ] 🟠 `preserveDrawingBuffer: true` siempre, solo para SITREP.
+- [ ] 🟠 `resolutionScale` 2× en móvil → probar 1,5.
+- [ ] 🟠👤 Assets con hash servidos con `max-age=14400` → Cache Rule de Cloudflare para `/assets/*` (1 año, `immutable`).
+- [ ] 🟢 `history_data` de varios MB en un solo mensaje.
+
+---
+
+## 6. Seguridad y privacidad
+
+- [~] 🔴 Claves de Supabase (§0): protección del build hecha; rotación pendiente (👤).
+- [x] 🔴 **Email de administrador en el bundle** (`VITE_ADMIN_EMAILS`). La marca de admin la decide ahora el backend (`ADMIN_EMAILS`) y llega como `isAdmin` en `/api/profile`, también si la tabla `profiles` falla. 👤 Ver §0.
+- [ ] 🔴 **Pro solo se comprueba en el navegador** (historial, analíticas, cámaras, intel de IA llegan a todos por socket/REST).
+- [ ] 🟠 Monetag sin consentimiento (UE).
+- [ ] 🟠 CORS acepta cualquier `*.vercel.app` / `*.railway.app` / `*.onrender.com`.
+- [ ] 🟠 reCAPTCHA no protege el registro (usar el captcha nativo de Supabase Auth).
+
+---
+
+## 7. Negocio y monetización
+
+### Diagnóstico
+
+- Ingresos: anuncios Monetag (In-Page Push) + Pro a 9,99 $/mes. **Con la tabla `profiles` sin crear, el embudo de pago está roto** (§0).
+- El plan gratuito ya da lo principal; el valor del Pro (historial, analíticas, IA) depende de la base de datos que ahora no existe.
+- Primer contacto: overlay de carga, cookies y anuncio a los 3 s.
+
+### Propuestas (por impacto/esfuerzo)
+
+- [ ] 🔴👤 **Arreglar el embudo** (§0) y hacer una compra de prueba en modo test de Stripe de principio a fin.
+- [ ] 🟠 **Alertas push / email / Telegram para Pro** ("avísame si un bombardero entra en el Báltico"). La detección ya existe (`NotableFlights`). Es el mejor argumento de pago en este nicho: pagar por no tener que mirar el mapa.
+- [ ] 🟠 **Briefing diario por email para Pro** con Ollama (coste marginal cero; el contenido ya se genera).
+- [ ] 🟠 Plan anual destacado y precios regionales (PPP).
+- [ ] 🟠 Plan "Newsroom" (29–49 $/mes) para medios: exportación CSV, widget sin marca, uso comercial de capturas.
+- [ ] 🟢 Donaciones (Ko-fi / GitHub Sponsors).
+- [ ] 🟢 Retrasar el anuncio hasta la primera interacción y no mostrarlo en la primera visita.
+- [ ] 🟢 Eventos de GA4 (`open_entity`, `open_pricing`, `begin_checkout`, `purchase`, `share`, visitas a `/briefings/`).
+
+---
+
+## 8. Cómo comprobar los cambios
+
+```bash
+cd backend && npm test                                   # 14 tests
+cd frontend && npm run build                             # compila (falla si la clave de Supabase es secreta)
+node scripts/generate-briefings.mjs --dry-run            # briefing con Ollama, sin escribir
+```
+Tras desplegar:
+- `curl -I https://livewar3d.com/no-existe` → 404; `/briefings/` → 200.
+- `curl https://<backend>/api/status` → `ai.providers`, `database: "ok"` (tras el SQL).
+- Logs de Railway: `[GDELT-NEWS] Got N raw articles`, `[Alerts] … AI-reviewed:N`, ausencia de `[GDELT] 429`.
+- En la app: un avión cualquiera ya no muestra "CARRIER" salvo que realmente haya un portaaviones con AIS cerca.
+
+---
+
+## 9. Registro de cambios (sin commitear)
+
+| Fecha | Cambio | Archivos |
+|-------|--------|----------|
+| 2026-12-01 | Documento creado tras revisar código + producción | `PLAN_MEJORAS.md` |
+| 2026-12-01 | Capa de IA multi-proveedor (Ollama → Gemini → reglas), revisión de titulares con IA, intel de aviones en segundo plano | `backend/services/llm.js`, `newsClassifier.js`, `aiDanger.js`, `aiAircraftIntel.js`, `server.js`, `.env.example` |
+| 2026-12-01 | Calidad de datos: dedup por historia, geocodificación por palabra completa, severidad, carrier ops, GDELT con cola, `daily_stats` máximo, callsign `UNKNOWN` | `textUtils.js`, `gdeltClient.js`, `newsService.js`, `conflictService.js`, `carrierAirWing.js`, `supabaseStore.js`, `diskCache.js`, `frontend/src/components/newsGeocoder.js` |
+| 2026-12-01 | SEO: briefings diarios, 404 real, service worker, meta, textos veraces, sitemap | `scripts/generate-briefings.mjs`, `frontend/public/**`, `frontend/index.html`, `vercel.json`, `frontend/vite.config.js`, `frontend/src/App.jsx` |
+| 2026-12-01 | Seguridad: build bloquea claves secretas de Supabase; admin decidido en servidor | `frontend/vite.config.js`, `frontend/src/hooks/useSubscription.js`, `backend/server.js` |
+| 2026-12-01 | Tests (14) y CI | `backend/test/*`, `backend/package.json`, `.github/workflows/ci.yml` |

@@ -10,7 +10,7 @@ import { BACKEND } from '../utils/config.js';
 const PRO_FEATURES = [
   'Unlimited news feed',
   'All threat alerts (no cap)',
-  'AI threat analysis (Gemini)',
+  'AI threat analysis',
   'Historical flight & ship trails',
   'Timeline replay',
   'Live conflict cameras',

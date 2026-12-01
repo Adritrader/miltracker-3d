@@ -201,7 +201,7 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
               {isPro && (
                 <div className="space-y-1.5">
                   <div className="text-[9px] font-mono tracking-widest text-hud-text/30 uppercase mb-2">Included in your plan</div>
-                  {['Unlimited news feed', 'All threat alerts', 'AI threat analysis (Gemini)',
+                  {['Unlimited news feed', 'All threat alerts', 'AI threat analysis',
                     'Historical flight & ship trails', 'Timeline replay', 'Live conflict cameras',
                     'SITREP capture', 'Advanced analytics'].map((f, i) => (
                     <div key={i} className="flex items-center gap-2 text-[11px] font-mono text-hud-text/70">

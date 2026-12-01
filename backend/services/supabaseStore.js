@@ -279,30 +279,44 @@ export async function snapshotPositions(aircraft, ships) {
 
 let lastStatsSave = 0;
 const STATS_INTERVAL_MS = 10 * 60_000; // update stats every 10 minutes
+const STAT_COLUMNS = {
+  aircraft_count: 'aircraftCount', ship_count: 'shipCount', alert_count: 'alertCount',
+  conflict_count: 'conflictCount', news_count: 'newsCount', critical_alerts: 'criticalAlerts',
+};
+let dayPeak = null; // { date, seeded, values: { column: max } }
 
 /**
- * Upsert today's aggregate stats. Writes at most every 10 minutes
- * with the LATEST counts, so the row reflects peak/end-of-day values.
+ * Upsert today's aggregate stats: the PEAK of each count seen today.
+ * The peak is tracked on every call (every aircraft poll) and written at most
+ * every 10 minutes. It used to write whatever the latest count was, so the daily
+ * chart depended on the hour of the day's last poll.
  */
-export async function upsertDailyStats({ aircraftCount, shipCount, alertCount, conflictCount, newsCount, criticalAlerts }) {
+export async function upsertDailyStats(counts = {}) {
   if (!supabase) return;
+  const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+  if (!dayPeak || dayPeak.date !== today) dayPeak = { date: today, seeded: false, values: {} };
+  for (const [col, key] of Object.entries(STAT_COLUMNS)) {
+    dayPeak.values[col] = Math.max(dayPeak.values[col] || 0, Number(counts[key]) || 0);
+  }
+
   const now = Date.now();
   if (now - lastStatsSave < STATS_INTERVAL_MS) return;
   lastStatsSave = now;
 
-  const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
   try {
-    const { error } = await supabase.from('daily_stats').upsert({
-      date:            today,
-      aircraft_count:  aircraftCount  || 0,
-      ship_count:      shipCount      || 0,
-      alert_count:     alertCount     || 0,
-      conflict_count:  conflictCount  || 0,
-      news_count:      newsCount      || 0,
-      critical_alerts: criticalAlerts || 0,
-    }, { onConflict: 'date' });
+    if (!dayPeak.seeded) {
+      // After a restart, keep a higher peak written earlier today
+      const { data } = await supabase.from('daily_stats')
+        .select(Object.keys(STAT_COLUMNS).join(',')).eq('date', today).maybeSingle();
+      for (const col of Object.keys(STAT_COLUMNS)) {
+        if (Number(data?.[col]) > dayPeak.values[col]) dayPeak.values[col] = Number(data[col]);
+      }
+      dayPeak.seeded = true;
+    }
+    const { error } = await supabase.from('daily_stats').upsert({ date: today, ...dayPeak.values }, { onConflict: 'date' });
     if (error) throw error;
-    console.log(`[Supabase] Daily stats for ${today} upserted (ac:${aircraftCount} ships:${shipCount} alerts:${alertCount})`);
+    const v = dayPeak.values;
+    console.log(`[Supabase] Daily stats for ${today} upserted (peak ac:${v.aircraft_count} ships:${v.ship_count} alerts:${v.alert_count})`);
   } catch (err) {
     console.error('[Supabase] upsertDailyStats error:', err.message);
   }

@@ -1,0 +1,94 @@
+// Data-quality rules: geocoding, story de-duplication, headline severity, carrier ops.
+// Run: npm test (from backend/)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
+
+process.env.CACHE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'lw3d-test-'));
+for (const k of ['OLLAMA_URL', 'GEMINI_API_KEY', 'SUPABASE_URL']) delete process.env[k];
+
+const { createPlaceMatcher, headlineKey, cleanHeadline, decodeEntities } = await import('../services/textUtils.js');
+const { geocodeNewsItem } = await import('../services/newsService.js');
+const { classifySeverity, alertsFromNews } = await import('../services/aiDanger.js');
+const { enrichWithCarrierOps } = await import('../services/carrierAirWing.js');
+
+test('place matcher: whole words, most specific wins', () => {
+  const match = createPlaceMatcher([
+    { kw: 'kherson' }, { kw: 'south china sea' }, { kw: 'southern lebanon' },
+    { kw: 'ukraine' }, { kw: 'china' }, { kw: 'lebanon' }, { kw: 'oman' }, { kw: 'niger' }, { kw: 'nigeria' }, { kw: 'aden' },
+  ]);
+  assert.equal(match('UN warns women and children face famine'), null, '"women" is not Oman');
+  assert.equal(match('Nigeria army kills militants')?.kw, 'nigeria');
+  assert.equal(match('Bin Laden son sanctioned'), null, '"Laden" is not Aden');
+  assert.equal(match('China sends warships into the South China Sea')?.kw, 'south china sea');
+  assert.equal(match('Israeli strikes in southern Lebanon')?.kw, 'southern lebanon');
+  assert.equal(match('Drones hit Kherson, Ukraine says')?.kw, 'kherson');
+});
+
+test('news geocoding is stable between polls', () => {
+  const a = geocodeNewsItem({ title: 'Drones hit Kherson overnight', url: 'https://x/1' });
+  const b = geocodeNewsItem({ title: 'Drones hit Kherson overnight', url: 'https://x/1' });
+  assert.equal(a.geocodedFrom, 'kherson');
+  assert.deepEqual([a.lat, a.lon], [b.lat, b.lon]);
+});
+
+test('headline key merges syndicated copies of one story', () => {
+  const k = headlineKey('Doctors Without Borders condemns Israeli strike that killed 2 Gaza staff');
+  assert.equal(headlineKey('Doctors Without Borders condemns Israeli strike that killed 2 Gaza staff , and other Mideast news'), k);
+  assert.equal(headlineKey('Doctors Without Borders condemns Israeli strike that killed 2 Gaza staff - Reuters'), k);
+  assert.notEqual(headlineKey('Israeli strike kills 5 in Rafah'), k);
+});
+
+test('headline cleanup: GDELT spacing and HTML entities', () => {
+  assert.equal(cleanHeadline('Drones Strike Plant in Tolyatti , Nizhnekamsk'), 'Drones Strike Plant in Tolyatti, Nizhnekamsk');
+  assert.equal(cleanHeadline('Yemen war can end  tomorrow  if Houthis come'), 'Yemen war can end tomorrow if Houthis come');
+  assert.equal(decodeEntities('Russia&#8217;s &amp; Ukraine&#x2019;s'), 'Russia’s & Ukraine’s');
+});
+
+test('severity: kinetic events are critical, commentary and politics are not', () => {
+  const cases = [
+    ['At least 10 killed across Ukraine; Russia downs over 1,200 drones overnight', 'critical'],
+    ["Yemen's Houthis say they attacked Saudi Arabia's Jeddah port", 'critical'],
+    ['Explosion rocks Beirut port', 'critical'],
+    ['Palestinian man killed, IDF officer hurt in West Bank altercation', 'high'],
+    ['‘A betrayal of his nation’: Hamas blasts Ra’am’s Abbas over stance', 'high'],
+    ['As UN picks new leader, Israel sees Guterres’s exit as chance to restore ties', 'medium'],
+    ['The Iran war is squeezing British households. It must be ended', 'low'],
+    ['Bold Abroad, Guarded at Home: Understanding the Two Zelenskys', 'low'],
+    ['Hippo kills tourist as she walked back to lodge in South Africa', 'low'],
+    ['Israel is home. Be part of its future. - Sponsored Content', 'low'],
+  ];
+  for (const [title, want] of cases) assert.equal(classifySeverity(title), want, title);
+});
+
+test('alerts: one alert per syndicated story', () => {
+  const t = 'Doctors Without Borders condemns Israeli strike that killed 2 Gaza staff';
+  const news = [
+    { title: t, url: 'https://a/1', source: 'chicagotribune.com', publishedAt: new Date().toISOString() },
+    { title: `${t} , and other Mideast news`, url: 'https://b/2', source: 'goskagit.com', publishedAt: new Date().toISOString() },
+    { title: `${t} - AP`, url: 'https://c/3', source: 'inquirer.com', publishedAt: new Date().toISOString() },
+  ];
+  const alerts = alertsFromNews(news, {});
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].classifiedBy, 'rules');
+});
+
+test('carrier ops: never from home-port baselines, needs real evidence', () => {
+  const carrier = { name: 'USS GEORGE WASHINGTON CVN-73', lat: 35.29, lon: 139.67, type: 'Carrier' };
+  const nearby = { callsign: 'RCH123', icao24: 'ae07e1', aircraftType: 'C17', lat: 35.4, lon: 139.4, altitudeFt: 2000, on_ground: false };
+  // Baseline (home port) carrier: no link, even for a low aircraft next to it
+  assert.equal(enrichWithCarrierOps([nearby], [{ ...carrier, isBaseline: true }])[0].carrierOps, undefined);
+  // US military hex alone is not naval evidence any more
+  assert.equal(enrichWithCarrierOps([{ ...nearby, lat: 50, lon: 8 }], [carrier])[0].carrierOps, undefined);
+  // Live carrier + low airborne shipborne type within 50 km → proximity
+  const hornet = { ...nearby, callsign: 'XYZ1', aircraftType: 'F18S' };
+  assert.equal(enrichWithCarrierOps([hornet], [carrier])[0].carrierOps?.matchType, 'proximity');
+  // Not for a C-17 at the same spot
+  assert.equal(enrichWithCarrierOps([nearby], [carrier])[0].carrierOps, undefined);
+  // Squadron callsign: prefix + digits on a shipborne type; not EAGLEX7, not a tanker
+  assert.equal(enrichWithCarrierOps([{ ...hornet, callsign: 'EAGLE01', lat: 10, lon: 10 }], [])[0].carrierOps?.matchType, 'callsign');
+  assert.equal(enrichWithCarrierOps([{ ...hornet, callsign: 'EAGLEX7', lat: 10, lon: 10 }], [])[0].carrierOps, undefined);
+  assert.equal(enrichWithCarrierOps([{ ...hornet, callsign: 'EAGLE01', aircraftType: 'K35R', lat: 10, lon: 10 }], [])[0].carrierOps, undefined);
+});

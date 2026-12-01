@@ -33,7 +33,7 @@ const PRO_FEATURES = [
   { text: 'Everything in Free' },
   { text: 'Unlimited news feed' },
   { text: 'All threat alerts (no cap)' },
-  { text: 'AI threat analysis (Gemini)' },
+  { text: 'AI threat analysis' },
   { text: 'Historical flight & ship trails' },
   { text: 'Advanced analytics dashboard' },
   { text: 'Timeline replay' },

@@ -1,26 +1,25 @@
 /**
  * aiAircraftIntel.js — AI-powered aircraft intelligence enrichment
  *
- * Given a callsign/registration + ICAO hex + aircraft type, asks Gemini to
- * identify: country, air base, squadron, mission role, and a Wikipedia/image URL.
+ * Given a callsign/registration + ICAO hex + aircraft type, asks the configured
+ * LLM (self-hosted Ollama first, Gemini as fallback — see llm.js) to identify:
+ * country, air base, squadron, mission role.
  *
  * Results are cached in a persistent LRU map so each unique callsign is only
  * queried once. The cache is also persisted to disk via diskCache.
+ *
+ * The aircraft poll never waits for the model: enrichBatchWithIntel() attaches
+ * what is already cached and queues the rest for a background worker. (It used to
+ * await up to 5 sequential Gemini calls — 15 s timeout each — before emitting
+ * positions, so the map could lag by more than a minute.)
  */
 
-import fetch from 'node-fetch';
 import { loadCache, saveCache } from './diskCache.js';
-import { resolveGeminiModel, reportGeminiFailure } from './geminiModel.js';
-
-const GEMINI_HOST = 'https://generativelanguage.googleapis.com';
-
-// B-C8: strip query-param API keys before logging error messages
-function sanitizeErr(msg = '') {
-  return String(msg).replace(/([?&]key=)[^&\s"']*/gi, '$1[REDACTED]');
-}
+import { generateJSON, aiEnabled } from './llm.js';
 
 // ── In-memory LRU cache ─────────────────────────────────────────────────────
 const MAX_CACHE = 2000;
+const FAILURE_TTL_MS = 30 * 60_000;   // retry failed identifications after 30 min
 let intelCache = new Map(); // callsign/icao → result
 
 // Load from disk on startup
@@ -40,7 +39,26 @@ function persistCache() {
   } catch { /* ignore */ }
 }
 
-// ── Rate limiting — max 10 calls per minute to stay well within free tier ───
+// opensky.js fills missing callsigns with the literal "UNKNOWN": using it as the
+// key made every callsign-less aircraft share one AI identification
+const realCallsign = (cs) => {
+  const c = String(cs || '').toUpperCase().trim();
+  return c && !/^(UNKNOWN|N\/A|NONE|0+)$/.test(c) ? c : '';
+};
+const keyOf = (ac) => (realCallsign(ac.callsign) || ac.icao24 || ac.registration || '').toUpperCase().trim();
+
+/** Cached entry, ignoring failures older than FAILURE_TTL_MS (they get retried). */
+function cachedEntry(cacheKey) {
+  const hit = intelCache.get(cacheKey);
+  if (!hit) return null;
+  if (hit.confidence === 'FAILED' && Date.now() - Date.parse(hit.queriedAt || 0) > FAILURE_TTL_MS) {
+    intelCache.delete(cacheKey);
+    return null;
+  }
+  return hit;
+}
+
+// ── Rate limiting — max 10 calls per minute (Gemini free tier / shared GPU) ──
 let callTimestamps = [];
 const MAX_CALLS_PER_MIN = 10;
 
@@ -50,14 +68,32 @@ function canCall() {
   return callTimestamps.length < MAX_CALLS_PER_MIN;
 }
 
-function recordCall() {
-  callTimestamps.push(Date.now());
-}
+const INTEL_SCHEMA = {
+  type: 'object',
+  properties: {
+    country:       { type: 'string' },
+    countryCode:   { type: 'string' },
+    airBase:       { type: 'string' },
+    squadron:      { type: 'string' },
+    role:          { type: 'string' },
+    aircraftName:  { type: 'string' },
+    unitInsignia:  { type: 'string' },
+    notes:         { type: 'string' },
+    confidence:    { type: 'string', enum: ['HIGH', 'MEDIUM', 'LOW'] },
+    photoKeywords: { type: 'string' },
+  },
+  required: ['country', 'countryCode', 'airBase', 'squadron', 'role', 'aircraftName', 'confidence'],
+};
+
+const clean = (v) => {
+  const s = typeof v === 'string' ? v.trim() : '';
+  return s && !/^(unknown|n\/a|none|null)$/i.test(s) ? s : null;
+};
 
 // ── Main: identify a single aircraft ────────────────────────────────────────
 
 /**
- * Query Gemini to identify an aircraft from its callsign, ICAO hex, type, etc.
+ * Ask the LLM to identify an aircraft from its callsign, ICAO hex, type, etc.
  *
  * @param {object} params
  * @param {string} params.callsign  — e.g. "CONDR31"
@@ -65,101 +101,73 @@ function recordCall() {
  * @param {string} params.registration — e.g. "09-5001"
  * @param {string} params.aircraftType — ICAO type code e.g. "B52"
  * @param {string} params.country   — operator country if known
- * @returns {object|null} { country, airBase, squadron, role, unitInsignia, photoUrl, wikiUrl, confidence, source }
+ * @param {object} [opts]
+ * @param {boolean} [opts.interactive] — a user is waiting (REST call): shorter Ollama timeout
+ * @returns {object|null} { country, airBase, squadron, role, unitInsignia, notes, confidence, source, model }
  */
-export async function identifyAircraft({ callsign, icao24, registration, aircraftType, country }) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return null;
+export async function identifyAircraft({ callsign, icao24, registration, aircraftType, country }, { interactive = false } = {}) {
+  if (!aiEnabled()) return null;
 
   // Build a cache key from the most stable identifiers
-  const cacheKey = (callsign || icao24 || registration || '').toUpperCase().trim();
+  const cacheKey = keyOf({ callsign, icao24, registration });
   if (!cacheKey) return null;
 
-  // Check cache first
-  if (intelCache.has(cacheKey)) {
-    return intelCache.get(cacheKey);
-  }
+  const cached = cachedEntry(cacheKey);
+  if (cached) return cached;
 
   // Rate limit check
   if (!canCall()) {
     console.log(`[AircraftIntel] Rate limited — skipping ${cacheKey}`);
     return null;
   }
+  callTimestamps.push(Date.now());
 
   try {
-    const { apiVer, model } = await resolveGeminiModel(key);
-
-    const prompt = `You are a military aviation intelligence analyst with expert knowledge of military aircraft worldwide, including callsign conventions, ICAO hex allocations, squadron assignments, and air base locations.
-
-Given the following aircraft data:
-- Callsign: ${callsign || 'unknown'}
-- ICAO Hex: ${icao24 || 'unknown'}
+    const system = 'You are a military aviation OSINT analyst. You know military callsign conventions, ICAO 24-bit address allocations, squadron assignments and air bases. You never invent facts: anything you cannot support is "Unknown".';
+    const prompt = `Identify this aircraft:
+- Callsign: ${realCallsign(callsign) || 'unknown'}
+- ICAO hex: ${icao24 || 'unknown'}
 - Registration: ${registration || 'unknown'}
-- Aircraft Type (ICAO): ${aircraftType || 'unknown'}
+- Aircraft type (ICAO): ${aircraftType || 'unknown'}
 - Country (from ADS-B): ${country || 'unknown'}
 
-Identify this aircraft and respond with a JSON object:
-{
-  "country": "Full country name operating this aircraft",
-  "countryCode": "ISO 3166-1 alpha-2 code (e.g. US, GB, FR)",
-  "airBase": "Home air base name and location (e.g. 'Whiteman AFB, Missouri')",
-  "squadron": "Squadron/unit designation and name (e.g. '509th Bomb Wing')",
-  "role": "Primary mission role (e.g. 'Strategic Bomber', 'Air Superiority Fighter', 'ISR/Reconnaissance', 'Maritime Patrol', 'Aerial Refueling', 'Transport', 'SIGINT')",
-  "aircraftName": "Full aircraft name (e.g. 'B-2A Spirit', 'F-35A Lightning II')",
-  "unitInsignia": "Unit nickname or insignia name if known (e.g. 'The Grim Reapers')",
-  "notes": "One sentence with any notable operational context or interesting facts about this specific unit or aircraft",
-  "confidence": "HIGH, MEDIUM, or LOW — how confident you are in this identification",
-  "photoKeywords": "3-4 search keywords for finding a photo of this specific aircraft type in military livery (e.g. 'F-35A USAF Eglin')"
-}
+Fields:
+- country / countryCode (ISO 3166-1 alpha-2) of the operator
+- airBase: home base and location, e.g. "Whiteman AFB, Missouri"
+- squadron: unit, e.g. "509th Bomb Wing"
+- role: e.g. Strategic Bomber, Air Superiority Fighter, ISR/Reconnaissance, Maritime Patrol, Aerial Refueling, Transport, SIGINT
+- aircraftName: e.g. "B-2A Spirit"
+- unitInsignia: unit nickname if known
+- notes: one sentence of notable context about this unit or aircraft
+- confidence: HIGH, MEDIUM or LOW
+- photoKeywords: 3-4 search keywords for a photo of this type in this livery
 
-RULES:
-- Use ONLY well-established, publicly available OSINT knowledge about military callsign patterns and ICAO hex allocations
-- If the callsign matches a known pattern (e.g. CONDR = Condor = B-2 Spirit), use that knowledge
-- If the ICAO hex falls in a known military range (e.g. AE/AF = US military), use that to identify the country
-- If you cannot identify with reasonable confidence, set confidence to "LOW" and fill in what you can
-- Do NOT invent or fabricate information — if unknown, use "Unknown"
-- Respond ONLY with the JSON object, no other text`;
+Rules:
+- Use known callsign patterns (e.g. RCH = Reach, USAF Air Mobility Command) and military ICAO hex ranges (e.g. AE/AF = US military).
+- A callsign or hex pattern alone justifies country, role and aircraft type, not a specific squadron or base: use "Unknown" and confidence LOW or MEDIUM unless the pattern is unit-specific.
+- Use "Unknown" for anything you cannot support.`;
 
-    const body = {
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 500 },
-    };
-
-    const url = `${GEMINI_HOST}/${apiVer}/models/${model}:generateContent?key=${key}`;
-
-    recordCall();
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+    const { data: result, provider, model } = await generateJSON({
+      task: `aircraft-intel ${cacheKey}`, system, prompt, schema: INTEL_SCHEMA,
+      temperature: 0.2, maxTokens: 500,
+      // A user is waiting on the interactive path: give a busy GPU less time before Gemini
+      timeoutMs: { ollama: interactive ? 25_000 : 60_000, gemini: 15_000 },
     });
 
-    if (!res.ok) {
-      const errTxt = await res.text();
-      reportGeminiFailure(model, res.status);
-      throw new Error(`Gemini ${model} HTTP ${res.status}: ${sanitizeErr(errTxt.slice(0, 200))}`);
-    }
-
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error(`No JSON in response for ${cacheKey}`);
-
-    const result = JSON.parse(jsonMatch[0]);
-
+    const confidence = ['HIGH', 'MEDIUM', 'LOW'].includes(String(result.confidence).toUpperCase())
+      ? String(result.confidence).toUpperCase() : 'LOW';
     const intel = {
-      country:       result.country || null,
-      countryCode:   result.countryCode || null,
-      airBase:       result.airBase || null,
-      squadron:      result.squadron || null,
-      role:          result.role || null,
-      aircraftName:  result.aircraftName || null,
-      unitInsignia:  result.unitInsignia || null,
-      notes:         result.notes || null,
-      confidence:    result.confidence || 'LOW',
-      photoKeywords: result.photoKeywords || null,
-      source:        'gemini',
+      country:       clean(result.country),
+      countryCode:   /^[A-Z]{2}$/.test(String(result.countryCode || '').toUpperCase()) ? String(result.countryCode).toUpperCase() : null,
+      airBase:       clean(result.airBase),
+      squadron:      clean(result.squadron),
+      role:          clean(result.role),
+      aircraftName:  clean(result.aircraftName),
+      unitInsignia:  clean(result.unitInsignia),
+      notes:         clean(result.notes),
+      confidence,
+      photoKeywords: clean(result.photoKeywords),
+      source:        provider,
       model,
       queriedAt:     new Date().toISOString(),
     };
@@ -173,72 +181,64 @@ RULES:
     }
     persistCache();
 
-    console.log(`[AircraftIntel] ${cacheKey} → ${intel.squadron || 'Unknown'} (${intel.confidence})`);
+    console.log(`[AircraftIntel] ${cacheKey} → ${intel.squadron || 'Unknown'} (${intel.confidence}, ${provider})`);
     return intel;
 
   } catch (err) {
     console.error(`[AircraftIntel] Error identifying ${cacheKey}:`, err.message);
-    // Cache the failure briefly so we don't hammer the API
-    const failResult = { country: null, confidence: 'FAILED', error: 'Identification failed', queriedAt: new Date().toISOString() };
-    intelCache.set(cacheKey, failResult);
+    // Cache the failure for FAILURE_TTL_MS so we don't hammer the providers
+    intelCache.set(cacheKey, { country: null, confidence: 'FAILED', error: 'Identification failed', queriedAt: new Date().toISOString() });
     return null;
   }
 }
 
-// ── Batch: identify multiple aircraft (queued, throttled) ───────────────────
+// ── Background queue ─────────────────────────────────────────────────────────
+
+const queue = new Map();   // cacheKey → aircraft params, in arrival order
+let workerRunning = false;
+const MAX_QUEUE = 50;
+
+async function runWorker() {
+  if (workerRunning) return;
+  workerRunning = true;
+  try {
+    while (queue.size > 0) {
+      if (!canCall()) break;             // resume on the next poll
+      const [cacheKey, params] = queue.entries().next().value;
+      queue.delete(cacheKey);
+      if (cachedEntry(cacheKey)) continue;
+      await identifyAircraft(params);
+    }
+  } finally {
+    workerRunning = false;
+  }
+}
 
 /**
- * Enrich an array of aircraft with AI intel.
- * Only queries uncached aircraft, up to `maxNew` per batch to stay within rate limits.
- * Returns the full array with `.aiIntel` added to enriched entries.
+ * Attach cached AI intel to an array of aircraft and queue up to `maxNew`
+ * uncached ones for background identification. Never waits for the model:
+ * newly identified aircraft carry `.aiIntel` from the next poll on.
  */
-export async function enrichBatchWithIntel(aircraft, maxNew = 5) {
-  if (!process.env.GEMINI_API_KEY || !aircraft?.length) return aircraft;
+export function enrichBatchWithIntel(aircraft, maxNew = 5) {
+  if (!aiEnabled() || !aircraft?.length) return aircraft;
 
-  let newQueries = 0;
-  const enriched = [];
-
-  for (const ac of aircraft) {
-    const cacheKey = (ac.callsign || ac.icao24 || ac.registration || '').toUpperCase().trim();
-    if (!cacheKey) { enriched.push(ac); continue; }
-
-    // Already cached?
-    if (intelCache.has(cacheKey)) {
-      const cached = intelCache.get(cacheKey);
-      if (cached && cached.confidence !== 'FAILED') {
-        enriched.push({ ...ac, aiIntel: cached });
-      } else {
-        enriched.push(ac);
-      }
-      continue;
+  let queued = 0;
+  const enriched = aircraft.map(ac => {
+    const cacheKey = keyOf(ac);
+    if (!cacheKey) return ac;
+    const cached = cachedEntry(cacheKey);
+    if (cached) return cached.confidence !== 'FAILED' ? { ...ac, aiIntel: cached } : ac;
+    if (queued < maxNew && !queue.has(cacheKey) && queue.size < MAX_QUEUE) {
+      queue.set(cacheKey, {
+        callsign: ac.callsign, icao24: ac.icao24, registration: ac.registration,
+        aircraftType: ac.aircraftType, country: ac.country,
+      });
+      queued++;
     }
+    return ac;
+  });
 
-    // Only query up to maxNew per batch
-    if (newQueries >= maxNew) {
-      enriched.push(ac);
-      continue;
-    }
-
-    const intel = await identifyAircraft({
-      callsign:     ac.callsign,
-      icao24:       ac.icao24,
-      registration: ac.registration,
-      aircraftType: ac.aircraftType,
-      country:      ac.country,
-    });
-
-    if (intel && intel.confidence !== 'FAILED') {
-      enriched.push({ ...ac, aiIntel: intel });
-      newQueries++;
-    } else {
-      enriched.push(ac);
-    }
-  }
-
-  if (newQueries > 0) {
-    console.log(`[AircraftIntel] Batch: ${newQueries} new identifications, ${intelCache.size} total cached`);
-  }
-
+  if (queue.size > 0) runWorker().catch(err => console.error('[AircraftIntel] worker error:', err.message));
   return enriched;
 }
 
@@ -257,5 +257,5 @@ export function getCachedIntel(entityId) {
  * Get cache stats.
  */
 export function getIntelCacheStats() {
-  return { size: intelCache.size, max: MAX_CACHE };
+  return { size: intelCache.size, max: MAX_CACHE, queued: queue.size };
 }

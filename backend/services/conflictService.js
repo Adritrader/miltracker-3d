@@ -15,10 +15,10 @@
  */
 
 import fetch from 'node-fetch';
+import { gdeltGet } from './gdeltClient.js';
+import { cleanHeadline, createPlaceMatcher, stableJitter } from './textUtils.js';
 import { fetchFIRMSEvents } from './firmsService.js';
 
-const GDELT_BASE = 'https://api.gdeltproject.org/api/v2';
-const TIMEOUT = 25000; // GDELT public API can be slow; Middle East queries return more data
 
 // Patterns to classify event type from title/description
 // Priority order: most specific / unambiguous types come first so that
@@ -141,114 +141,41 @@ function hasMilitaryContext(text = '') {
   return MILITARY_KEYWORDS.some(kw => t.includes(kw));
 }
 
-// ─── Batched fetch helper — prevents IP-ban from too many parallel GDELT reqs ─
-// Processes `queries` in groups of `batchSize` with `delayMs` pause between batches
-async function batchedFetch(queries, fetchOneFn, batchSize = 4, delayMs = 500) {
-  const results = [];
-  for (let i = 0; i < queries.length; i += batchSize) {
-    const batch = queries.slice(i, i + batchSize);
-    const settled = await Promise.allSettled(batch.map(fetchOneFn));
-    for (const r of settled) {
-      if (r.status === 'fulfilled') results.push(...r.value);
-    }
-    if (i + batchSize < queries.length) {
-      await new Promise(res => setTimeout(res, delayMs));
-    }
-  }
-  return results;
-}
 
-// Deterministic jitter — same event always gets the same coordinate offset between polls.
-// Uses a simple hash of the title+keyword so events in the same city spread apart but stay stable.
-function stableJitter(seed, range) {
-  let h = 0x12345678;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 0x9e3779b9) | 0;
-  return ((h >>> 0) / 0xFFFFFFFF - 0.5) * range;
-}
+// Whole-word, most-specific-first matching (textUtils.createPlaceMatcher): plain
+// substring search sent "woman" to Oman, "Nigeria" to Niger and "maiden" to Aden.
+const matchConflictPlace = createPlaceMatcher(LOCATION_MAP.map(([kw, lat, lon]) => ({ kw, lat, lon })));
 
 function geocodeTitle(title = '', sourcecountry = '') {
-  const text = `${title} ${sourcecountry}`.toLowerCase();
-  for (const [kw, lat, lon] of LOCATION_MAP) {
-    if (text.includes(kw)) {
-      const seed = title.slice(0, 40) + kw;
-      return { lat: lat + stableJitter(seed + 'lat', 0.4), lon: lon + stableJitter(seed + 'lon', 0.4) };
-    }
-  }
-  return null;
+  const place = matchConflictPlace(title) || matchConflictPlace(sourcecountry);
+  if (!place) return null;
+  const seed = title.slice(0, 40) + place.kw;
+  return { lat: place.lat + stableJitter(seed + 'lat', 0.4), lon: place.lon + stableJitter(seed + 'lon', 0.4) };
 }
 
 // ─── GDELT GEO point data ────────────────────────────────────────────────────
+// GDELT syntax: space = AND, OR only inside parentheses. The previous 41 GEO and
+// 33 DOC all-words-AND queries (fired 4 at a time every 10 min) mostly got 429 —
+// GDELT allows one request every 5 s. Now a few OR-grouped queries go through the
+// shared queue in gdeltClient.js.
 async function fetchGDELTGeoConflicts() {
   const queries = [
-    // Global conflict
-    'airstrike missile explosion artillery killed',
-    'military attack bomb blast wounded',
-    'drone strike UAV attack explosion',
-    // Casualties / mass-casualty
-    'civilians killed dead mass casualty attack',
-    'building collapse rubble victims explosion',
-    'fire burning attack killed wounded civilians',
-    // Iran / Israel MISSILES — highest priority
-    'Iran Israel missile strike ballistic attack',
-    'IRGC ballistic missile launch test Israel',
-    'Iran nuclear facility attack Natanz Fordow strike',
-    'IDF airstrike Iran Syria weapons smuggling',
-    'Hezbollah missile rocket attack Israel',
-    'Iron Dome David Sling Arrow intercept missile',
-    'Hamas rocket barrage Iron Dome intercept',
-    'Israel Lebanon border Hezbollah exchange fire',
-    // Hormuz / Red Sea / Gulf missiles
-    'Iran IRGC Strait of Hormuz tanker seized attack',
-    'Houthi anti-ship missile ballistic drone Red Sea',
-    'Saudi Arabia Patriot intercept Houthi missile Riyadh',
-    'UAE intercept Houthi drone missile Abu Dhabi Dubai',
-    'Bahrain Manama oil refinery fire explosion attack',
-    'Bahrain US 5th Fleet base attack drone missile',
-    'oil refinery fire explosion attack Gulf Middle East',
-    'BAPCO refinery Sitra Island Bahrain fire attack',
-    'Bahrain oil refinery fire explosion attack missile drone',
-    'Bahrain US 5th Fleet attack missile drone Manama',
-    // Yemen / Houthis
-    'Yemen Houthi attack explosion missile Red Sea',
-    'Houthi drone missile attack Bahrain Saudi Arabia Gulf',
-    'oil refinery attack fire explosion petroleum facility Gulf',
-    'BAPCO refinery Sitra Bahrain explosion fire attack',
-    // Iraq militia
-    'Iraq militia bomb explosion attack killed',
-    // Syria
-    'Syria airstrike bombing attack explosion',
-    // Generic ME
-    'Israel Gaza Lebanon airstrike bomb strike',
-    // Ukraine / Russia
-    'Ukraine Russia artillery shelling missile',
-    // Asia-Pacific
-    'Taiwan China military exercise strait',
-    'North Korea missile launch test ICBM',
-    'Myanmar military junta airstrike bomb',
-    // Africa
-    'Sudan RSF SAF airstrike attack killed',
-    'Sahel Mali Burkina Faso Niger attack military',
-    'Somalia Al-Shabaab attack explosion killed',
-    'Ethiopia Tigray armed clash attack',
-    'Mozambique insurgent attack explosion',
-    // South Asia
-    'Kashmir Pakistan India military border firing',
-    'Afghanistan Taliban explosion killed',
+    '(airstrike OR "missile strike" OR "drone strike" OR shelling OR explosion OR "rocket attack") (killed OR wounded OR military OR attack)',
+    '(Iran OR Israel OR Gaza OR Lebanon OR Hezbollah OR Houthi OR Yemen OR Syria OR Iraq OR "Red Sea" OR Hormuz) (strike OR missile OR drone OR attack OR intercepted)',
+    '(Ukraine OR Russia OR Sudan OR Somalia OR Sahel OR Myanmar OR "North Korea" OR Taiwan OR Kashmir) (attack OR missile OR shelling OR airstrike OR clashes OR military)',
   ];
 
   const fetchGeoQuery = async q => {
     try {
-      const url = `${GDELT_BASE}/geo/geo?query=${encodeURIComponent(q)}&mode=pointdata&maxpoints=60&timespan=48h&format=json`;
-      const res  = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
-      if (!res.ok) return [];
-      const data = await res.json();
+      const data = await gdeltGet('geo/geo', { query: q, mode: 'pointdata', maxpoints: '150', timespan: '48h' }, 'conflicts-geo');
+      if (!data) return [];
       const items = [];
       for (const f of data?.features || data?.data || []) {
         const lat = f.geometry?.coordinates?.[1] ?? f.lat;
         const lon = f.geometry?.coordinates?.[0] ?? f.lon;
         if (lat == null || lon == null) continue;
         const props = f.properties || f;
-        const title = props.name || props.title || props.label || q;
+        const title = cleanHeadline(props.name || props.title || props.label || '') || 'Conflict event';
         items.push({
           id:          `gdelt-geo-${(+lon).toFixed(3)}-${(+lat).toFixed(3)}-${title.slice(0,15).replace(/[^\w]/g,'')}`.slice(0, 80),
           type:        classifyEvent(title),
@@ -266,64 +193,25 @@ async function fetchGDELTGeoConflicts() {
     } catch (_) { return []; }
   };
 
-  return batchedFetch(queries, fetchGeoQuery);
+  return (await Promise.all(queries.map(fetchGeoQuery))).flat();
 }
 
 // ─── GDELT DOC geocoded articles ─────────────────────────────────────────────
 async function fetchGDELTDocConflicts() {
   const queries = [
-    // Global
-    'airstrike killed explosion military strike',
-    'missile attack rocket launched ballistic',
-    'explosion blast bomb killed wounded',
-    // Casualties / building collapse / fire
-    'civilians dead killed mass casualties attack',
-    'building collapse explosion dead trapped rubble',
-    'fire explosion attack killed wounded arson',
-    'hostage kidnapping abducted militants',
-    'cyber attack infrastructure power grid hacked',
-    'chemical weapon biological attack CBRN',
-    // Iran / Israel MISSILES — highest priority
-    'Iran IRGC ballistic missile launch attack Israel',
-    'Iran nuclear strike Natanz Fordow Isfahan facility',
-    'Israel IDF airstrike Iran Syria Lebanon weapons depot',
-    'Hezbollah missile rocket barrage Israel Iron Dome',
-    'Hamas rocket barrage Iron Dome David Sling intercept',
-    'Israel Lebanon Hezbollah border exchange fire anti-tank',
-    'Iran missile test IRGC Persian Gulf ballistic',
-    'Iran IRGC drone swarm attack US base Iraq Syria',
-    // Hormuz / Gulf
-    'Iran IRGC tanker seizure Strait Hormuz interdiction',
-    'Houthi ballistic missile drone Red Sea ship sinking',
-    'Saudi Patriot intercept Houthi ballistic missile Riyadh',
-    // Iraq Syria
-    'Iraq Syria militia airstrike bombing killing',
-    'Saudi Arabia rebel drone attack oil Aramco',
-    'Bahrain oil refinery attack explosion Manama 5th Fleet',
-    'oil refinery attack fire explosion petroleum facility',
-    'Gulf States oil infrastructure attack drone missile',
-    // Africa / Sahel
-    'Sudan war Khartoum Darfur RSF attack killed',
-    'Mali Burkina Faso Niger Sahel jihadist attack',
-    'Somalia Al-Shabaab attack killed explosion',
-    'Ethiopia civil war airstrike armed group',
-    // Asia
-    'Myanmar junta airstrike bomb attack civilians',
-    'North Korea missile launch test ICBM ballistic',
-    'Afghanistan Taliban explosion killed bombing',
-    // Ukraine extra
-    'Ukraine Kyiv drone Shahed interception missiles',
+    '(airstrike OR "air strike" OR "missile attack" OR "drone attack" OR bombing OR explosion OR shelling) (killed OR wounded OR casualties OR destroyed)',
+    '(IRGC OR Hezbollah OR Hamas OR Houthi OR "Iron Dome" OR "ballistic missile") (launch OR barrage OR strike OR intercepted OR attack)',
+    '("oil refinery" OR tanker OR "naval base" OR "air base" OR pipeline) (attack OR drone OR missile OR seized OR explosion)',
+    '(Sudan OR Darfur OR Mali OR "Burkina Faso" OR Niger OR Somalia OR "Al-Shabaab" OR Myanmar OR Ethiopia OR Afghanistan) (attack OR airstrike OR killed OR militants OR jihadist)',
   ];
 
   const fetchDocQuery = async q => {
     try {
-      const url = `${GDELT_BASE}/doc/doc?query=${encodeURIComponent(q)}&mode=artlist&maxrecords=25&sort=DateDesc&format=json&timespan=24h&sourcelang=eng`;
-      const res  = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
-      if (!res.ok) return [];
-      const data = await res.json();
+      const data = await gdeltGet('doc/doc', { query: `${q} sourcelang:english`, mode: 'artlist', maxrecords: '75', sort: 'DateDesc', timespan: '24h' }, 'conflicts-doc');
+      if (!data) return [];
       const items = [];
       for (const a of data?.articles || []) {
-        const title = a.title || '';
+        const title = cleanHeadline(a.title || '');
         if (!title) continue;
         // §6.3 — skip articles without any military context
         if (!hasMilitaryContext(title)) continue;
@@ -359,7 +247,7 @@ async function fetchGDELTDocConflicts() {
     } catch (_) { return []; }
   };
 
-  return batchedFetch(queries, fetchDocQuery);
+  return (await Promise.all(queries.map(fetchDocQuery))).flat();
 }
 
 // ─── ReliefWeb API (OCHA — free, no key required) ───────────────────────────

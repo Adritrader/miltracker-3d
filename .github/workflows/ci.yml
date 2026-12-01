@@ -38,6 +38,10 @@ jobs:
       - name: Syntax-check every backend source file
         working-directory: backend
         run: |
-          for f in server.js services/*.js; do
+          for f in server.js services/*.js ../scripts/generate-briefings.mjs; do
             node --check "$f"
           done
+      # Data-quality rules + AI pipeline against a fake Ollama (no model, no network)
+      - name: Tests
+        working-directory: backend
+        run: npm test

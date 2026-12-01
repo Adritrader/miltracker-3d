@@ -17,8 +17,17 @@
       "handle": "filesystem"
     },
     {
-      "src": "/(.*)",
+      "src": "/briefings/?",
+      "dest": "/briefings/index.html"
+    },
+    {
+      "src": "/(index\\.html)?",
       "dest": "/index.html"
+    },
+    {
+      "src": "/(.*)",
+      "status": 404,
+      "dest": "/404.html"
     }
   ]
 }

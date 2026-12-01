@@ -12,7 +12,8 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dir = dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = join(__dir, '..', 'data');
+// CACHE_DIR lets tests (and multiple local instances) use their own folder
+const DATA_DIR = process.env.CACHE_DIR || join(__dir, '..', 'data');
 
 // Ensure the data directory exists
 if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
@@ -29,6 +30,7 @@ const CACHE_TTLS = {
   conflicts:   2 * 60 * 60_000,    // 2 hours
   ai_insight:       6 * 60 * 60_000,    // 6 hours — Gemini quota is limited
   aircraft_intel:  7 * 24 * 60 * 60_000, // 7 days — AI aircraft identifications
+  news_ai_class:   3 * 24 * 60 * 60_000, // 3 days — AI headline reviews (news TTL is 72 h)
   history:         2 * 60 * 60_000,    // 2 hours — position tracker ring buffer (A4)
 };
 

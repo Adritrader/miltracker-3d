@@ -19,3 +19,6 @@ frontend/.vite/
 
 # Editor / manual backups
 *.bak
+
+# Private notes (security details, never published — the repo is public)
+*.local.md

@@ -363,15 +363,17 @@ function App() {
   const seoTitle = useMemo(() => {
     if (!selectedEntity) return 'LiveWar3D — Real-Time Military Tracking on a 3D Globe';
     const e = selectedEntity;
+    // Field names as sent by the backend: aircraft have aircraftType/icao24; ships
+    // are marked by type_entity === 'ship' (their `type` is e.g. "Military"). The
+    // old aircraft_type/icao/ship_type checks never matched, so titles were generic.
     if (e.type === 'aircraft') {
-      const id = e.callsign || e.icao || 'Unknown';
-      const model = e.aircraft_type || e.model || 'Military Aircraft';
+      const id = e.callsign || e.registration || e.icao24 || 'Unknown';
+      const model = e.aiIntel?.aircraftName || e.aircraftType || 'Military Aircraft';
       return `${id} — ${model} | LiveWar3D`;
     }
-    if (e.type === 'ship') {
+    if (e.type_entity === 'ship' || e.mmsi) {
       const name = e.name || e.mmsi || 'Unknown';
-      const kind = e.ship_type || 'Warship';
-      return `${name} — ${kind} | LiveWar3D`;
+      return `${name} — Warship | LiveWar3D`;
     }
     if (e.type === 'news') return `${e.title || 'Breaking News'} | LiveWar3D`;
     if (e.type === 'conflict') return `${e.name || 'Active Conflict'} — Conflict Zone | LiveWar3D`;
@@ -384,16 +386,17 @@ function App() {
     if (e.type === 'aircraft') {
       const parts = [];
       if (e.callsign) parts.push(`Callsign: ${e.callsign}`);
-      if (e.altitude) parts.push(`Alt: ${e.altitude}ft`);
-      if (e.speed) parts.push(`Speed: ${e.speed}kt`);
+      // `altitude` is metres; the feet value is altitudeFt. `velocity` is knots.
+      if (e.altitudeFt > 0) parts.push(`Alt: ${Math.round(e.altitudeFt)} ft`);
+      if (e.velocity > 0) parts.push(`Speed: ${Math.round(e.velocity)} kt`);
       if (e.country) parts.push(e.country);
       return `Live military aircraft tracking — ${parts.join(', ')}. Real-time OSINT on LiveWar3D.`;
     }
-    if (e.type === 'ship') {
+    if (e.type_entity === 'ship' || e.mmsi) {
       const parts = [];
       if (e.name) parts.push(e.name);
       if (e.flag) parts.push(e.flag);
-      if (e.status) parts.push(e.status);
+      if (e.isBaseline) parts.push('last known position');
       return `Live warship tracking — ${parts.join(', ')}. Real-time naval positions on LiveWar3D.`;
     }
     if (e.type === 'news') return e.description || e.title || 'Breaking geopolitical news on LiveWar3D.';

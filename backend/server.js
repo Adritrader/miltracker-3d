@@ -6,37 +6,17 @@ import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
-import { createHash } from 'crypto';
 import { fetchAircraft } from './services/opensky.js';
 import { fetchShips } from './services/vesselFinder.js';
 import { fetchGDELTNews, fetchNewsAPI, fetchRSSFeeds, geocodeNewsItem } from './services/newsService.js';
-import { analyzeWithGemini, analyzeLocalDanger, alertsFromNews, computeHotspots, probeGeminiModel } from './services/aiDanger.js';
+import { analyzeThreats, analyzeLocalDanger, alertsFromNews, computeHotspots, probeGeminiModel } from './services/aiDanger.js';
+import { aiEnabled, probeOllama, getAIStatus } from './services/llm.js';
+import { classifyPending, classifierEnabled } from './services/newsClassifier.js';
+import { headlineKey } from './services/textUtils.js';
 import { loadCache, saveCache } from './services/diskCache.js';
 import { fetchConflictEvents } from './services/conflictService.js';
 import { recordSnapshot, getHistory, getTimeRange, saveHistory } from './services/positionTracker.js';
 import { enrichWithCarrierOps } from './services/carrierAirWing.js';
-
-// ─── Operational zones — must match frontend/src/utils/militaryFilter.js ──────
-const OPERATIONAL_ZONES = [
-  { minLat:  8, maxLat: 43, minLon: 24, maxLon: 66 },   // Middle East
-  { minLat: 43, maxLat: 58, minLon: 22, maxLon: 45 },   // Ukraine
-  { minLat: 37, maxLat: 45, minLon: 38, maxLon: 53 },   // Caucasus
-  { minLat: -5, maxLat: 16, minLon: 38, maxLon: 56 },   // Horn of Africa
-  { minLat:  5, maxLat: 35, minLon:-18, maxLon: 42 },   // Sahel
-  { minLat: 22, maxLat: 38, minLon: 60, maxLon: 82 },   // South Asia
-  { minLat:  5, maxLat: 46, minLon:107, maxLon:145 },   // East Asia
-  { minLat:  8, maxLat: 28, minLon: 92, maxLon:102 },   // Southeast Asia
-  { minLat: 30, maxLat: 48, minLon:-12, maxLon: 36 },   // Mediterranean
-  { minLat: 53, maxLat: 60, minLon: 14, maxLon: 30 },   // Baltic
-  { minLat: 48, maxLat: 72, minLon:-30, maxLon: 15 },   // North Atlantic
-  { minLat:-25, maxLat: 28, minLon: 55, maxLon:100 },   // Indian Ocean
-  { minLat:  5, maxLat: 50, minLon:135, maxLon:180 },   // Western Pacific
-  { minLat: 25, maxLat: 48, minLon:-85, maxLon:-55 },   // US East Coast
-];
-function isInOpZone(lat, lon) {
-  if (lat == null || lon == null) return false;
-  return OPERATIONAL_ZONES.some(z => lat >= z.minLat && lat <= z.maxLat && lon >= z.minLon && lon <= z.maxLon);
-}
 import { getCameras } from './services/cameraService.js';
 import { maybeTweetAlert, tweetNow } from './services/twitterService.js';
 import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
@@ -203,7 +183,8 @@ function hashArr(arr) {
 }
 function hashDanger(zones, alerts) {
   const z = (zones || []).map(z => z.id || z.label || '').join(',');
-  const a = (alerts || []).map(a => a.id || '').join(',');
+  // Severity/position included: an AI review can change them without changing ids
+  const a = (alerts || []).map(a => `${a.id || ''}:${a.severity || ''}:${a.geocodedFrom || ''}`).join(',');
   return `${z}|${a}`;
 }
 
@@ -226,14 +207,32 @@ function buildStore(diskItems, ttl) {
   return store;
 }
 
+// One entry per story: the same AP/Reuters piece reaches GDELT from dozens of
+// local outlets under different URLs (one live AP story showed up 10+ times).
+function dedupeStoreByHeadline(store) {
+  const seen = new Set();
+  let removed = 0;
+  for (const [id, item] of store) {
+    const key = headlineKey(item.title);
+    if (!key) continue;
+    if (seen.has(key)) { store.delete(id); removed++; }
+    else seen.add(key);
+  }
+  return removed;
+}
+
 const conflictStore = buildStore(loadCache('conflicts', []), CONFLICT_TTL);
 const newsStore     = buildStore(loadCache('news',      []), NEWS_TTL);
+const dupesOnLoad = dedupeStoreByHeadline(newsStore);
+if (dupesOnLoad) console.log(`[News] Removed ${dupesOnLoad} syndicated duplicates from the cached store`);
 
 // Load persisted AI insight (served immediately on connect, refreshed every ~30min)
 let cachedAiInsight = loadCache('ai_insight', null);
-const GEMINI_COOLDOWN_MS = 30 * 60_000; // 30 minutes — free tier allows ~1500 req/day
-let lastGeminiCallAt = 0; // epoch ms of last successful Gemini request
-let geminiHasRun = false; // first run bypasses 'changed' requirement
+// Minutes between global threat analyses. 30 keeps Gemini's free tier safe; with a
+// self-hosted Ollama it can be lower (AI_ANALYSIS_INTERVAL_MIN=10).
+const AI_COOLDOWN_MS = Math.max(5, parseInt(process.env.AI_ANALYSIS_INTERVAL_MIN, 10) || 30) * 60_000;
+let lastAiCallAt = 0;   // epoch ms of last successful analysis
+let aiHasRun = false;   // first run bypasses 'changed' requirement
 
 // Merge fresh events into a store; returns { changed, items[] }
 function mergeIntoStore(store, freshEvents, ttl, maxSize = Infinity) {
@@ -308,6 +307,7 @@ app.get('/api/status', async (req, res) => {
     // Which commit is deployed (Railway sets this) — answers "is the fix live?"
     commit: (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 7) || undefined,
     database: await checkDbHealth(),
+    ai: { ...getAIStatus(), newsReview: classifierEnabled() },
   });
 });
 
@@ -344,8 +344,8 @@ app.get('/api/aircraft/intel', async (req, res) => {
   if (icao24)       icao24       = icao24.toLowerCase().trim();
   if (registration) registration = registration.toUpperCase().trim();
   try {
-    const intel = await identifyAircraft({ callsign, icao24, registration, aircraftType, country });
-    res.json(intel || { confidence: 'UNAVAILABLE', reason: 'Gemini API key not set or rate limited' });
+    const intel = await identifyAircraft({ callsign, icao24, registration, aircraftType, country }, { interactive: true });
+    res.json(intel || { confidence: 'UNAVAILABLE', reason: 'AI provider not configured, busy or rate limited' });
   } catch (err) {
     console.error('[AircraftIntel] REST error:', err.message);
     res.status(500).json({ error: 'Failed to identify aircraft' });
@@ -691,17 +691,24 @@ async function requireAuth(req, res, next) {
   next();
 }
 
+// Admins (permanent Pro) are configured on the server only. The list used to be a
+// VITE_ variable, which published the admin emails inside the frontend bundle.
+const isAdminEmail = (email) => !!email && (process.env.ADMIN_EMAILS || '')
+  .split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
+  .includes(String(email).toLowerCase());
+
 app.get('/api/profile', requireAuth, async (req, res) => {
+  const isAdmin = isAdminEmail(req.user.email);
   try {
     const profile = await getProfile(req.user.id);
-    res.json({ ...profile, email: req.user.email });
+    res.json({ ...profile, email: req.user.email, isAdmin });
   } catch (err) {
     // Profile row may not exist yet (pre-migration users) — return default
     if (err.message?.includes('No rows')) {
-      return res.json({ id: req.user.id, plan: 'free', email: req.user.email });
+      return res.json({ id: req.user.id, plan: 'free', email: req.user.email, isAdmin });
     }
     console.error('[Profile] get error:', err.message);
-    res.status(500).json({ error: 'Failed to fetch profile' });
+    res.status(500).json({ error: 'Failed to fetch profile', isAdmin });
   }
 });
 
@@ -767,13 +774,9 @@ async function pollAircraft() {
     const carrierCount = aircraft.filter(a => a.carrierOps).length;
     if (carrierCount > 0) console.log(`[Carrier] ${carrierCount} aircraft tagged with carrier ops`);
 
-    // Enrich with AI aircraft intel (throttled: max 5 new API calls per poll)
-    if (process.env.GEMINI_API_KEY) {
-      aircraft = await enrichBatchWithIntel(aircraft, 5).catch(err => {
-        console.error('[AircraftIntel] Batch error:', err.message);
-        return aircraft;
-      });
-    }
+    // Attach cached AI intel; up to 5 unknown aircraft per poll are identified in
+    // the background (never awaited here — positions must not wait for a model)
+    aircraft = enrichBatchWithIntel(aircraft, 5);
 
     cache.aircraft = aircraft;
     cache.lastAircraftUpdate = new Date().toISOString();
@@ -864,10 +867,32 @@ async function pollConflicts() {
   }
 }
 
+// ─── Alerts (derived from news) ──────────────────────────────────────────────
+function emitDangerIfChanged() {
+  // Only emit danger_update when alerts or zones actually changed (B11/P3)
+  const dangerHash = hashDanger(cache.dangerZones, cache.alerts);
+  if (dangerHash !== prevHash.danger) {
+    io.emit('danger_update', { dangerZones: cache.dangerZones, alerts: cache.alerts, hotspots: cache.hotspots });
+    prevHash.danger = dangerHash;
+  }
+}
+
+function recomputeAlerts({ tweet = true, archive = true } = {}) {
+  cache.alerts = alertsFromNews(cache.news, { aircraft: cache.aircraft, ships: cache.ships, conflicts: cache.conflicts });
+  cache.hotspots = computeHotspots({ alerts: cache.alerts, aircraft: cache.aircraft, ships: cache.ships, conflicts: cache.conflicts });
+  saveCache('alerts', cache.alerts);
+  const critical = cache.alerts.filter(a => a.severity === 'critical').length;
+  const reviewed = cache.alerts.filter(a => a.classifiedBy === 'ai').length;
+  console.log(`[Alerts] ${cache.alerts.length} alerts (critical:${critical}, AI-reviewed:${reviewed}) | ${cache.hotspots.length} hotspots`);
+  if (tweet) maybeTweetAlert(cache.alerts).catch(err => console.error('[Tweet] failed:', err.message));
+  if (archive) archiveAlerts(cache.alerts).catch(err => console.error('[Archive] alerts failed:', err.message));
+  emitDangerIfChanged();
+}
+
 // ─── News polling (every 5 minutes) ──────────────────────────────────────────
 let newsPollRunning = false;
 async function pollNews() {
-  // setInterval-driven: skip a tick if the previous run (slow feeds + Gemini) is still going
+  // setInterval-driven: skip a tick if the previous run (slow feeds + AI) is still going
   if (newsPollRunning) return;
   newsPollRunning = true;
   try {
@@ -881,24 +906,29 @@ async function pollNews() {
     const rssItems   = rss.status   === 'fulfilled' ? rss.value   : [];
     console.log(`[News] GDELT:${gdeltItems.length} NewsAPI:${newsItems.length} RSS:${rssItems.length}`);
 
-    // Geocode items that lack coordinates (NewsAPI/RSS often have null lat/lon)
+    // Geocode items that lack coordinates (NewsAPI/RSS often have null lat/lon).
+    // RSS (named outlets) first, so a syndicated story keeps its best-known source.
     const merged = [...rssItems, ...gdeltItems, ...newsItems].map(geocodeNewsItem);
     const seenUrl   = new Set();
-    const seenTitle = new Set();
+    // Story-level dedup across sources and against what is already stored: the
+    // same wire story arrives from many outlets with different URLs
+    const seenStory = new Set([...newsStore.values()].map(n => headlineKey(n.title)).filter(Boolean));
+    let syndicated = 0;
     const freshNews = merged.filter(n => {
       // URL dedup
       if (n.url && seenUrl.has(n.url)) return false;
       if (n.url) seenUrl.add(n.url);
-      // Title fingerprint dedup: SHA-256 of normalised (title+source) — B-M1
-      const raw = ((n.title || '') + '|' + (n.source || '')).toLowerCase().replace(/[^a-z0-9|]/g, '');
-      const titleFp = raw.length > 8 ? createHash('sha256').update(raw).digest('hex').slice(0, 16) : '';
-      if (titleFp.length > 8 && seenTitle.has(titleFp)) return false;
-      if (titleFp.length > 8) seenTitle.add(titleFp);
+      const story = headlineKey(n.title);
+      if (story) {
+        if (seenStory.has(story)) { if (!newsStore.has(n.id)) syndicated++; return false; }
+        seenStory.add(story);
+      }
       const key = n.url || n.title;
       if (!key) return false;
       if (!n.id) n.id = `news-${encodeURIComponent(key).slice(0, 80)}`;
       return true;
     }).slice(0, 200);
+    if (syndicated) console.log(`[News] Skipped ${syndicated} syndicated copies of stories already listed`);
 
     // Merge into persistent store — only add new items, preserve firstSeenAt
     const { changed, items: news } = mergeIntoStore(newsStore, freshNews, NEWS_TTL, 200);
@@ -906,63 +936,56 @@ async function pollNews() {
       cache.news = news.slice(0, 100);
       cache.lastNewsUpdate = new Date().toISOString();
       saveCache('news', cache.news);
-      // Re-compute alerts only when news changed — avoids unnecessary CPU + network (B11/O17)
-      cache.alerts = alertsFromNews(cache.news, { aircraft: cache.aircraft, ships: cache.ships, conflicts: cache.conflicts });
-      cache.hotspots = computeHotspots({ alerts: cache.alerts, aircraft: cache.aircraft, ships: cache.ships, conflicts: cache.conflicts });
-      saveCache('alerts', cache.alerts);
-      console.log(`[Alerts] ${cache.alerts.length} alerts (critical:${cache.alerts.filter(a=>a.severity==='critical').length}) | ${cache.hotspots.length} hotspots`);
-      console.log(`[CrossRef] Credibility range: ${Math.min(...cache.alerts.map(a=>a.credibility||0))}%–${Math.max(...cache.alerts.map(a=>a.credibility||0))}%`);
-      // Auto-tweet new critical alerts
-      maybeTweetAlert(cache.alerts).catch(err => console.error('[Tweet] failed:', err.message));
-      // Supabase: archive new alerts + news
-      archiveAlerts(cache.alerts).catch(err => console.error('[Archive] alerts failed:', err.message));
       archiveNews(cache.news).catch(err => console.error('[Archive] news failed:', err.message));
+      io.emit('news_update', { news: cache.news, timestamp: cache.lastNewsUpdate });
+      console.log(`[News] Store updated: ${cache.news.length} items total`);
+
+      // Re-compute alerts only when news changed — avoids unnecessary CPU + network (B11/O17).
+      // With AI review enabled, the map updates now with the keyword rules and
+      // tweets wait for the reviewed result, so a false "critical" is never tweeted.
+      const review = classifierEnabled();
+      recomputeAlerts({ tweet: !review });
+      if (review) {
+        classifyPending(cache.news)
+          .then(() => recomputeAlerts({ tweet: true }))
+          .catch(err => console.error('[NewsAI] review failed:', err.message));
+      }
+    } else {
+      console.log(`[News] No new items (${freshNews.length} fetched, ${newsStore.size} in store)`);
     }
+    emitDangerIfChanged();
 
     // AI analysis — first run doesn't require 'changed'; subsequent runs need changed news + cooldown
-    const cooldownOk = (Date.now() - lastGeminiCallAt) >= GEMINI_COOLDOWN_MS;
-    const geminiReady = process.env.GEMINI_API_KEY
+    const cooldownOk = (Date.now() - lastAiCallAt) >= AI_COOLDOWN_MS;
+    const aiReady = aiEnabled()
       && cache.news.length > 0
-      && (changed || !geminiHasRun)
+      && (changed || !aiHasRun)
       && cooldownOk;
 
-    if (geminiReady) {
+    if (aiReady) {
       try {
-        console.log('[AI] Requesting Gemini analysis…');
-        const aiInsights = await analyzeWithGemini(cache.news.slice(0, 10), cache.aircraft, cache.ships);
+        console.log('[AI] Requesting threat analysis…');
+        const aiInsights = await analyzeThreats(cache.news.slice(0, 15), cache.aircraft, cache.ships);
         if (aiInsights) {
           cachedAiInsight = aiInsights;
-          lastGeminiCallAt = Date.now();
-          geminiHasRun = true;
+          lastAiCallAt = Date.now();
+          aiHasRun = true;
           saveCache('ai_insight', aiInsights);
           io.emit('ai_insight', aiInsights);
           // Supabase: archive AI insight
           archiveAIInsight(aiInsights).catch(err => console.error('[Archive] ai_insight failed:', err.message));
-          console.log('[AI] Analysis complete — threat:', aiInsights.threatLevel);
+          console.log(`[AI] Analysis complete — threat: ${aiInsights.threatLevel} (${aiInsights.source}/${aiInsights.model})`);
         }
       } catch (e) {
-        console.error('[AI] Gemini error:', e.message);
-        // Generic text only — the raw Gemini error (model names, quota details) stays in the log
-        io.emit('ai_insight', { error: 'AI analysis temporarily unavailable', source: 'gemini_error', timestamp: new Date().toISOString() });
+        console.error('[AI] Analysis error:', e.message);
+        // Generic text only — raw provider errors (model names, quota details) stay in the log
+        io.emit('ai_insight', { error: 'AI analysis temporarily unavailable', source: 'ai_error', timestamp: new Date().toISOString() });
         // Don't block retries — allow next poll to try again
-        if (!geminiHasRun) lastGeminiCallAt = 0;
+        if (!aiHasRun) lastAiCallAt = 0;
       }
-    } else if (process.env.GEMINI_API_KEY && !cooldownOk) {
-      const waitMin = Math.ceil((GEMINI_COOLDOWN_MS - (Date.now() - lastGeminiCallAt)) / 60000);
-      if (lastGeminiCallAt > 0) console.log(`[AI] Cooldown active — next call in ~${waitMin}m`);
-    }
-
-    if (changed) {
-      io.emit('news_update', { news: cache.news, timestamp: cache.lastNewsUpdate });
-      console.log(`[News] Store updated: ${cache.news.length} items total`);
-    } else {
-      console.log(`[News] No new items (${freshNews.length} fetched, ${newsStore.size} in store)`);
-    }
-    // Only emit danger_update when alerts or zones actually changed (B11/P3)
-    const dangerHash = hashDanger(cache.dangerZones, cache.alerts);
-    if (dangerHash !== prevHash.danger) {
-      io.emit('danger_update', { dangerZones: cache.dangerZones, alerts: cache.alerts, hotspots: cache.hotspots });
-      prevHash.danger = dangerHash;
+    } else if (aiEnabled() && !cooldownOk && lastAiCallAt > 0) {
+      const waitMin = Math.ceil((AI_COOLDOWN_MS - (Date.now() - lastAiCallAt)) / 60000);
+      console.log(`[AI] Cooldown active — next analysis in ~${waitMin}m`);
     }
   } catch (err) {
     console.error('[News] Poll error:', err.message);
@@ -973,7 +996,9 @@ async function pollNews() {
 
 // ─── Socket.io events ────────────────────────────────────────────────────────
 const SERVER_INFO = {
-  geminiEnabled: !!process.env.GEMINI_API_KEY,
+  // Field name kept for already-deployed clients; true with any AI provider (Ollama or Gemini)
+  geminiEnabled: aiEnabled(),
+  aiEnabled: aiEnabled(),
 };
 
 // Socket.io serves a public live-data stream (no per-user auth — data is free for
@@ -1105,20 +1130,26 @@ httpServer.listen(PORT, () => {
     console.warn('[Security] REST_API_KEY not set — REST endpoints are publicly accessible. Set this env var to restrict access.');
   }
 
+  // Alerts from the cached news straight away — otherwise they stayed empty after a
+  // restart until a poll brought a news item the store had not seen yet
+  if (cache.news.length) recomputeAlerts({ tweet: false, archive: false });
+
   // Initial fetch
   pollAircraft();
   pollShips();
   pollNews();
   pollConflicts();
 
-  // Probe Gemini on startup — logs which model is available (or why it failed)
-  // Note: only calls listModels (no generateContent) — does NOT consume quota
+  // Probe AI providers on startup — logs which model is available (or why not).
+  // Gemini: listModels only (no generateContent) — does NOT consume quota.
+  console.log(`[AI] Providers: ${getAIStatus().providers.join(' → ') || 'none (rule-based only)'}; news review: ${classifierEnabled() ? 'on' : 'off'}`);
+  probeOllama();
   if (process.env.GEMINI_API_KEY) probeGeminiModel(process.env.GEMINI_API_KEY);
-  // If no cached insight, allow Gemini on the very first news poll (no stagger).
+  // If no cached insight, allow the analysis on the very first news poll (no stagger).
   // If an insight already exists from disk cache, stagger by 5 min to avoid quota burn on rapid redeploys.
-  lastGeminiCallAt = cachedAiInsight
-    ? Date.now() - GEMINI_COOLDOWN_MS + 5 * 60_000  // allow after 5 min
-    : 0;                                              // allow immediately
+  lastAiCallAt = cachedAiInsight
+    ? Date.now() - AI_COOLDOWN_MS + 5 * 60_000  // allow after 5 min
+    : 0;                                          // allow immediately
 
   // Intervals — use recursive setTimeout for pollShips to prevent overlap
   // if a fetch takes longer than the interval (B4)

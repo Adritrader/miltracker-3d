@@ -2,11 +2,12 @@
  * carrierAirWing.js – Cross-reference aircraft against known Carrier Air Wings.
  *
  * Detection strategy (applied in order, first match wins):
- *  1. CALLSIGN PREFIX  – squadron tactical callsigns broadcast over ADS-B
- *  2. PROXIMITY        – aircraft below 3 000 ft near a known carrier (<50 km)
- *  3. ICAO HEX RANGE   – US/UK/FR naval aircraft bureau-number hex blocks
+ *  1. CALLSIGN PREFIX  – squadron tactical callsign (prefix + 1-3 digits) on an
+ *                        aircraft type that can operate from a ship
+ *  2. PROXIMITY        – airborne below 3 000 ft within 50 km of a carrier with a
+ *                        LIVE AIS position (never a home-port baseline)
  *
- * Adds .carrierOps = { carrier, cvw, squadron, mmsi, methodKm?, matchType } to
+ * Adds .carrierOps = { carrier, cvw, squadron, mmsi, distanceKm?, matchType } to
  * any aircraft that matches.  Returns enriched copy – does NOT mutate input.
  *
  * Sources: public USN/RN/MN squadron directories, Wikipedia CVW pages, NavalToday
@@ -85,43 +86,6 @@ const CVW_BY_CALLSIGN = {
 const SORTED_PREFIXES = Object.keys(CVW_BY_CALLSIGN)
   .sort((a, b) => b.length - a.length);
 
-// ── US Navy ICAO hex ranges (bureau-number blocks) ────────────────────────────
-// Source: ICAO Doc 9303 + FAA Registration DB cross-reference
-// Naval aircraft are typically ADF000-AFFFFF (reserved USG), AE0000-AEFFFF (USMC/USN)
-const USNAVY_HEX_RANGES = [
-  [0xADF000, 0xADFFFF], // USN/USMC special ops
-  [0xAE0000, 0xAEFFFF], // USMC F/A-18, AV-8, CH-46
-  [0xAF0000, 0xAFFFFF], // USN fighters, E-2, P-8
-  [0xA97000, 0xA97FFF], // C-2A COD aircraft
-];
-
-// UK Royal Navy ICAO range
-const ROYAL_NAVY_HEX_RANGES = [
-  [0x432000, 0x432FFF], // 800/801/820 NAS Merlin/Wildcat
-  [0x4300C0, 0x4300FF], // 617/809 NAS F-35B
-];
-
-// French Marine (Aeronavale)
-const FRENCH_NAVY_HEX_RANGES = [
-  [0x39C000, 0x39CFFF], // Flottille 12F/17F Rafale M
-];
-
-function isNavalHex(hexStr, flag) {
-  if (!hexStr) return false;
-  const n = parseInt(hexStr, 16);
-  if (isNaN(n)) return false;
-  if (flag === 'US' || !flag) {
-    for (const [lo, hi] of USNAVY_HEX_RANGES) if (n >= lo && n <= hi) return true;
-  }
-  if (flag === 'GB') {
-    for (const [lo, hi] of ROYAL_NAVY_HEX_RANGES) if (n >= lo && n <= hi) return true;
-  }
-  if (flag === 'FR') {
-    for (const [lo, hi] of FRENCH_NAVY_HEX_RANGES) if (n >= lo && n <= hi) return true;
-  }
-  return false;
-}
-
 // ── Carrier list from MMSI catalog (subset with position) ────────────────────
 // Types that can launch/recover aircraft
 const CARRIER_TYPES = new Set(['Carrier', 'LHD', 'LHA', 'LPD']);
@@ -151,8 +115,22 @@ function isValidPos(lat, lon) {
 }
 
 // ── Main enrichment function ────────────────────────────────────────────────
+// Aircraft types that actually fly from carriers / amphibious ships (ICAO codes).
+// A callsign match on, say, a C-17 or a KC-135 is a coincidence, not a carrier wing.
+const SHIPBORNE_TYPES = /^(F18[EFHS]?|FA18|EA18|E2|C2|F35|MV22|V22|CV22|H60|MH60|SH60|H53|CH53|MH53|AV8B|HARR|RFAL|RAFM|MRLN|EH10|NH90|LYNX|WILD|AS65|EC25|A109|AW10)/i;
+const PROXIMITY_KM = 50;
+const MAX_PROXIMITY_ALT_FT = 3000;
+
 /**
  * Enrich an array of aircraft objects with carrier ops detection.
+ *
+ * Only LIVE carrier positions (real AIS) are used for any geographic link. The
+ * catalogue "baseline" ships sit at their home ports, so linking aircraft to them
+ * tagged every airborne plane near Norfolk or Yokosuka as flying from a carrier
+ * (138 of 174 live aircraft in production, 2026-12-01). The ICAO-hex rule was
+ * removed: AE0000–AFFFFF is the whole US military block (USAF/Army included),
+ * and it was linked to the nearest carrier at any distance.
+ *
  * @param {object[]} aircraft
  * @param {object[]} ships
  * @returns {object[]} enriched aircraft (new objects, input not mutated)
@@ -160,7 +138,7 @@ function isValidPos(lat, lon) {
 export function enrichWithCarrierOps(aircraft, ships) {
   if (!aircraft || aircraft.length === 0) return aircraft;
 
-  const carriers = extractCarriers(ships);
+  const liveCarriers = extractCarriers((ships || []).filter(s => !s.isBaseline));
 
   return aircraft.map(ac => {
     // Skip aircraft we can't geolocate
@@ -168,12 +146,13 @@ export function enrichWithCarrierOps(aircraft, ships) {
 
     const altFt = ac.altitudeFt ?? Math.round((ac.altitude || 0) * 3.28084);
     const callsign = (ac.callsign || '').toUpperCase().trim();
-    const icao = (ac.icao24 || '').toUpperCase().trim();
-    const flag = ac.country || '';
+    const type = (ac.aircraftType || '').toUpperCase().trim();
+    const shipborneType = !type || SHIPBORNE_TYPES.test(type);
 
-    // ── 1. Callsign prefix match ──────────────────────────────────────────
+    // ── 1. Squadron callsign: prefix + 1-3 digits only (EAGLE01, not EAGLEX7),
+    //       and an aircraft type that can operate from a ship when the type is known
     for (const prefix of SORTED_PREFIXES) {
-      if (callsign.startsWith(prefix)) {
+      if (callsign.startsWith(prefix) && /^\d{1,3}$/.test(callsign.slice(prefix.length)) && shipborneType) {
         const entry = CVW_BY_CALLSIGN[prefix];
         return {
           ...ac,
@@ -188,27 +167,11 @@ export function enrichWithCarrierOps(aircraft, ships) {
       }
     }
 
-    // ── 2. ICAO hex block (US/UK/FR naval aircraft) ──────────────────────
-    if (isNavalHex(icao, flag)) {
-      // Try to link to nearest carrier within 200 km
-      let nearest = null;
-      let nearestDist = Infinity;
-      for (const c of carriers) {
-        const d = haversineKm(ac.lat, ac.lon, c.lat, c.lon);
-        if (d < nearestDist) { nearestDist = d; nearest = c; }
-      }
-      const hexEntry = nearest
-        ? { carrier: nearest.name, cvw: 'UNKNOWN CVW', squadron: 'Naval Aircraft', mmsi: nearest.mmsi || nearest.id, distanceKm: Math.round(nearestDist), matchType: 'hex_range' }
-        : { carrier: 'UNKNOWN CARRIER', cvw: 'UNKNOWN CVW', squadron: 'Naval Aircraft', mmsi: null, matchType: 'hex_range' };
-      return { ...ac, carrierOps: hexEntry };
-    }
-
-    // ── 3. Proximity: low-altitude aircraft near a known carrier ─────────
-    // Only consider below 3 000 ft — likely approach, circuit or departure
-    if (altFt <= 3000 || ac.on_ground === false) {
-      for (const c of carriers) {
+    // ── 2. Proximity: airborne, low (approach/departure) and near a LIVE carrier
+    if (ac.on_ground !== true && altFt > 0 && altFt <= MAX_PROXIMITY_ALT_FT && shipborneType) {
+      for (const c of liveCarriers) {
         const dist = haversineKm(ac.lat, ac.lon, c.lat, c.lon);
-        if (dist <= 50) {
+        if (dist <= PROXIMITY_KM) {
           return {
             ...ac,
             carrierOps: {

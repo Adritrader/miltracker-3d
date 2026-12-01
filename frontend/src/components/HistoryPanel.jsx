@@ -563,7 +563,7 @@ const IntelTab = () => {
 
   if (loading) return <Loader text="Loading AI insights…" />;
   if (error) return <ErrorBanner msg={error} />;
-  if (insights.length === 0) return <EmptyState icon="🤖" msg="No AI insights yet — Gemini analysis runs every 30 min when GEMINI_API_KEY is set" />;
+  if (insights.length === 0) return <EmptyState icon="🤖" msg="No AI insights yet — the AI analysis runs about every 30 min when an AI provider is configured" />;
 
   return (
     <div className="space-y-3">
