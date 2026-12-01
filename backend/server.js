@@ -22,7 +22,7 @@ import { recordSnapshot, getHistory, getTimeRange, saveHistory } from './service
 import { enrichWithCarrierOps } from './services/carrierAirWing.js';
 import { getCameras } from './services/cameraService.js';
 import { maybeTweetAlert, tweetNow, tweetingStatus } from './services/twitterService.js';
-import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
+import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, analyticsOverview, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
 import { identifyAircraft, enrichBatchWithIntel, getCachedIntel, getIntelCacheStats } from './services/aiAircraftIntel.js';
 import { getAircraftPhoto } from './services/aircraftPhotos.js';
 import { requirePro, attachViewer, isAdminEmail, viewerFromToken, forgetPlan } from './services/access.js';
@@ -524,6 +524,18 @@ app.get('/api/history/insights', requirePro, async (req, res) => {
 // ─── Analytics endpoints (Supabase RPC) ──────────────────────────────────────
 
 const parseHours = (val, def, max = 336) => Math.min(Math.max(parseInt(val) || def, 1), max);
+
+// Dashboard overview in one call: unique aircraft/ships, per-hour activity,
+// countries (ICAO address block when the feed has none), types, most-seen
+// aircraft and how far back history goes — /api/analytics/overview?hours=24
+app.get('/api/analytics/overview', requirePro, async (req, res) => {
+  if (!supabaseEnabled()) return res.status(503).json({ error: 'Historical database unavailable', code: 'DB_UNAVAILABLE' });
+  try {
+    res.json(await analyticsOverview(parseHours(req.query.hours, 24)));
+  } catch (err) {
+    console.error('[Analytics] overview error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
+  }
+});
 
 // A) Fleet composition — /api/analytics/fleet?hours=24
 app.get('/api/analytics/fleet', requirePro, async (req, res) => {

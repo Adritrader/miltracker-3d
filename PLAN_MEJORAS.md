@@ -132,6 +132,18 @@ Revisado con capturas reales (Chrome sin interfaz, escritorio 1440×900 y móvil
 - [x] 🟢 Un fallo de capa ya no la hace desaparecer en silencio: aviso con botón "Reload" (§4).
 - [ ] 🟠👤 **El CI de GitHub no llega a ejecutarse** desde el 2026-12-01 (los trabajos fallan sin ejecutar ningún paso): suele ser límite de gasto/facturación de GitHub Actions o Actions desactivado. Revisar en GitHub → Settings → Billing / Actions.
 
+## 1.c Analíticas (Pro) — rediseño y datos claros (2026-12-01)
+
+- [ ] 🔴👤 **Ejecutar [backend/migrations/006_analytics_v2.sql](backend/migrations/006_analytics_v2.sql)** en el SQL Editor de Supabase (crea 3 funciones solo para el backend). Sin ella el panel funciona, pero muestra "posiciones registradas" en vez de aviones únicos y avisa de que las cifras son aproximadas.
+- [x] 🔴 **Las cifras contaban posiciones, no aviones.** "Actividad por hora" y "altitud" sumaban posiciones (una cada ~10 min por avión en movimiento), así que 30 aviones en una hora parecían 180. Nuevo `/api/analytics/overview` (una llamada en vez de 10): aviones y buques **únicos** por hora y en la ventana, por país, tipo y rol, aviones más observados con su tiempo de vuelo aproximado, y desde cuándo hay historial. Las respuestas de Supabase se paginan (máximo 1.000 filas por petición: los cálculos anteriores en JS pedían 50.000 y se truncaban sin avisar).
+- [x] 🔴 **País vacío en el 100 % de los aviones** (el feed ADS-B no lo trae): "Flota por país" solo podía mostrar "Unknown". Ahora se deduce del **bloque ICAO de la dirección del transpondedor** (tabla oficial por Estado, `icaoCountry.js`, en backend y frontend). Comprobado con 326 aviones reales: los indicativos cuadran (RCH→EE. UU., RRR→Reino Unido, GAF→Alemania, BAF→Bélgica, PLF→Polonia, NATO→Luxemburgo, donde están matriculados los AWACS de la OTAN); solo 2 sin país (direcciones no ICAO).
+- [x] 🔴 **La función anterior asignaba mal los países en el mapa y en los filtros**: Corea del Sur salía como Arabia Saudí, Rumanía como Suecia, Israel/Corea mezclados, y no reconocía a la Luftwaffe (3E/3F) ni a Bélgica (44F). Los filtros de país y de alianza (NATO / Adversarios) excluían esos aviones. Además la lista de la OTAN tenía 11 de 32 miembros.
+- [x] 🟠 **Roles más fieles** (mapa, leyenda, SITREP, zonas y analíticas): nuevo rol **Trainer** (T-6, T-38, Hawk, PC-21…: el 30 % del tráfico; antes eran "Other" o, peor, "Fighter / Attack"); helicópteros que no se reconocían (AW109/139/169, AW101, Bell 212/429…); aviones de línea y turbohélices militares como **Transport**; "Other" pasa a llamarse "Utility, VIP & other" (≈ 20 %, King Air, Gulfstream, Falcon). Nombres legibles para 73 tipos frecuentes (308 de 312 aviones con nombre). Los transmisores de tierra (`TWR`) ya no cuentan como aviones.
+- [x] 🟠 **Panel rediseñado** con la guía de visualización: un único selector de periodo (6 h, 24 h, 48 h, 7 días) para todas las pestañas; cada gráfico dice qué cuenta y en qué ventana; barras ordenadas con nombres en vez de tartas; un eje por gráfico (altitud y velocidad separadas); vista de tabla en cada gráfico; colores validados (daltonismo y contraste) sobre el fondo real; severidad siempre con icono + nombre; unidades en ft/kt como el resto de la app; avisos claros si el historial no cubre todo el periodo o si la base de datos falla. Pestañas: Overview, Alerts, Events, News, AI briefs, Flight history (desde "Most observed aircraft" se abre el historial de un avión).
+- [x] 🟠 **El historial de un avión no se dibujaba en el globo** (y "volar a" una alerta fallaba): el panel usaba `window.Cesium`, que nunca se define. Corregido.
+- [x] 🟢 El evento `open_analytics` de GA4 se enviaba al cargar la página (el panel se monta siempre); ahora solo al abrirlo.
+- [x] 🟢 Botón dentro de otro botón en el panel de alertas móvil (campana de notificaciones): HTML inválido que disparaba las dos acciones.
+
 ## 2. IA con Ollama
 
 ### 2.1 Situación
@@ -279,7 +291,7 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 ## 8. Cómo comprobar los cambios
 
 ```bash
-cd backend && npm test                                   # 27 tests
+cd backend && npm test                                   # 32 tests
 cd frontend && npm run lint                              # ESLint (0 errores, 0 avisos)
 cd frontend && npm run build                             # compila (falla si la clave de Supabase es secreta)
 node scripts/generate-briefings.mjs --dry-run            # briefing con Ollama, sin escribir
@@ -300,6 +312,7 @@ Tras desplegar:
 
 | Fecha | Cambio | Archivos |
 |-------|--------|----------|
+| 2026-12-01 | Analíticas rediseñadas con aviones únicos (no posiciones); país por bloque ICAO (mapa, filtros y analíticas); rol Trainer, helicópteros y transportes bien clasificados; 73 nombres de tipo; OTAN completa; trail dibujado en el globo | `HistoryPanel.jsx`, `utils/icaoCountry.js`, `utils/militaryFilter.js`, `AlertPanel.jsx`, `backend/services/{icaoCountry,analyticsSummary,supabaseStore}.js`, `server.js`, `migrations/006_analytics_v2.sql`, `backend/test/analytics.test.mjs` |
 | 2026-12-01 | Tras crear la base de datos: RLS comprobada; texto ≥ 11 px; velocidad vertical corregida; eventos GA4 del embudo; timeline Pro comprobado en el socket; caché de plan limpiada por el webhook; X solo publica desde Railway | `utils/track.js`, `App.jsx`, `PromoModal.jsx`, `AuthModal.jsx`, `EntityPopup.jsx`, `useTimeline.js`, `authFetch.js`, `services/access.js`, `services/twitterService.js`, `server.js`, `backend/test/*` |
 | 2026-12-01 | Auditoría (3.ª tanda): Pro comprobado en el servidor, CORS cerrado, `dotenv` primero, estelas en una sola Primitive (y ya no se congelan), indicador de antigüedad de datos, avisos de capa rota + GA, zoom permitido, `preserveDrawingBuffer` off, 1,5× en móvil, caché inmutable de `/assets`, código muerto y docs archivados | `backend/services/access.js`, `backend/server.js`, `backend/test/access.test.mjs`, `frontend/src/utils/authFetch.js`, `AircraftLayer.jsx`, `FilterPanel.jsx`, `ErrorBoundary.jsx`, `Globe3D.jsx`, `index.css`, `index.html`, `vercel.json`, `docs/archive/` |
 | 2026-12-01 | Fuentes de noticias: RSS directo, feeds revisados, Asia-Pacífico, IDs por hash | `newsService.js`, `rssParser.js`, `textUtils.js`, `gdeltClient.js`, `server.js` |

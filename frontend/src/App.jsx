@@ -748,7 +748,7 @@ function App() {
         {isPro && (
           <Suspense fallback={null}>
           <HistoryPanel viewer={viewer} isMobile={isMobile} externalTrailId={historyTrailId}
-            liveCounts={{ aircraft: filteredAircraft.length, ships: filteredShips.length, alerts: alerts.length, conflicts: filteredConflicts.length, news: filteredNews.filter(n => n.lat).length }} />
+            liveCounts={{ aircraft: filteredAircraft.length, ships: filteredShips.length, liveShips: liveShipCount, alerts: alerts.length, conflicts: filteredConflicts.length, news: filteredNews.filter(n => n.lat).length }} />
           </Suspense>
         )}
         {/* SITREP capture — Pro only */}

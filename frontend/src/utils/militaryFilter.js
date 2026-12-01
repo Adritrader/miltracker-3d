@@ -1,6 +1,7 @@
 /**
  * Client-side military filtering and categorization logic
  */
+import { icaoCountry } from './icaoCountry.js';
 
 // ── Country data: ISO-2 code → { name, emoji } ────────────────────────────
 const COUNTRY_DATA = {
@@ -152,6 +153,10 @@ NAME_TO_CODE['JAPAN'] = 'JP';
  * Resolve any country/operator string to { code, name, emoji }.
  * Returns unknown placeholder if nothing matches.
  */
+const REGION_NAMES = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; } })();
+const COUNTRY_NAME_FIX = { 'Hong Kong SAR China': 'Hong Kong', 'Bosnia & Herzegovina': 'Bosnia and Herzegovina' };
+const flagEmoji = (code) => String.fromCodePoint(...[...code].map(c => 0x1F1E6 + c.charCodeAt(0) - 65));
+
 export function resolveCountry(input = '') {
   if (!input) return { code: '??', name: 'Unknown', emoji: '🏳' };
   const upper = input.trim().toUpperCase();
@@ -160,6 +165,11 @@ export function resolveCountry(input = '') {
   if (COUNTRY_DATA[upper]) {
     const d = COUNTRY_DATA[upper];
     return { code: upper, name: d.name, emoji: d.emoji };
+  }
+  // 1b. Any other ISO-2 code (the ICAO address table covers ~160 states)
+  if (/^[A-Z]{2}$/.test(upper) && REGION_NAMES) {
+    const name = REGION_NAMES.of(upper);
+    if (name && name !== upper) return { code: upper, name: COUNTRY_NAME_FIX[name] || name, emoji: flagEmoji(upper) };
   }
   // 2. Operator name
   if (OPERATOR_TO_CODE[upper]) {
@@ -195,62 +205,11 @@ export const COUNTRY_FLAGS = Object.fromEntries(
  * Returns ISO-2 code.
  */
 export function icaoToCountry(hex = '') {
-  const h = hex.toUpperCase();
-  // US military
-  if (h.startsWith('AE') || h.startsWith('AD') || h.startsWith('AF') || h.startsWith('A9')) return 'US';
-  // UK
-  if (h.startsWith('43C') || h.startsWith('43D') || h.startsWith('43E') || h.startsWith('432')) return 'GB';
-  // France
-  if (h.startsWith('394') || h.startsWith('395') || h.startsWith('396') || h.startsWith('39C')) return 'FR';
-  // Germany
-  if (h.startsWith('3C4') || h.startsWith('3C5') || h.startsWith('3C6') || h.startsWith('3C7')) return 'DE';
-  // Russia
-  if (h.startsWith('01')) return 'RU';
-  // China
-  if (h.startsWith('78') || h.startsWith('79') || h.startsWith('7A') || h.startsWith('7B')) return 'CN';
-  // South Korea
-  if (h.startsWith('738') || h.startsWith('739') || h.startsWith('71B')) return 'KR';
-  // Japan
-  if (h.startsWith('840') || h.startsWith('841') || h.startsWith('842')) return 'JP';
-  // India
-  if (h.startsWith('800') || h.startsWith('801') || h.startsWith('710') || h.startsWith('711')) return 'IN';
-  // Israel
-  if (h.startsWith('738C') || h.startsWith('76C') || h.startsWith('76D')) return 'IL';
-  // Turkey
-  if (h.startsWith('74C') || h.startsWith('74D') || h.startsWith('74E')) return 'TR';
-  // Iran
-  if (h.startsWith('73C') || h.startsWith('73D') || h.startsWith('73E')) return 'IR';
-  // Belgium
-  if (h.startsWith('EB') || h.startsWith('EC')) return 'BE';
-  // Australia
-  if (h.startsWith('7C4') || h.startsWith('7C5') || h.startsWith('484') || h.startsWith('485')) return 'AU';
-  // Canada
-  if (h.startsWith('C0') || h.startsWith('C1') || h.startsWith('C2D')) return 'CA';
-  // Italy
-  if (h.startsWith('33C') || h.startsWith('33D') || h.startsWith('33E')) return 'IT';
-  // Spain
-  if (h.startsWith('344') || h.startsWith('345')) return 'ES';
-  // Netherlands
-  if (h.startsWith('480') || h.startsWith('481')) return 'NL';
-  // Poland
-  if (h.startsWith('48C') || h.startsWith('48D')) return 'PL';
-  // Sweden
-  if (h.startsWith('4A0') || h.startsWith('4A1')) return 'SE';
-  // Norway
-  if (h.startsWith('478') || h.startsWith('479')) return 'NO';
-  // Greece
-  if (h.startsWith('468') || h.startsWith('469')) return 'GR';
-  // Pakistan
-  if (h.startsWith('760') || h.startsWith('761')) return 'PK';
-  // Saudi Arabia
-  if (h.startsWith('710') || h.startsWith('718')) return 'SA';
-  // UAE
-  if (h.startsWith('896') || h.startsWith('897')) return 'AE';
-  // Egypt
-  if (h.startsWith('010C') || h.startsWith('060')) return 'EG';
-  // Ukraine
-  if (h.startsWith('508') || h.startsWith('509') || h.startsWith('50A')) return 'UA';
-  return '';
+  // Real ICAO 24-bit address blocks by state (utils/icaoCountry.js). The old
+  // prefix list mixed up countries (718 → SA instead of KR, 4A0 → SE instead
+  // of RO, Israel/Korea) and missed whole air forces (Luftwaffe 3E/3F, Belgium 44F),
+  // which also broke the country and alliance filters.
+  return icaoCountry(hex);
 }
 
 // ─── Military Airport / Base names ───────────────────────────────────────────
@@ -386,6 +345,80 @@ export const AIRCRAFT_TYPE_NAMES = {
   GLF6:'Gulfstream VI',
   F900:'Falcon 900',
   CL60:'Challenger 600',
+  // Frequent in the military feed (added 2026-12)
+  EUFI: 'Eurofighter Typhoon',
+  DHC6: 'DHC-6 Twin Otter',
+  TEX2: 'T-6 Texan II',
+  T38: 'T-38 Talon',
+  HAWK: 'BAE Hawk',
+  PC21: 'Pilatus PC-21',
+  PC7: 'Pilatus PC-7',
+  G12T: 'Grob G 120TP',
+  G115: 'Grob G 115',
+  T34T: 'T-34C Turbo Mentor',
+  TUCA: 'EMB-312 Tucano',
+  L39: 'Aero L-39 Albatros',
+  F5: 'F-5 Tiger II',
+  DA40: 'Diamond DA40',
+  C172: 'Cessna 172',
+  EC45: 'H145 / UH-72 Lakota',
+  EC35: 'H135',
+  H60: 'UH-60 Black Hawk / SH-60 Seahawk',
+  H47: 'CH-47 Chinook',
+  H64: 'AH-64 Apache',
+  A109: 'AW109',
+  A119: 'AW119 Koala',
+  A139: 'AW139',
+  A169: 'AW169',
+  EH10: 'AW101 Merlin',
+  B212: 'Bell 212 / UH-1N',
+  B429: 'Bell 429',
+  EN48: 'Enstrom 480',
+  MI8: 'Mi-8 / Mi-17',
+  K35R: 'KC-135R Stratotanker',
+  C30J: 'C-130J Super Hercules',
+  C27J: 'C-27J Spartan',
+  C295: 'Airbus C295',
+  CN35: 'CN235',
+  A332: 'A330-200 / A330 MRTT',
+  A310: 'A310 / A310 MRTT',
+  E3TF: 'E-3 Sentry (AWACS)',
+  M28: 'PZL M28 Skytruck',
+  L410: 'L-410 Turbolet',
+  D228: 'Dornier 228',
+  D328: 'Dornier 328',
+  SF34: 'Saab 340',
+  AT72: 'ATR 72',
+  AT76: 'ATR 72-600',
+  PC6T: 'Pilatus PC-6 Porter',
+  PC12: 'Pilatus PC-12',
+  SW4: 'Metro / C-26',
+  BE20: 'King Air 200 / C-12 Huron',
+  B350: 'King Air 350 / MC-12',
+  BE9L: 'King Air 90',
+  TBM7: 'TBM 700',
+  E121: 'EMB 121 Xingu',
+  P180: 'Piaggio P.180 Avanti',
+  C560: 'Citation V / UC-35',
+  C680: 'Citation Sovereign',
+  E550: 'Embraer Praetor 500',
+  E135: 'Embraer Legacy 600 / ERJ-135',
+  E35L: 'Embraer Legacy 600/650',
+  E170: 'Embraer E170',
+  F2TH: 'Falcon 2000',
+  FA50: 'Falcon 50',
+  GLEX: 'Global Express',
+  GL5T: 'Global 5000',
+  GL7T: 'Global 7500',
+  GA5C: 'Gulfstream G500',
+  GA6C: 'Gulfstream G600',
+  B736: 'Boeing 737-600',
+  B738: 'Boeing 737-800',
+  B764: 'Boeing 767-400',
+  A320: 'Airbus A320',
+  T204: 'Tu-204 / Tu-214',
+  TWR: 'Ground transmitter (not an aircraft)',
+  DRON: 'Drone (unspecified)',
 };
 
 /** Return human-readable aircraft type or the raw code if not found. */
@@ -414,12 +447,19 @@ export function isHelicopter(typeCode = '') {
   if (HELICOPTER_TYPES.has(upper)) return true;
   // Prefix heuristics: many civilian helo codes start with H followed by digits
   if (/^H[0-9]/.test(upper)) return true;
+  // ICAO designators: Leonardo AW1x9 (A109…A189), AW101 (EH10), Bell 2xx/4xx/505,
+  // Enstrom, Robinson, Airbus/Eurocopter AS3x/EC1x, Sikorsky S-xx
+  if (/^(A1[0-8]9|EH10|B(06|06T|105|204|205|206|212|222|230|407|412|427|429|430|449|505)|EN(28|48)|R(22|44|66)|AS(32|35|50|55|65)|EC(20|30|55|75)|S(55|58|61|64|70|76|92)|LYNX|NH90|PUMA|ALO3|ALH|DHRU|LCH|Z(8|9|10|19|20))$/.test(upper)) return true;
   return false;
 }
 
 export const ALLIANCE_GROUPS = {
-  NATO: ['United States', 'United Kingdom', 'France', 'Germany', 'Canada',
-    'Italy', 'Spain', 'Netherlands', 'Norway', 'Poland', 'Turkey'],
+  // All 32 members (2024). The NATO E-3A fleet flies on Luxembourg registrations.
+  NATO: ['NATO', 'Albania', 'Belgium', 'Bulgaria', 'Canada', 'Croatia', 'Czechia', 'Czech Republic',
+    'Denmark', 'Estonia', 'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Iceland', 'Italy',
+    'Latvia', 'Lithuania', 'Luxembourg', 'Montenegro', 'Netherlands', 'North Macedonia', 'Norway',
+    'Poland', 'Portugal', 'Romania', 'Slovakia', 'Slovenia', 'Spain', 'Sweden', 'Turkey', 'Türkiye',
+    'United Kingdom', 'United States'],
   'Axis of Concern': ['Russia', 'China', 'Iran', 'North Korea'],
   Other: ['Israel', 'Ukraine', 'India', 'Pakistan', 'Saudi Arabia',
     'Australia', 'Japan', 'South Korea', 'Brazil'],
@@ -429,7 +469,8 @@ export function getAlliance(country) {
   for (const [group, countries] of Object.entries(ALLIANCE_GROUPS)) {
     if (countries.includes(country)) return group;
   }
-  return 'Unknown';
+  // Any other identified country is "Other" (the Others filter); unknown stays Unknown
+  return country && country !== 'Unknown' ? 'Other' : 'Unknown';
 }
 
 // ── Active-conflict operational zones ─────────────────────────────────────
@@ -622,7 +663,8 @@ export const AIRCRAFT_ROLES = {
   transport:  { label: 'Transport',        color: '#9be564' },
   drone:      { label: 'Drone / UAV',      color: '#f72585' },
   helicopter: { label: 'Helicopter',       color: '#7bdff2' },
-  other:      { label: 'Other / Unknown',  color: '#ffffff' },
+  trainer:    { label: 'Trainer',          color: '#ffe066' },
+  other:      { label: 'Utility, VIP & other', color: '#ffffff' },
 };
 
 const ROLE_PATTERNS = [
@@ -630,8 +672,10 @@ const ROLE_PATTERNS = [
   ['isr',       /^(E3[A-Z]{0,2}|E2|E2[CD]|E6|E6B|E7|E737|E8|E4|E4B|R135|RC135|RC35|P8|P8A|P3|P3C|EP3|U2|U2S|A50|IL20|IL38|TU142|TU214R|EC130|E390|GLF5|GL5T|SENT|B350|DH8E|EP3E|C12|MC12|ATLA|ATL2|P1|SH60R?)$/],
   ['drone',     /^(Q1|Q4|Q9|MQ1|MQ9|RQ4|RQ4B|MQ4|MQ4C|HRON|TB2|AKNC|MQ25|RQ170|Q25|WK45|UAV)$/],
   ['bomber',    /^(B52H?|B1B?|B2A?|B21|TU95|TU160|T160|TU22|T22M|H6K?|H6N|SU24|SU34)$/],
-  ['transport', /^(C17|C5M?|C130J?|C30J|C130|C160|C27J|C295|CN35|C2|C40|C32|C37|A400|A40M|IL76|AN124|A124|AN12|AN26|AN72|AN22|Y20|Y8|Y9|KC39|E390|C390|V22|CV22|MV22|C12|C21|C26|L100)$/],
-  ['fighter',   /^(F14|F15[A-Z]{0,2}|F16[A-Z]?|F18[A-Z]?|FA18|F22|F35[ABC]?|F117|A10C?|AV8B?|HAR|EUFI|EF19|TPHR|TYPH|RFAL|RAFA|GRIF|JAS3|JAS39|GRPE|TOR|TORN|M2000|MIR2|MG29|MIG29|MG31|MIG31|SU25|SU27|SU30|SU33|SU35|SU57|J10|J11|J15|J16|J20|J31|JF17|KF21|T50|HAWK|T38|T7|L39|M346|EA18|EA18G|EA6B|AJET|ALPH)$/],
+  ['transport', /^(B736|B737|B738|B739|B752|B762|B763|B764|A310|A319|A320|A321|A332|A333|A359|E170|E190|E35L|T204|T214|SF34|D228|D328|L410|M28|AT72|AT75|AT76|AT45|AT46|DHC6|PC6T|C17|C5M?|C130J?|C30J|C130|C160|C27J|C295|CN35|C2|C40|C32|C37|A400|A40M|IL76|AN124|A124|AN12|AN26|AN72|AN22|Y20|Y8|Y9|KC39|E390|C390|V22|CV22|MV22|C12|C21|C26|L100)$/],
+  // Trainers before fighters: T-38, Hawk, L-39, M-346… are trainers, not combat jets
+  ['trainer',   /^(TEX2|T6|T38|T7|T45|HAWK|PC21|PC7|PC9|G12T|G115|T34|T34T|TUCA|L39|L159|M346|AJET|ALPH|T50|K8|JL8|YK13|TB30|EPSI|DA40|DA42|SR22|C172)$/],
+  ['fighter',   /^(F5|F14|F15[A-Z]{0,2}|F16[A-Z]?|F18[A-Z]?|FA18|F22|F35[ABC]?|F117|A10C?|AV8B?|HAR|EUFI|EF19|TPHR|TYPH|RFAL|RAFA|GRIF|JAS3|JAS39|GRPE|TOR|TORN|M2000|MIR2|MG29|MIG29|MG31|MIG31|SU25|SU27|SU30|SU33|SU35|SU57|J10|J11|J15|J16|J20|J31|JF17|KF21|EA18|EA18G|EA6B)$/],
 ];
 
 export function getAircraftRole(typeCode = '') {

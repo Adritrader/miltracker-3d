@@ -9,6 +9,8 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { icaoCountry } from './icaoCountry.js';
+import { summarizeEntities } from './analyticsSummary.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY;
@@ -196,7 +198,9 @@ export async function snapshotPositions(aircraft, ships) {
         entity_id:     a.id || a.icao24 || a.callsign,
         callsign:      a.callsign || null,
         name:          null,
-        flag:          a.country || null,
+        // The ADS-B feeds rarely fill the operator; the ICAO address block gives
+        // the state of registry (ISO-2), so analytics can group by country.
+        flag:          a.country || icaoCountry(a.icao24 || a.id) || null,
         lat:           a.lat,
         lon:           a.lon,
         altitude:      a.altitude ?? null,
@@ -974,6 +978,70 @@ export async function analyticsAlertsBySeverity(hours = 72) {
   return Object.entries(counts)
     .map(([severity, count]) => ({ severity, count }))
     .sort((a, b) => (ORDER.indexOf(a.severity) === -1 ? 99 : ORDER.indexOf(a.severity)) - (ORDER.indexOf(b.severity) === -1 ? 99 : ORDER.indexOf(b.severity)));
+}
+
+// ─── Analytics v2: one call for the dashboard overview ──────────────────────
+// Migration: backend/migrations/006_analytics_v2.sql. Counts unique aircraft
+// (v1 counted logged positions). Without the migration it degrades to v1 and
+// says so (`metric: 'positions'`, `degraded: true`) instead of mislabelling.
+
+const isMissingFunction = (err) => !!err && (err.code === 'PGRST202' || err.code === '42883'
+  || /could not find the function|function .* does not exist/i.test(err.message || ''));
+
+// Supabase returns at most 1000 rows per request (RPC included): page through
+async function rpcAll(fn, args, pageSize = 1000, maxPages = 20) {
+  const out = [];
+  for (let page = 0; page < maxPages; page++) {
+    const from = page * pageSize;
+    const { data, error } = await supabase.rpc(fn, args).range(from, from + pageSize - 1);
+    if (error) return { data: null, error };
+    out.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return { data: out, error: null };
+}
+
+export async function analyticsOverview(hours = 24) {
+  if (!supabase) return null;
+  const [ent, hourly, cov] = await Promise.all([
+    rpcAll('analytics_entities', { p_hours: hours }),
+    supabase.rpc('analytics_hourly_unique', { p_hours: hours }),
+    supabase.rpc('analytics_coverage'),
+  ]);
+  const coverageSince = !cov.error ? (cov.data || null) : null;
+
+  if (!ent.error && !hourly.error) {
+    const summary = summarizeEntities(ent.data);
+    return {
+      window_hours: hours, metric: 'unique', degraded: false, coverage_since: coverageSince,
+      hourly: (hourly.data || []).map(h => ({ hour: h.hour, aircraft: Number(h.aircraft_count) || 0, ships: Number(h.ship_count) || 0 })),
+      ...summary,
+    };
+  }
+  const err = ent.error || hourly.error;
+  if (!isMissingFunction(err)) throw err; // outage → 503 upstream
+
+  // v1 fallback (migration 006 not run yet)
+  const [fleet, types, hourlyV1, top] = await Promise.all([
+    analyticsFleetComposition(hours), analyticsAircraftTypes(hours),
+    analyticsHourlyActivity(hours), analyticsTopEntities(hours, 25),
+  ]);
+  const aircraftFleet = fleet.filter(f => f.entity_type === 'aircraft');
+  return {
+    window_hours: hours, metric: 'positions', degraded: true, coverage_since: coverageSince,
+    hourly: hourlyV1.map(h => ({ hour: h.hour, aircraft: h.aircraft_count, ships: h.ship_count })),
+    totals: {
+      aircraft: aircraftFleet.reduce((s, f) => s + f.count, 0),
+      ships: fleet.filter(f => f.entity_type === 'ship').reduce((s, f) => s + f.count, 0),
+      countries: aircraftFleet.filter(f => f.flag && f.flag !== 'Unknown').length,
+    },
+    countries: aircraftFleet.map(f => ({ code: f.flag || 'Unknown', aircraft: f.count })),
+    types: types.map(t => ({ type: t.aircraft_type || 'Unknown', aircraft: t.count })),
+    top: top.filter(t => t.entity_type === 'aircraft').map(t => ({
+      entity_id: t.entity_id, callsign: t.callsign || null, country: t.flag || null, aircraft_type: null,
+      positions: t.snapshots, minutes_observed: t.snapshots * 10, first_seen: null, last_seen: null,
+    })),
+  };
 }
 
 // ─── Newsletter ──────────────────────────────────────────────────────────────

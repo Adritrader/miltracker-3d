@@ -278,30 +278,33 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
   if (isMobile) {
     return (
       <>
-        {/* Alert pill button — top-right, mirrors hamburger on left */}
-        <button
-          onClick={() => setDrawerOpen(true)}
-          className="ui-chip fixed right-3 z-50 active:scale-95"
-          style={{ top: 10 }}
-          aria-label={`Open alerts (${criticalCount} critical)`}
-        >
-          <span className="text-red-400" aria-hidden="true">⚠</span>
-          <span>Alerts</span>
-          {criticalCount > 0 && (
-            <span className="bg-red-500 text-white text-[11px] font-bold rounded-full min-w-[18px] h-[18px]
-                             flex items-center justify-center px-1 leading-none">
-              {criticalCount > 99 ? '99+' : criticalCount}
-            </span>
-          )}
-          {/* §10.3 — notification bell */}
+        {/* Alert pill button — top-right, mirrors hamburger on left. The
+            notification bell is a sibling button (a button inside a button is
+            invalid HTML and fired both actions). */}
+        <div className="fixed right-3 z-50 flex items-center gap-1.5" style={{ top: 10 }}>
           {criticalCount > 0 && notifPerm === 'default' && (
             <button
-              onClick={e => { e.stopPropagation(); requestNotifPermission(); }}
-              title="Enable desktop notifications"
-              className="text-hud-amber text-xs shrink-0 hover:text-white transition-colors"
-            >🔔</button>
+              onClick={requestNotifPermission}
+              title="Enable alert notifications"
+              aria-label="Enable alert notifications"
+              className="ui-chip !px-2.5 text-hud-amber active:scale-95"
+            ><span aria-hidden="true">🔔</span></button>
           )}
-        </button>
+          <button
+            onClick={() => setDrawerOpen(true)}
+            className="ui-chip active:scale-95"
+            aria-label={`Open alerts (${criticalCount} critical)`}
+          >
+            <span className="text-red-400" aria-hidden="true">⚠</span>
+            <span>Alerts</span>
+            {criticalCount > 0 && (
+              <span className="bg-red-500 text-white text-[11px] font-bold rounded-full min-w-[18px] h-[18px]
+                               flex items-center justify-center px-1 leading-none">
+                {criticalCount > 99 ? '99+' : criticalCount}
+              </span>
+            )}
+          </button>
+        </div>
 
         {/* Backdrop */}
         {drawerOpen && (
