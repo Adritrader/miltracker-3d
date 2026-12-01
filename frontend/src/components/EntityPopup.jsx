@@ -87,6 +87,8 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
   const [aiIntel, setAiIntel] = useState(null);      // AI aircraft identification
   const [aiIntelLoading, setAiIntelLoading] = useState(false);
   const [acPhoto, setAcPhoto] = useState({ hex: null, photo: null, loading: false });
+  const [shareState, setShareState] = useState(null); // null | 'copied' | 'failed'
+  useEffect(() => { setShareState(null); }, [entity]);
 
   // Wikipedia photo + summary for bases (verified title) and named ships
   const isShipEntity = !!entity && (entity.type_entity === 'ship' || !!entity.mmsi);
@@ -220,6 +222,29 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
     ? (entity.icao24 || entity.id)
     : isShip ? (entity.mmsi || entity.id) : null;
   const isTracking = !!trackableId && (trackedList?.has(trackableId) ?? false);
+
+  // ── Share link (?aircraft= / ?ship=, resolved by App.jsx on load) ─────────
+  const shareUrl = isAircraft && /^[0-9a-f]{6}$/i.test(entity.icao24 || '')
+    ? `${window.location.origin}/?aircraft=${entity.icao24.toLowerCase()}`
+    : isShip && /^\d{9}$/.test(String(entity.mmsi || ''))
+      ? `${window.location.origin}/?ship=${entity.mmsi}`
+      : null;
+  const handleShare = async () => {
+    const label = isAircraft
+      ? `${entity.callsign || entity.icao24}${entity.aircraftType ? ` (${entity.aircraftType})` : ''}`
+      : entity.name || `MMSI ${entity.mmsi}`;
+    try { window.gtag?.('event', 'share', { method: navigator.share && isMobile ? 'native' : 'link', content_type: isAircraft ? 'aircraft' : 'ship', item_id: trackableId }); } catch { /* analytics optional */ }
+    if (navigator.share && isMobile) {
+      try { await navigator.share({ title: `${label} — LiveWar3D`, text: `Live position of ${label} on LiveWar3D`, url: shareUrl }); return; }
+      catch (err) { if (err?.name === 'AbortError') return; /* fall back to copying */ }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareState('copied');
+    } catch {
+      setShareState('failed'); // the link is still in the address bar
+    }
+  };
 
   // ── Image URL ─────────────────────────────────────────────────────────────
   // F-C8: only allow safe URL schemes for images that come from external data
@@ -704,6 +729,17 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               onClick={() => isTracking ? onUntrack?.(trackableId) : onTrack?.(trackableId, isAircraft ? 'aircraft' : 'ship')}
             >
               {isTracking ? '\u25a0 UNTRACK' : '\u25cf TRACK'}
+            </button>
+          )}
+
+          {shareUrl && (
+            <button
+              className="hud-btn text-center text-xs"
+              onClick={handleShare}
+              title={shareState === 'failed' ? 'Copy the link from the address bar' : `Copy a link to this ${isAircraft ? 'aircraft' : 'ship'}`}
+              aria-label={`Share a link to this ${isAircraft ? 'aircraft' : 'ship'}`}
+            >
+              {shareState === 'copied' ? '\u2713 LINK COPIED' : shareState === 'failed' ? 'LINK IN ADDRESS BAR' : '\u2934 SHARE'}
             </button>
           )}
 

@@ -208,6 +208,56 @@ function App() {
   // Timeline replay
   const timeline = useTimeline(socketRef);
 
+  // ── Deep links: ?aircraft=<icao24> / ?ship=<mmsi> ─────────────────────────
+  // Opens that entity's card and flies to it once the data is there, so a card
+  // can be shared ("look at this B-52"). The address bar follows the open card.
+  const [deepLink, setDeepLink] = useState(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const ac = (p.get('aircraft') || '').trim().toLowerCase();
+      const sh = (p.get('ship') || '').trim();
+      if (/^[0-9a-f]{6}$/.test(ac)) return { kind: 'aircraft', id: ac };
+      if (/^\d{9}$/.test(sh)) return { kind: 'ship', id: sh };
+    } catch { /* malformed URL — ignore */ }
+    return null;
+  });
+  const [deepLinkMissing, setDeepLinkMissing] = useState(null); // 'aircraft' | 'ship'
+
+  useEffect(() => {
+    if (!deepLink || !viewer || viewer.isDestroyed()) return;
+    const isAc = deepLink.kind === 'aircraft';
+    const list = isAc ? aircraft : ships;
+    const match = list.find(e => isAc
+      ? String(e.icao24 || '').toLowerCase() === deepLink.id
+      : String(e.mmsi || '') === deepLink.id);
+    // Not in the (possibly cached) list yet: wait for live data before giving up
+    const liveArrived = isAc ? !!lastUpdate?.aircraft : !!lastUpdate?.ships;
+    if (!match && !liveArrived) return;
+    setDeepLink(null);
+    if (!match) { setDeepLinkMissing(deepLink.kind); return; }
+    setSelectedEntity(match);
+    if (match.lat != null && match.lon != null) {
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(match.lon, match.lat, isAc ? 500_000 : 300_000),
+        duration: 2,
+      });
+    }
+  }, [deepLink, viewer, aircraft, ships, lastUpdate]);
+
+  // Keep ?aircraft= / ?ship= in the address bar in step with the open card
+  useEffect(() => {
+    if (deepLink) return; // don't erase the incoming link before it is resolved
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('aircraft');
+      url.searchParams.delete('ship');
+      const e = selectedEntity;
+      if (e?.type === 'aircraft' && /^[0-9a-f]{6}$/i.test(e.icao24 || '')) url.searchParams.set('aircraft', e.icao24.toLowerCase());
+      else if ((e?.type_entity === 'ship' || e?.mmsi) && /^\d{9}$/.test(String(e.mmsi || ''))) url.searchParams.set('ship', String(e.mmsi));
+      if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
+    } catch { /* history API unavailable — sharing still works from the card */ }
+  }, [selectedEntity, deepLink]);
+
   // Single Escape handler — priority: replay stop > modal/entity close (B9)
   useEffect(() => {
     const onKey = (e) => {
@@ -827,6 +877,16 @@ function App() {
             }}
             className="ml-4 opacity-60 hover:opacity-100"
           >×</button>
+        </div>
+      )}
+
+      {/* Shared link to an aircraft/ship that is not broadcasting right now */}
+      {deepLinkMissing && !checkoutBanner && (
+        <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-[400] max-w-[92vw] px-5 py-3 rounded-lg border font-mono text-xs shadow-xl animate-fade-in bg-hud-amber/10 border-hud-amber/40 text-hud-amber">
+          {deepLinkMissing === 'aircraft'
+            ? 'This aircraft is not broadcasting ADS-B right now — it may have landed or switched its transponder off.'
+            : 'This ship has no live AIS position right now.'}
+          <button onClick={() => setDeepLinkMissing(null)} aria-label="Dismiss" className="ml-4 opacity-60 hover:opacity-100">×</button>
         </div>
       )}
 
