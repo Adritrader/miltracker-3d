@@ -2,7 +2,8 @@
  * NewsPanel – live news ticker at the bottom of the screen
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import SourceKind from './SourceKind.jsx';
 import { timeAgo } from '../utils/geoUtils.js';
 
 /** Pick the best available timestamp for display: publishedAt (real article time) > firstSeenAt (poll time) */
@@ -163,6 +164,7 @@ const NewsPanel = ({ news, onSelectNews, isMobile = false, onHeightChange, onExp
                       <span className="text-hud-text text-xs">{timeAgo(bestTs(item))}</span>
                       <span className="text-hud-border">·</span>
                       <span className="text-hud-text text-xs">{item.source}</span>
+                      <SourceKind kind={item.sourceKind} />
                       {item.lat && (
                         <>
                           <span className="text-hud-border">·</span>

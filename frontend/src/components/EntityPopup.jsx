@@ -487,7 +487,8 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                   <div className="text-[11px] font-mono font-bold text-amber-300/80 tracking-widest uppercase mb-0.5">
                     {"\u2708"} Carrier Air Wing
                   </div>
-                  <Row label="CARRIER"  value={entity.carrierOps.carrier}  highlight="text-amber-300" />
+                  {entity.carrierOps.carrier &&
+                    <Row label="CARRIER"  value={entity.carrierOps.carrier}  highlight="text-amber-300" />}
                   {entity.carrierOps.cvw !== 'UNKNOWN CVW' &&
                     <Row label="CVW"    value={entity.carrierOps.cvw}      highlight="text-hud-blue" />}
                   {entity.carrierOps.squadron !== 'CARRIER OPS' &&

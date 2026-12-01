@@ -61,6 +61,13 @@ export async function fetchGDELTNews() {
 // stopped in June 2025; Military Times (bot challenge), Iran International, i24
 // and The Defense Post now serve HTML pages instead of RSS — replaced or removed.
 // getFeedHealth() (in /api/status) lists failing and stale feeds.
+// kind: 'official' (governments, armed forces, UN), 'specialist' (defence and
+// military press), 'analysis' (think tanks, OSINT); press when unset. Shown next
+// to the source name so a reader can tell a ministry statement from a report.
+// Added 2026-12-01 after checking each feed answers with fresh items: NPR, NYT,
+// Washington Post, FT, Euronews, Le Monde, The National, Africanews, Moscow
+// Times, Meduza, Ukrinform, RFA, UK MoD, US DoD, Defense One, Air & Space Forces
+// Magazine, UK Defence Journal, The Aviationist.
 const RSS_SOURCES = [
   // General world news
   { url: 'https://feeds.bbci.co.uk/news/world/rss.xml',                    label: 'BBC World',        general: true },
@@ -72,27 +79,44 @@ const RSS_SOURCES = [
   { url: 'https://www.cbsnews.com/latest/rss/world',                        label: 'CBS News World',   general: true },
   { url: 'https://rss.dw.com/rdf/rss-en-world',                             label: 'DW',               general: true },
   { url: 'https://www.france24.com/en/rss',                                 label: 'France 24',        general: true },
-  { url: 'https://news.un.org/feed/subscribe/en/news/all/rss.xml',          label: 'UN News',          general: true },
+  { url: 'https://feeds.npr.org/1004/rss.xml',                            label: 'NPR World',        general: true },
+  { url: 'https://rss.nytimes.com/services/xml/rss/nyt/World.xml',          label: 'New York Times',   general: true },
+  { url: 'https://feeds.washingtonpost.com/rss/world',                      label: 'Washington Post',  general: true },
+  { url: 'https://www.ft.com/world?format=rss',                             label: 'Financial Times',  general: true },
+  { url: 'https://www.euronews.com/rss?level=theme&name=news',              label: 'Euronews',         general: true },
+  { url: 'https://www.lemonde.fr/en/international/rss_full.xml',            label: 'Le Monde',         general: true },
+  // Official sources
+  { url: 'https://www.gov.uk/government/organisations/ministry-of-defence.atom', label: 'UK Ministry of Defence', kind: 'official' },
+  { url: 'https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945&max=10', label: 'US Department of Defense', kind: 'official' },
+  { url: 'https://news.un.org/feed/subscribe/en/news/all/rss.xml',          label: 'UN News',          general: true, kind: 'official' },
   // Defence / conflict outlets
-  { url: 'https://news.usni.org/feed',                                      label: 'USNI News' },
-  { url: 'https://breakingdefense.com/feed/',                               label: 'Breaking Defense' },
-  { url: 'https://www.thedrive.com/the-war-zone/rss',                       label: 'The War Zone' },
-  { url: 'https://defensenews.com/arc/outboundfeeds/rss/?outputType=xml',   label: 'Defense News' },
-  { url: 'https://taskandpurpose.com/feed/',                                label: 'Task & Purpose' },
-  { url: 'https://sofrep.com/feed/',                                        label: 'SOFREP' },
-  { url: 'https://www.navalnews.com/feed/',                                 label: 'Naval News' },
-  { url: 'https://defence-blog.com/feed/',                                  label: 'Defence Blog' },
-  { url: 'https://www.longwarjournal.org/feed',                             label: 'Long War Journal' },
-  { url: 'https://warontherocks.com/feed/',                                 label: 'War on the Rocks' },
+  { url: 'https://news.usni.org/feed',                                      label: 'USNI News',        kind: 'specialist' },
+  { url: 'https://breakingdefense.com/feed/',                               label: 'Breaking Defense', kind: 'specialist' },
+  { url: 'https://www.thedrive.com/the-war-zone/rss',                       label: 'The War Zone',     kind: 'specialist' },
+  { url: 'https://defensenews.com/arc/outboundfeeds/rss/?outputType=xml',   label: 'Defense News',     kind: 'specialist' },
+  { url: 'https://taskandpurpose.com/feed/',                                label: 'Task & Purpose',   kind: 'specialist' },
+  { url: 'https://sofrep.com/feed/',                                        label: 'SOFREP',           kind: 'specialist' },
+  { url: 'https://www.navalnews.com/feed/',                                 label: 'Naval News',       kind: 'specialist' },
+  { url: 'https://defence-blog.com/feed/',                                  label: 'Defence Blog',     kind: 'specialist' },
+  { url: 'https://www.longwarjournal.org/feed',                             label: 'Long War Journal', kind: 'analysis' },
+  { url: 'https://warontherocks.com/feed/',                                 label: 'War on the Rocks', kind: 'analysis' },
   { url: 'https://foreignpolicy.com/feed/',                                 label: 'Foreign Policy' },
-  { url: 'https://www.atlanticcouncil.org/feed/',                           label: 'Atlantic Council' },
-  { url: 'https://www.bellingcat.com/feed/',                                label: 'Bellingcat' },
+  { url: 'https://www.atlanticcouncil.org/feed/',                           label: 'Atlantic Council', kind: 'analysis' },
+  { url: 'https://www.defenseone.com/rss/all/',                            label: 'Defense One',      kind: 'specialist' },
+  { url: 'https://www.airandspaceforces.com/feed/',                         label: 'Air & Space Forces Magazine', kind: 'specialist' },
+  { url: 'https://ukdefencejournal.org.uk/feed/',                           label: 'UK Defence Journal', kind: 'specialist' },
+  { url: 'https://theaviationist.com/feed/',                                label: 'The Aviationist',  kind: 'specialist' },
+  { url: 'https://www.bellingcat.com/feed/',                                label: 'Bellingcat',       kind: 'analysis' },
   // Ukraine / Russia
   { url: 'https://kyivindependent.com/news-archive/rss/',                   label: 'Kyiv Independent' },
+  { url: 'https://www.ukrinform.net/rss/block-lastnews',                    label: 'Ukrinform' },
+  { url: 'https://www.themoscowtimes.com/rss/news',                         label: 'The Moscow Times' },
+  { url: 'https://meduza.io/rss/en/all',                                    label: 'Meduza' },
   { url: 'https://www.pravda.com.ua/eng/rss/',                              label: 'Ukrainska Pravda' },
   // Middle East / Iran / Israel
   { url: 'https://www.timesofisrael.com/feed/',                             label: 'Times of Israel',  general: true },
   { url: 'https://www.jpost.com/rss/rssfeedsfrontpage.aspx',                label: 'Jerusalem Post',   general: true },
+  { url: 'https://www.thenationalnews.com/arc/outboundfeeds/rss/?outputType=xml', label: 'The National', general: true },
   { url: 'https://www.middleeasteye.net/rss',                               label: 'Middle East Eye' },
   { url: 'https://www.al-monitor.com/rss',                                  label: 'Al-Monitor' },
   // Asia-Pacific (Korea, Taiwan, South China Sea had zero coverage before)
@@ -100,11 +124,13 @@ const RSS_SOURCES = [
   { url: 'https://www.nknews.org/feed/',                                    label: 'NK News' },
   { url: 'https://www.koreaherald.com/rss/newsAll',                         label: 'Korea Herald',     general: true },
   { url: 'https://www.taipeitimes.com/xml/index.rss',                       label: 'Taipei Times',     general: true },
+  { url: 'https://www.rfa.org/english/RSS',                                label: 'Radio Free Asia' },
   { url: 'https://thediplomat.com/feed/',                                   label: 'The Diplomat' },
   { url: 'https://www.scmp.com/rss/4/feed',                                 label: 'SCMP',             general: true },
   { url: 'https://globalnation.inquirer.net/feed',                          label: 'Inquirer',         general: true },
   { url: 'https://www.japantimes.co.jp/feed/',                              label: 'Japan Times',      general: true },
   // Africa
+  { url: 'https://www.africanews.com/feed/rss',                             label: 'Africanews',       general: true },
   { url: 'https://www.dabangasudan.org/en/feed',                            label: 'Radio Dabanga' },
 ];
 
@@ -231,6 +257,7 @@ export async function fetchRSSFeeds() {
       results.push({
         id: hashId('rss', item.link),
         source: src.label,
+        sourceKind: src.kind || 'press',
         title: cleanHeadline(item.title),
         url: item.link,
         description: cleanHeadline(item.description).slice(0, 200),

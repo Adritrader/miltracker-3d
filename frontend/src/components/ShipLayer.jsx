@@ -36,6 +36,17 @@ function getCachedShipIcon(heading, color) {
 // Ship trail point mapper: IndexedDB {x,y,z} → Cesium.Cartesian3
 const shipPointFromDB = p => new Cesium.Cartesian3(p.x, p.y, p.z);
 
+// Badge for several ships at one spot (see clustering in getDS)
+const _clusterIcons = new Map();
+function shipClusterIcon(n) {
+  const key = n > 9 ? '9+' : String(n);
+  if (!_clusterIcons.has(key)) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="rgba(5,8,16,0.9)" stroke="#38bdf8" stroke-width="2"/><text x="15" y="16" text-anchor="middle" dominant-baseline="middle" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="12" fill="#e0f2fe">${key}</text></svg>`;
+    _clusterIcons.set(key, `data:image/svg+xml,${encodeURIComponent(svg)}`);
+  }
+  return _clusterIcons.get(key);
+}
+
 const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, trackedList = null, replayMode = false, historyTrack = {} }) => {
   const entityMapRef   = useRef(new Map());
   const trailEntityRef = useRef(new Map());
@@ -89,8 +100,27 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
       dsCache.current[name] = null;
     }
     if (!dsCache.current[name]) {
-      dsCache.current[name] = new Cesium.CustomDataSource(name);
-      viewer.dataSources.add(dsCache.current[name]);
+      const ds = new Cesium.CustomDataSource(name);
+      // Ships moored together at a naval base (real AIS: Haakonsvern, Kiel, Toulon…)
+      // would draw a pile of overlapping icons and labels: merge icons that
+      // actually overlap into one badge with the count. Click zooms in.
+      if (name === 'ships') {
+        ds.clustering.enabled = true;
+        ds.clustering.pixelRange = 18;
+        ds.clustering.minimumClusterSize = 2;
+        ds.clustering.clusterEvent.addEventListener((entities, cluster) => {
+          cluster.label.show = false;
+          cluster.billboard.id = cluster.label.id;   // Cesium puts the member list on the label only
+          cluster.billboard.show = true;
+          cluster.billboard.image = shipClusterIcon(entities.length);
+          cluster.billboard.width = 30;
+          cluster.billboard.height = 30;
+          cluster.billboard.verticalOrigin = Cesium.VerticalOrigin.CENTER;
+          cluster.billboard.disableDepthTestDistance = Number.POSITIVE_INFINITY;
+        });
+      }
+      dsCache.current[name] = ds;
+      viewer.dataSources.add(ds);
     }
     return dsCache.current[name];
   }, [viewer]);

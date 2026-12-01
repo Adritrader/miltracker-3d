@@ -230,11 +230,11 @@ function App() {
 
   // ─ Keyboard shortcuts ──────────────────────────────────────────────────────
   const {
-    connected, aircraft, aircraftSource, ships, news, conflicts, alerts, hotspots, dangerZones, aiInsight, aiError, geminiEnabled, lastUpdate, isInitialLoad, hasCachedData, socketRef,
+    connected, aircraft, aircraftSource, ships, news, conflicts, alerts, hotspots, dangerZones, aiInsight, aiError, geminiEnabled, lastUpdate, isInitialLoad, hasCachedData,
   } = useRealTimeData();
 
   // Timeline replay
-  const timeline = useTimeline(socketRef);
+  const timeline = useTimeline();
 
   // ── Deep links: ?aircraft=<icao24> / ?ship=<mmsi> ─────────────────────────
   // Opens that entity's card and flies to it once the data is there, so a card
@@ -367,6 +367,8 @@ function App() {
   const handleViewerReady = useCallback((v) => {
     viewerRef.current = v;
     setViewer(v);
+    // Dev server only: lets screenshot / debugging scripts drive the camera and pick entities
+    if (import.meta.env.DEV) window.__lw3dViewer = v;
   }, []);
 
   const handleClusterSelect = useCallback((items) => {
@@ -724,6 +726,7 @@ function App() {
       {isPro && (
         <TimelinePanel
           snapshots={timeline.snapshots}
+          loadError={timeline.loadError}
           currentIndex={timeline.currentIndex}
           playing={timeline.playing}
           speed={timeline.speed}

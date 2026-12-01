@@ -1,501 +1,267 @@
 /**
- * cameraService.js — curated list of publicly available live cameras
- * located in or near active conflict zones and strategic military chokepoints.
+ * cameraService.js — live cameras and live news TV, all embedded from YouTube.
  *
- * Sources: YouTube 24/7 live streams, EarthCam, panomax, Skyline Webcams,
- * and other publicly accessible webcam feeds. No credentials required.
+ * Every stream below was checked by hand on 2026-12-01: it was live and could be
+ * embedded. The previous list (49 cameras) had none working — most video ids
+ * never existed, two pointed at other places (Namibia, Wyoming), the Kyiv ones
+ * were finished broadcasts. Public city webcams in Ukraine were largely switched
+ * off in 2022 for security reasons, so Ukraine and the Middle East are covered by
+ * multi-camera re-broadcasts and labelled as such.
  *
- * Feed types:
- *   IFRAME  – embed URL rendered inside an <iframe> (YouTube, EarthCam, panomax …)
- *   IMAGE   – JPEG snapshot URL refreshed every 5 s
+ * Streams die and restart with new ids, so a background check (startCameraHealth)
+ * re-verifies them every 30 min:
+ *   - with YOUTUBE_API_KEY: YouTube Data API videos.list (1 quota unit per call,
+ *     up to 50 ids — ~50 units/day of the free 10 000);
+ *   - without it: the public watch page.
+ * Live TV entries (resolve: 'channel') follow the channel's current broadcast via
+ * youtube.com/channel/<id>/live, so a restarted stream is picked up on its own.
+ * Webcam channels that run several cameras keep a fixed id (the channel's /live
+ * could be a different camera) and are marked offline when it ends.
+ *
+ * kind: 'webcam' (one fixed view) | 'multicam' (rotates between cities) | 'tv'
  */
 
-export const CONFLICT_CAMERAS = [
+const yt = (video, channel, source) => ({ video, channel, source });
 
-  // ══════════════════════════════════════════════════════════════════
-  // UKRAINE — active war zone
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'ua-kyiv-maidan',
-    name: 'Kyiv – Maidan Nezalezhnosti',
-    location: 'Kyiv, Ukraine',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 50.4501, lon: 30.5234,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/-Q7FuPINDjA?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-kyiv-sophia',
-    name: 'Kyiv – Sophia Square',
-    location: 'Kyiv, Ukraine',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 50.4528, lon: 30.5147,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/NZK0ChTLb4I?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-kyiv-podil',
-    name: 'Kyiv – Podil District',
-    location: 'Kyiv, Ukraine',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 50.4649, lon: 30.5186,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/BmBcQqWNAiI?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-sumy',
-    name: 'Sumy – City Panorama',
-    location: 'Sumy Oblast, Ukraine (near Russian border)',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 50.9080, lon: 34.7985,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/XcDFb1bOIQQ?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-kharkiv',
-    name: 'Kharkiv – Freedom Square',
-    location: 'Kharkiv, Ukraine (near front)',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 49.9935, lon: 36.2304,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/fKgcjb3SXG8?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-lviv',
-    name: 'Lviv – Rynok Square',
-    location: 'Lviv, Ukraine',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 49.8419, lon: 24.0315,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/DPFS7YWDNHE?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-dnipro',
-    name: 'Dnipro – City Center',
-    location: 'Dnipro (Dnipropetrovsk), Ukraine',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 48.4647, lon: 35.0462,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/7nFDpDqC6Zk?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-odesa-april',
-    name: 'Odesa – April 10 Square',
-    location: 'Odesa, Ukraine',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 46.4840, lon: 30.7380,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/9_SH86NwGyM?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-odesa-derib',
-    name: 'Odesa – Deribasovskaya Street',
-    location: 'Odesa, Ukraine',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 46.4846, lon: 30.7402,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/5hHelJALhEo?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-odesa-opera',
-    name: 'Odesa – Opera Theater',
-    location: 'Odesa, Ukraine',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 46.4860, lon: 30.7360,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/PWKjaA-wNho?autoplay=1&mute=1',
-  },
-  {
-    id: 'ua-zaporizhzhia',
-    name: 'Zaporizhzhia – City Square',
-    location: 'Zaporizhzhia, Ukraine (near nuclear plant)',
-    country: 'UA', conflictZone: 'ukraine',
-    lat: 47.8388, lon: 35.1396,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/WpDxJVGFTF0?autoplay=1&mute=1',
-  },
+export const CAMERAS = [
+  // ── Ukraine ──────────────────────────────────────────────────────────────
+  { id: 'ua-multicam', kind: 'multicam', conflictZone: 'ukraine', country: 'UA',
+    name: 'Ukraine – city cameras', location: 'Kyiv, Kharkiv, Sumy, Donetsk and more (rotating)',
+    lat: 50.4501, lon: 30.5234, youtube: yt('IcZ-7sFi1HM', 'UCper-NWj8xdXacSpFtF4Mgg', 'Intel Cams | OSINT') },
+  { id: 'ua-multicam-2', kind: 'multicam', conflictZone: 'ukraine', country: 'UA',
+    name: 'Ukraine – city cameras (2)', location: 'Kyiv, Odesa, Kharkiv, Kramatorsk, Dnipro and more (rotating)',
+    lat: 48.4647, lon: 35.0462, youtube: yt('e2gC37ILQmk', 'UCzpQxPIFPy4PgpULtRsE-nA', 'TVL Trzcianka') },
 
-  // ══════════════════════════════════════════════════════════════════
-  // ISRAEL / LEBANON — active conflict front
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'il-western-wall',
-    name: 'Western Wall Live Cam',
-    location: 'Jerusalem, Israel',
-    country: 'IL', conflictZone: 'lebanon',
-    lat: 31.7766, lon: 35.2338,
-    feedType: 'IMAGE',
-    feedUrl: 'https://www.earthcam.com/cams/includes/image.php?playbutton=0&logo=0&s=1&img=aYt6QmLtgmOpu%2F5KETCRNQ%3D%3D',
-  },
-  {
-    id: 'il-wailing-wall',
-    name: 'Kotel – Wailing Wall',
-    location: 'Jerusalem, Israel',
-    country: 'IL', conflictZone: 'lebanon',
-    lat: 31.7778, lon: 35.2299,
-    feedType: 'IFRAME',
-    feedUrl: 'https://share.earthcam.net/tJ90CoLmq7TzrY396Yd88FszUBQXSsaa2UfVVJUL4rU!.tJ90CoLmq7TzrY396Yd88Oz5cQ2aIzlk7JZQa_rfG-I!.tJ90CoLmq7TzrY396Yd88IeuFjluq6-N-qCt4Hnjc9w!',
-  },
-  {
-    id: 'il-jerusalem-skyline',
-    name: 'Jerusalem Skyline Panorama',
-    location: 'Jerusalem, Israel',
-    country: 'IL', conflictZone: 'lebanon',
-    lat: 31.7706, lon: 35.2218,
-    feedType: 'IFRAME',
-    feedUrl: 'https://inbalhotel.panomax.com/',
-  },
-  {
-    id: 'il-tel-aviv-rabin',
-    name: 'Tel Aviv – Rabin Square',
-    location: 'Tel Aviv, Israel',
-    country: 'IL', conflictZone: 'lebanon',
-    lat: 32.0853, lon: 34.7818,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/ydYDqZQpim8?autoplay=1&mute=1',
-  },
-  {
-    id: 'il-haifa-port',
-    name: 'Haifa – Port Panorama',
-    location: 'Haifa, Israel (naval base city)',
-    country: 'IL', conflictZone: 'lebanon',
-    lat: 32.8191, lon: 34.9983,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/IVkWBjWvJT8?autoplay=1&mute=1',
-  },
+  // ── Middle East ──────────────────────────────────────────────────────────
+  { id: 'il-western-wall', kind: 'webcam', conflictZone: 'lebanon', country: 'IL',
+    name: 'Jerusalem – Western Wall', location: 'Jerusalem, Israel',
+    lat: 31.7767, lon: 35.2345, youtube: yt('77akujLn4k8', 'UC6qrG3W8SMK0jior2olka3g', 'EarthCam') },
+  { id: 'me-multicam', kind: 'multicam', conflictZone: 'persiangulf', country: '',
+    name: 'Middle East – city cameras', location: 'Iran, Israel, Qatar and more (rotating)',
+    lat: 32.5, lon: 44.4, youtube: yt('q1NR5q9tZd0', 'UCper-NWj8xdXacSpFtF4Mgg', 'Intel Cams | OSINT') },
 
-  // ══════════════════════════════════════════════════════════════════
-  // TAIWAN STRAIT — high-tension zone
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'tw-keelung-port',
-    name: 'Keelung Harbour Approach',
-    location: 'Keelung, Taiwan (Taiwan Strait entry)',
-    country: 'TW', conflictZone: 'taiwan_strait',
-    lat: 25.1276, lon: 121.7392,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/cEIpZj1YRAU?autoplay=1&mute=1',
-  },
-  {
-    id: 'tw-taipei-101',
-    name: 'Taipei 101 City Panorama',
-    location: 'Taipei, Taiwan',
-    country: 'TW', conflictZone: 'taiwan_strait',
-    lat: 25.0330, lon: 121.5654,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/5t3VeXFl7DU?autoplay=1&mute=1',
-  },
-  {
-    id: 'tw-kaohsiung',
-    name: 'Kaohsiung – Port District',
-    location: 'Kaohsiung, Taiwan (major naval port)',
-    country: 'TW', conflictZone: 'taiwan_strait',
-    lat: 22.6273, lon: 120.3014,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/tHXEIGCVxwk?autoplay=1&mute=1',
-  },
-  {
-    id: 'tw-tamsui',
-    name: 'Tamsui – River & Strait View',
-    location: 'New Taipei, Taiwan (strait-facing coast)',
-    country: 'TW', conflictZone: 'taiwan_strait',
-    lat: 25.1694, lon: 121.4415,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/1EiC9bvVGnk?autoplay=1&mute=1',
-  },
-  {
-    id: 'tw-hualien',
-    name: 'Hualien – East Coast',
-    location: 'Hualien, Taiwan (Pacific coast, PLAAF patrol zone)',
-    country: 'TW', conflictZone: 'taiwan_strait',
-    lat: 23.9771, lon: 121.6044,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/g4y3xN4N9Jg?autoplay=1&mute=1',
-  },
+  // ── Mediterranean & Atlantic chokepoints, naval ports ────────────────────
+  { id: 'mt-grand-harbour', kind: 'webcam', conflictZone: 'med', country: 'MT',
+    name: 'Malta – Grand Harbour', location: 'Valletta, Malta (central Mediterranean shipping)',
+    lat: 35.8930, lon: 14.5170, youtube: yt('1o23sdh8J9U', 'UCOaftBNU_PWVFLkR2LY3LPg', 'Grand Harbour Live') },
+  { id: 'es-ceuta-strait', kind: 'webcam', conflictZone: 'med', country: 'ES',
+    name: 'Strait of Gibraltar – Ceuta port', location: 'Ceuta, Spain (ship traffic in the strait)',
+    lat: 35.8894, lon: -5.3155, youtube: yt('ro-Hzvmlb08', 'UCKCw1qKElfcxE6A1KefdG5A', 'meteo365es') },
+  { id: 'gb-portsmouth', kind: 'webcam', conflictZone: 'atlantic', country: 'GB',
+    name: 'Portsmouth Harbour – HMS Warrior', location: 'Portsmouth, UK (Royal Navy home port)',
+    lat: 50.7985, lon: -1.1090, youtube: yt('RVssQaFXeNI', 'UC3ppRbUdj-XrSIn-6YHGP3w', 'Royal Navy Museums') },
+  { id: 'us-san-diego', kind: 'webcam', conflictZone: 'pacific', country: 'US',
+    name: 'San Diego Bay – Harbor Island', location: 'San Diego, USA (US Pacific Fleet ports)',
+    lat: 32.7245, lon: -117.1960, youtube: yt('iaBfYxbmwXA', 'UC88QpAaX8sdqm1fWYSjzbSQ', 'San Diego Web Cam') },
 
-  // ══════════════════════════════════════════════════════════════════
-  // BOSPHORUS STRAIT — strategic maritime chokepoint
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'tr-bosphorus-main',
-    name: 'Bosphorus Strait – Live',
-    location: 'Istanbul, Turkey (Black Sea gateway)',
-    country: 'TR', conflictZone: 'bosphorus',
-    lat: 41.1171, lon: 29.0609,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/PtVG7Xt4C5k?autoplay=1&mute=1',
-  },
-  {
-    id: 'tr-istanbul-levent',
-    name: 'Istanbul – Levent Skyline',
-    location: 'Istanbul, Turkey',
-    country: 'TR', conflictZone: 'bosphorus',
-    lat: 41.0809, lon: 29.0110,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.skylinewebcams.com/en/webcam/turkiye/istanbul/istanbul/levent.html',
-  },
-  {
-    id: 'tr-istanbul-galata',
-    name: 'Istanbul – Galata Bridge & Horn',
-    location: 'Istanbul, Turkey',
-    country: 'TR', conflictZone: 'bosphorus',
-    lat: 41.0200, lon: 28.9740,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/R3WMQOBXB4A?autoplay=1&mute=1',
-  },
-  {
-    id: 'tr-canakkale',
-    name: 'Çanakkale – Dardanelles Strait',
-    location: 'Çanakkale, Turkey (Aegean gateway)',
-    country: 'TR', conflictZone: 'bosphorus',
-    lat: 40.1553, lon: 26.4142,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/6HijZ3V2MYs?autoplay=1&mute=1',
-  },
+  // ── Baltic & Black Sea (NATO eastern flank) ──────────────────────────────
+  { id: 'fi-helsinki-port', kind: 'webcam', conflictZone: 'baltic', country: 'FI',
+    name: 'Helsinki – South Harbour', location: 'Helsinki, Finland (Port of Helsinki camera)',
+    lat: 60.1650, lon: 24.9550, youtube: yt('CvOB-Is_yYU', 'UCuaFFNhZkcEg2JjEPvzjzzw', 'Port of Helsinki') },
+  { id: 'ee-tallinn', kind: 'webcam', conflictZone: 'baltic', country: 'EE',
+    name: 'Tallinn – city', location: 'Tallinn, Estonia',
+    lat: 59.4370, lon: 24.7450, youtube: yt('VhVgZi2lGv0', 'UCQVre66peaZxhdvfIE1Ahxw', '360PANO') },
+  { id: 'ro-mamaia', kind: 'webcam', conflictZone: 'black_sea', country: 'RO',
+    name: 'Black Sea – Mamaia (Constanța)', location: 'Constanța, Romania',
+    lat: 44.2420, lon: 28.6290, youtube: yt('uz7EnXT_MLw', 'UCIN4PXb4H-G0Pi4R2A_ZEgA', 'Webcam Romania') },
 
-  // ══════════════════════════════════════════════════════════════════
-  // KOREAN PENINSULA — DMZ / active standoff
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'kr-seoul-gwanghwamun',
-    name: 'Seoul – Gwanghwamun Square',
-    location: 'Seoul, South Korea',
-    country: 'KR', conflictZone: 'korea',
-    lat: 37.5759, lon: 126.9768,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/OtaHXHfPRGs?autoplay=1&mute=1',
-  },
-  {
-    id: 'kr-seoul-namsan',
-    name: 'Seoul – Namsan Tower View',
-    location: 'Seoul, South Korea',
-    country: 'KR', conflictZone: 'korea',
-    lat: 37.5512, lon: 126.9882,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/yxpGVKxI89k?autoplay=1&mute=1',
-  },
-  {
-    id: 'kr-busan-port',
-    name: 'Busan – Port & Strait View',
-    location: 'Busan, South Korea (2nd fleet port)',
-    country: 'KR', conflictZone: 'korea',
-    lat: 35.1796, lon: 129.0756,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/MlZd6Yd7kBk?autoplay=1&mute=1',
-  },
-  {
-    id: 'kr-incheon',
-    name: 'Incheon – Harbor Live',
-    location: 'Incheon, South Korea (Yellow Sea)',
-    country: 'KR', conflictZone: 'korea',
-    lat: 37.4563, lon: 126.7052,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/aHrCkVxL9oE?autoplay=1&mute=1',
-  },
+  // ── Taiwan, Hong Kong ────────────────────────────────────────────────────
+  { id: 'tw-taipei', kind: 'webcam', conflictZone: 'taiwan_strait', country: 'TW',
+    name: 'Taipei – skyline from Xiangshan', location: 'Taipei, Taiwan',
+    lat: 25.0270, lon: 121.5760, youtube: yt('z_fY1pj1VBw', 'UCJLjpq7pTJRbP3vtx0LxB9Q', 'Taipei Travel Live Cam') },
+  { id: 'tw-keelung', kind: 'webcam', conflictZone: 'taiwan_strait', country: 'TW',
+    name: 'Keelung – harbour', location: 'Keelung, Taiwan (naval and commercial port)',
+    lat: 25.1310, lon: 121.7410, youtube: yt('UUVq4gSu8SE', 'UCCvQqg1UKGP1Wshak1078hw', 'CNS News') },
+  { id: 'tw-kaohsiung', kind: 'webcam', conflictZone: 'taiwan_strait', country: 'TW',
+    name: 'Kaohsiung – harbour (360°)', location: 'Kaohsiung, Taiwan',
+    lat: 22.6200, lon: 120.2800, youtube: yt('nDxJ7sWfG_E', 'UCLLSFZWVFKf0bIph0x9vTjg', 'KW2') },
+  { id: 'hk-victoria', kind: 'webcam', conflictZone: 'south_cs', country: 'HK',
+    name: 'Hong Kong – Victoria Harbour', location: 'Hong Kong (eastern harbour)',
+    lat: 22.3000, lon: 114.2100, youtube: yt('xg7S_YgXkX4', 'UCAyQys2w6IkGrqkJyHe-4sQ', 'Eric Lau') },
 
-  // ══════════════════════════════════════════════════════════════════
-  // BALTIC SEA — NATO–Russia frontier
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'ee-tallinn',
-    name: 'Tallinn – Old Town Panorama',
-    location: 'Tallinn, Estonia (NATO frontline state)',
-    country: 'EE', conflictZone: 'baltic',
-    lat: 59.4370, lon: 24.7536,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/F3C3SR4p5vw?autoplay=1&mute=1',
-  },
-  {
-    id: 'lv-riga',
-    name: 'Riga – Old Town Live',
-    location: 'Riga, Latvia (NATO)',
-    country: 'LV', conflictZone: 'baltic',
-    lat: 56.9496, lon: 24.1052,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/RDi76MxdMhc?autoplay=1&mute=1',
-  },
-  {
-    id: 'lt-vilnius',
-    name: 'Vilnius – Cathedral Square',
-    location: 'Vilnius, Lithuania (NATO)',
-    country: 'LT', conflictZone: 'baltic',
-    lat: 54.6872, lon: 25.2797,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/ibWwE_oVFhA?autoplay=1&mute=1',
-  },
-  {
-    id: 'fi-helsinki',
-    name: 'Helsinki – South Harbour',
-    location: 'Helsinki, Finland (Russia land border)',
-    country: 'FI', conflictZone: 'baltic',
-    lat: 60.1674, lon: 24.9522,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/gJsgSBfBGPw?autoplay=1&mute=1',
-  },
-  {
-    id: 'pl-gdansk',
-    name: 'Gdańsk – Baltic Port',
-    location: 'Gdańsk, Poland (Suwalki Gap corridor)',
-    country: 'PL', conflictZone: 'baltic',
-    lat: 54.3520, lon: 18.6466,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/nbW7GA2d0SY?autoplay=1&mute=1',
-  },
+  // ── Korea, Japan ─────────────────────────────────────────────────────────
+  { id: 'kr-seoul', kind: 'webcam', conflictZone: 'korea', country: 'KR',
+    name: 'Seoul – Han River', location: 'Seoul, South Korea',
+    lat: 37.5300, lon: 126.9300, youtube: yt('vk5BHoDxXf0', 'UC4ueDZiC-xHAwql4QxVNQZg', 'RIVERWORKER') },
+  { id: 'kr-busan', kind: 'webcam', conflictZone: 'korea', country: 'KR',
+    name: 'Busan – Gwangan Bridge', location: 'Busan, South Korea',
+    lat: 35.1500, lon: 129.1200, youtube: yt('GZ8MwCX_n14', 'UCzetiqmyTCv30R_GSCLY_9g', 'Busan Live Cam') },
+  { id: 'jp-yokosuka', kind: 'webcam', conflictZone: 'pacific', country: 'JP',
+    name: 'Yokosuka – Verny Park', location: 'Yokosuka, Japan (US 7th Fleet & JMSDF base; city camera)',
+    lat: 35.2820, lon: 139.6670, youtube: yt('n63yRhCRvHg', 'UCQDVaWThh91v2lgtCCqio5w', 'Yokosuka City') },
 
-  // ══════════════════════════════════════════════════════════════════
-  // BLACK SEA — NATO maritime operations
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'ro-constanta',
-    name: 'Constanța – Black Sea Port',
-    location: 'Constanța, Romania (NATO Black Sea flank)',
-    country: 'RO', conflictZone: 'black_sea',
-    lat: 44.1598, lon: 28.6348,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/hLt7O_RdBrI?autoplay=1&mute=1',
-  },
-  {
-    id: 'bg-varna',
-    name: 'Varna – Black Sea Waterfront',
-    location: 'Varna, Bulgaria (Black Sea NATO port)',
-    country: 'BG', conflictZone: 'black_sea',
-    lat: 43.2141, lon: 27.9147,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/Nj6AlKfR47Q?autoplay=1&mute=1',
-  },
-  {
-    id: 'ge-batumi',
-    name: 'Batumi – Black Sea Coast',
-    location: 'Batumi, Georgia (Russia–Georgia tension)',
-    country: 'GE', conflictZone: 'black_sea',
-    lat: 41.6417, lon: 41.6367,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/p3Vj9RFQiLA?autoplay=1&mute=1',
-  },
-  {
-    id: 'ge-tbilisi',
-    name: 'Tbilisi – Freedom Square',
-    location: 'Tbilisi, Georgia',
-    country: 'GE', conflictZone: 'black_sea',
-    lat: 41.6941, lon: 44.8337,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/dRfkM7UhHxk?autoplay=1&mute=1',
-  },
-
-  // ══════════════════════════════════════════════════════════════════
-  // SOUTH CHINA SEA — competing territorial claims
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'ph-manila-bay',
-    name: 'Manila Bay – Harbor Cam',
-    location: 'Manila, Philippines (SCS claimant)',
-    country: 'PH', conflictZone: 'south_cs',
-    lat: 14.5901, lon: 120.9622,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/OznDJBi3bFY?autoplay=1&mute=1',
-  },
-  {
-    id: 'vn-danang',
-    name: 'Da Nang – Beach & Port',
-    location: 'Da Nang, Vietnam (near Paracel Islands)',
-    country: 'VN', conflictZone: 'south_cs',
-    lat: 16.0544, lon: 108.2022,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/hbkLMLjP3sU?autoplay=1&mute=1',
-  },
-  {
-    id: 'hk-victoria-harbour',
-    name: 'Hong Kong – Victoria Harbour',
-    location: 'Hong Kong, China (SCS gateway)',
-    country: 'HK', conflictZone: 'south_cs',
-    lat: 22.2855, lon: 114.1577,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/cFZ4YTGJHCY?autoplay=1&mute=1',
-  },
-  {
-    id: 'vn-hochiminh',
-    name: 'Ho Chi Minh City – Saigon River',
-    location: 'Ho Chi Minh City, Vietnam',
-    country: 'VN', conflictZone: 'south_cs',
-    lat: 10.7769, lon: 106.7009,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/0M2jrSLyLOI?autoplay=1&mute=1',
-  },
-
-  // ══════════════════════════════════════════════════════════════════
-  // PERSIAN GULF — naval presence zone
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'ae-dubai-marina',
-    name: 'Dubai – Marina Skyline',
-    location: 'Dubai, UAE (Persian Gulf)',
-    country: 'AE', conflictZone: 'persiangulf',
-    lat: 25.0819, lon: 55.1367,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/KKJkDjdW9BI?autoplay=1&mute=1',
-  },
-  {
-    id: 'ae-dubai-burjal',
-    name: 'Dubai – Burj Al Arab Coast',
-    location: 'Dubai, UAE',
-    country: 'AE', conflictZone: 'persiangulf',
-    lat: 25.1412, lon: 55.1853,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/VCflPgzRnkk?autoplay=1&mute=1',
-  },
-  {
-    id: 'ae-abudhabi',
-    name: 'Abu Dhabi – Corniche Live',
-    location: 'Abu Dhabi, UAE (5th Fleet area)',
-    country: 'AE', conflictZone: 'persiangulf',
-    lat: 24.4539, lon: 54.3773,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/JNjHpFCNGqo?autoplay=1&mute=1',
-  },
-
-  // ══════════════════════════════════════════════════════════════════
-  // RED SEA & HORN OF AFRICA — Houthi threat corridor
-  // ══════════════════════════════════════════════════════════════════
-  {
-    id: 'ye-aden-port',
-    name: 'Aden Harbour',
-    location: 'Aden, Yemen (Gulf of Aden)',
-    country: 'YE', conflictZone: 'red_sea',
-    lat: 12.8000, lon: 44.9800,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/K9p2fxbgq_g?autoplay=1&mute=1',
-  },
-  {
-    id: 'il-eilat',
-    name: 'Eilat – Red Sea Port',
-    location: 'Eilat, Israel (Red Sea tip)',
-    country: 'IL', conflictZone: 'red_sea',
-    lat: 29.5581, lon: 34.9482,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/GBhYfQvz80A?autoplay=1&mute=1',
-  },
-  {
-    id: 'eg-suez-canal',
-    name: 'Suez Canal – Port Said Entrance',
-    location: 'Port Said, Egypt (Suez Canal)',
-    country: 'EG', conflictZone: 'red_sea',
-    lat: 31.2565, lon: 32.2841,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/bGl7pX5UTDs?autoplay=1&mute=1',
-  },
-  {
-    id: 'dj-djibouti',
-    name: 'Djibouti – Doraleh Port',
-    location: 'Djibouti (US/French/Chinese naval base)',
-    country: 'DJ', conflictZone: 'red_sea',
-    lat: 11.5892, lon: 43.1456,
-    feedType: 'IFRAME',
-    feedUrl: 'https://www.youtube.com/embed/9mBYOgCzF9M?autoplay=1&mute=1',
-  },
-
+  // ── Live news TV (pinned at the newsroom) ────────────────────────────────
+  { id: 'tv-aljazeera', kind: 'tv', resolve: 'channel', conflictZone: 'tv', country: 'QA',
+    name: 'Al Jazeera English', location: 'Doha, Qatar', lat: 25.2867, lon: 51.5333,
+    youtube: yt('gCNeDWCI0vo', 'UCNye-wNBqNL5ZzHSJj3l8Bg', 'Al Jazeera English') },
+  { id: 'tv-dw', kind: 'tv', resolve: 'channel', conflictZone: 'tv', country: 'DE',
+    name: 'DW News', location: 'Berlin, Germany', lat: 52.5200, lon: 13.4050,
+    youtube: yt('LuKwFajn37U', 'UCknLrEdhRCp1aegoMqRaCZg', 'DW News') },
+  { id: 'tv-france24', kind: 'tv', resolve: 'channel', conflictZone: 'tv', country: 'FR',
+    name: 'France 24 English', location: 'Paris, France', lat: 48.8300, lon: 2.2700,
+    youtube: yt('HvZt-nh9sGg', 'UCQfwfsi5VrQ8yKZ-UWmAEFg', 'FRANCE 24 English') },
+  { id: 'tv-euronews', kind: 'tv', resolve: 'channel', conflictZone: 'tv', country: 'FR',
+    name: 'Euronews', location: 'Lyon, France', lat: 45.7400, lon: 4.8200,
+    youtube: yt('-WfXsH5imcc', 'UCSrZ3UV4jOidv8ppoVuvW9Q', 'euronews') },
+  { id: 'tv-trt', kind: 'tv', resolve: 'channel', conflictZone: 'tv', country: 'TR',
+    name: 'TRT World', location: 'Istanbul, Türkiye (state broadcaster)', lat: 41.0600, lon: 29.0100,
+    youtube: yt('inJSphFFhaw', 'UC7fWeaHhqgM4Ry-RMpM2YYw', 'TRT World') },
+  { id: 'tv-i24', kind: 'tv', resolve: 'channel', conflictZone: 'tv', country: 'IL',
+    name: 'i24NEWS English', location: 'Tel Aviv, Israel', lat: 32.0700, lon: 34.7800,
+    youtube: yt('iFMHKzMSnDw', 'UCvHDpsWKADrDia0c99X37vg', 'i24NEWS English') },
+  { id: 'tv-cna', kind: 'tv', resolve: 'channel', conflictZone: 'tv', country: 'SG',
+    name: 'CNA', location: 'Singapore', lat: 1.2900, lon: 103.8500,
+    youtube: yt('-PWMxjBgr0k', 'UC83jt4dlz1Gjl58fzQrrKZg', 'CNA') },
+  { id: 'tv-abc-au', kind: 'tv', resolve: 'channel', conflictZone: 'tv', country: 'AU',
+    name: 'ABC News Australia', location: 'Sydney, Australia', lat: -33.8700, lon: 151.2000,
+    youtube: yt('vOTiJkg1voo', 'UCVgO39Bk5sMo66-6o6Spn6Q', 'ABC News (Australia)') },
+  { id: 'tv-nbc', kind: 'tv', resolve: 'channel', conflictZone: 'tv', country: 'US',
+    name: 'NBC News NOW', location: 'New York, USA', lat: 40.7590, lon: -73.9790,
+    youtube: yt('zC06mPdXEVk', 'UCeY0bbntWzzVIaj2z3QigXg', 'NBC News') },
 ];
 
-/** Returns the full camera list. */
+// ── Status ───────────────────────────────────────────────────────────────────
+// id → { videoId, status: 'live' | 'offline' | 'unknown', checkedAt, reason }
+const state = new Map(CAMERAS.map(c => [c.id, { videoId: c.youtube.video, status: 'unknown', checkedAt: null, reason: '' }]));
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+const PAGE_HEADERS = { 'user-agent': UA, 'accept-language': 'en', cookie: 'SOCS=CAI; CONSENT=YES+1' };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+/**
+ * Read a watch page into { live, embeddable, exists } or null when the page is
+ * not conclusive (consent or bot-check page, network error).
+ * Exported for tests.
+ */
+export function parseWatchPage(html) {
+  if (typeof html !== 'string') return null;
+  const status = (html.match(/"playabilityStatus":\{"status":"([A-Z_]+)"/) || [])[1];
+  if (!status) return null;
+  if (status === 'LOGIN_REQUIRED' && /confirm you.{0,10}re not a bot/i.test(html)) return null;
+  return {
+    exists: status === 'OK' || status === 'LIVE_STREAM_OFFLINE',
+    live: status === 'OK' && /"isLiveNow":true/.test(html),
+    embeddable: !/"playableInEmbed":false/.test(html),
+  };
+}
+
+async function pageCheck(videoId) {
+  try {
+    const r = await fetch(`https://www.youtube.com/watch?v=${videoId}`, { headers: PAGE_HEADERS, signal: AbortSignal.timeout(12_000) });
+    if (!r.ok) return null;
+    return parseWatchPage(await r.text());
+  } catch { return null; }
+}
+
+/** YouTube Data API: { [id]: { live, embeddable, exists } } for up to 50 ids, or null. */
+async function apiCheck(ids, key) {
+  try {
+    const u = `https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id=${ids.join(',')}&key=${encodeURIComponent(key)}`;
+    const r = await fetch(u, { signal: AbortSignal.timeout(12_000) });
+    if (!r.ok) { console.warn(`[Cameras] YouTube API HTTP ${r.status}`); return null; }
+    const data = await r.json();
+    const out = Object.fromEntries(ids.map(id => [id, { exists: false, live: false, embeddable: false }]));
+    for (const it of data.items || []) {
+      out[it.id] = {
+        exists: true,
+        live: it.snippet?.liveBroadcastContent === 'live',
+        embeddable: it.status?.embeddable !== false && it.status?.privacyStatus !== 'private',
+      };
+    }
+    return out;
+  } catch (err) { console.warn('[Cameras] YouTube API error:', err.message); return null; }
+}
+
+/** Current broadcast of a channel (youtube.com/channel/<id>/live), or null. */
+async function channelLiveId(channelId) {
+  try {
+    const r = await fetch(`https://www.youtube.com/channel/${channelId}/live`, { headers: PAGE_HEADERS, signal: AbortSignal.timeout(12_000) });
+    if (!r.ok) return null;
+    const html = await r.text();
+    return (html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/) || [])[1] || null;
+  } catch { return null; }
+}
+
+function verdict(check) {
+  if (!check) return { status: null, reason: 'inconclusive' };   // keep the previous status
+  if (!check.exists) return { status: 'offline', reason: 'video unavailable' };
+  if (!check.embeddable) return { status: 'offline', reason: 'embedding disabled' };
+  if (!check.live) return { status: 'offline', reason: 'broadcast ended' };
+  return { status: 'live', reason: '' };
+}
+
+let sweeping = false;
+
+/** One pass over every camera. Returns a summary { live, offline, unknown }. */
+export async function checkCameras({ spacingMs = 1500, log = true } = {}) {
+  if (sweeping) return cameraSummary();
+  sweeping = true;
+  try {
+    const key = process.env.YOUTUBE_API_KEY;
+    // Live TV: follow the channel's current broadcast first
+    for (const cam of CAMERAS.filter(c => c.resolve === 'channel')) {
+      const id = await channelLiveId(cam.youtube.channel);
+      if (id) state.get(cam.id).videoId = id;
+      await sleep(spacingMs);
+    }
+
+    const ids = CAMERAS.map(c => state.get(c.id).videoId);
+    let results = key ? await apiCheck(ids.slice(0, 50), key) : null;
+    if (key && results && ids.length > 50) Object.assign(results, await apiCheck(ids.slice(50, 100), key) || {});
+
+    const now = new Date().toISOString();
+    for (const cam of CAMERAS) {
+      const s = state.get(cam.id);
+      let check = results ? results[s.videoId] : undefined;
+      if (check === undefined) { check = await pageCheck(s.videoId); await sleep(spacingMs); }
+      const v = verdict(check);
+      if (v.status) { s.status = v.status; s.reason = v.reason; s.checkedAt = now; }
+    }
+    const sum = cameraSummary();
+    if (log) console.log(`[Cameras] ${sum.live} live, ${sum.offline} offline, ${sum.unknown} unknown (${key ? 'YouTube API' : 'watch pages'})`);
+    for (const cam of CAMERAS) {
+      const s = state.get(cam.id);
+      if (log && s.status === 'offline') console.log(`[Cameras]   offline: ${cam.id} (${s.videoId}) — ${s.reason}`);
+    }
+    return sum;
+  } finally { sweeping = false; }
+}
+
+export function cameraSummary() {
+  const sum = { live: 0, offline: 0, unknown: 0 };
+  for (const s of state.values()) sum[s.status]++;
+  return sum;
+}
+
+let timer = null;
+/** Background re-check every 30 min (CAMERA_CHECK=0 disables it). */
+export function startCameraHealth({ firstDelayMs = 20_000, everyMs = 30 * 60_000 } = {}) {
+  if (timer || process.env.CAMERA_CHECK === '0') return;
+  const run = () => checkCameras().catch(err => console.warn('[Cameras] check failed:', err.message));
+  setTimeout(run, firstDelayMs);
+  timer = setInterval(run, everyMs);
+  timer.unref?.();
+}
+
+/**
+ * Cameras for the client. Offline streams are left out; 'unknown' ones are kept
+ * (the check may be blocked from a datacenter IP — the viewer falls back to a
+ * YouTube link).
+ */
 export function getCameras() {
-  return CONFLICT_CAMERAS;
+  return CAMERAS.flatMap((cam) => {
+    const s = state.get(cam.id);
+    if (s.status === 'offline') return [];
+    const { youtube, resolve: _resolve, ...rest } = cam;
+    return [{
+      ...rest,
+      feedType: 'IFRAME',
+      videoId: s.videoId,
+      feedUrl: `https://www.youtube-nocookie.com/embed/${s.videoId}?autoplay=1&mute=1&playsinline=1&rel=0`,
+      watchUrl: `https://www.youtube.com/watch?v=${s.videoId}`,
+      source: youtube.source,
+      status: s.status,
+      checkedAt: s.checkedAt,
+    }];
+  });
 }

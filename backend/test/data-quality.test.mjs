@@ -111,3 +111,13 @@ test('carrier ops: never from home-port baselines, needs real evidence', () => {
   assert.equal(enrichWithCarrierOps([{ ...hornet, callsign: 'EAGLEX7', lat: 10, lon: 10 }], [])[0].carrierOps, undefined);
   assert.equal(enrichWithCarrierOps([{ ...hornet, callsign: 'EAGLE01', aircraftType: 'K35R', lat: 10, lon: 10 }], [])[0].carrierOps, undefined);
 });
+
+test('carrier names: exact hulls and names only, not any vessel with the word', async () => {
+  const { enrichWithCarrierOps } = await import('../services/carrierAirWing.js');
+  const hornet = { callsign: 'XYZ1', icao24: 'ae07e1', aircraftType: 'F18S', lat: 35.4, lon: 139.4, altitudeFt: 2000, on_ground: false };
+  const at = (name) => enrichWithCarrierOps([hornet], [{ name, lat: 35.29, lon: 139.67 }])[0].carrierOps?.matchType;
+  for (const n of ['USS GERALD R FORD', 'USS GERALD R. FORD (CVN 78)', 'HMS QUEEN ELIZABETH', 'ITS CAVOUR', 'USS WASP LHD-1', 'JUAN CARLOS I', 'FS CHARLES DE GAULLE'])
+    assert.equal(at(n), 'proximity', n);
+  for (const n of ['FORD TRANSIT', 'LINCOLN', 'WASP', 'CANBERRA EXPRESS', 'KNM THOR HEYERDAHL'])
+    assert.equal(at(n), undefined, n);
+});

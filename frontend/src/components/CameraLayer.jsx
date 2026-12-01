@@ -5,31 +5,21 @@
 
 import { useEffect, useRef, useCallback } from 'react';
 import * as Cesium from 'cesium';
+import { zoneOf } from '../utils/cameraZones.js';
 
-const CAM_SVG = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+const svgUri = (svg) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+const CAM_ICON = svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
   <circle cx="14" cy="14" r="12" fill="rgba(5,8,16,0.85)" stroke="#00e5ff" stroke-width="1.6"/>
   <rect x="7" y="10" width="10" height="8" rx="1.5" fill="#00e5ff" opacity="0.9"/>
   <polygon points="17,12 22,9 22,19 17,16" fill="#00e5ff" opacity="0.75"/>
   <circle cx="12" cy="14" r="2" fill="rgba(5,8,16,0.9)"/>
 </svg>`);
-const CAM_ICON = `data:image/svg+xml,${CAM_SVG}`;
-
-const ZONE_COLORS = {
-  ukraine:      '#ff6600',
-  lebanon:      '#ff2222',
-  taiwan_strait:'#ffaa00',
-  south_cs:     '#ffaa00',
-  red_sea:      '#ff6600',
-  persiangulf:  '#ff2222',
-  bosphorus:    '#00bfff',
-  korea:        '#ff4488',
-  baltic:       '#44aaff',
-  black_sea:    '#00bcd4',
-};
-
-function zoneBadgeColor(zone) {
-  return ZONE_COLORS[zone] || '#00e5ff';
-}
+const TV_ICON = svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+  <circle cx="14" cy="14" r="12" fill="rgba(5,8,16,0.85)" stroke="#c79bff" stroke-width="1.6"/>
+  <rect x="7" y="9.5" width="14" height="9.5" rx="1.5" fill="none" stroke="#c79bff" stroke-width="1.6"/>
+  <path d="M11.5 21.5h5M11 6.5l3 3 3-3" stroke="#c79bff" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <polygon points="12.5,11.8 16.8,14.2 12.5,16.6" fill="#c79bff"/>
+</svg>`);
 
 const CameraLayer = ({ viewer, cameras, visible, onSelect }) => {
   const dsRef  = useRef(null);
@@ -56,13 +46,13 @@ const CameraLayer = ({ viewer, cameras, visible, onSelect }) => {
     if (!visible || !cameras?.length) return;
 
     for (const cam of cameras) {
-      const col = Cesium.Color.fromCssColorString(zoneBadgeColor(cam.conflictZone));
+      const col = Cesium.Color.fromCssColorString(zoneOf(cam.conflictZone).color);
       try {
         const e = ds.entities.add({
           id:       `camera-${cam.id}`,
           position: Cesium.Cartesian3.fromDegrees(cam.lon, cam.lat, 500),
           billboard: {
-            image:  CAM_ICON,
+            image:  cam.kind === 'tv' ? TV_ICON : CAM_ICON,
             width:  26,
             height: 26,
             verticalOrigin: Cesium.VerticalOrigin.CENTER,
@@ -71,8 +61,8 @@ const CameraLayer = ({ viewer, cameras, visible, onSelect }) => {
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 8e6),
           },
           label: {
-            text: cam.name.toUpperCase(),
-            font: 'bold 11px "Share Tech Mono", monospace',
+            text: (cam.kind === 'tv' ? `${cam.name} · live TV` : cam.name).toUpperCase(),
+            font: 'bold 12px "Share Tech Mono", monospace',
             fillColor: col,
             outlineColor: Cesium.Color.BLACK,
             outlineWidth: 3,

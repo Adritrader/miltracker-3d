@@ -474,7 +474,7 @@ const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, isPro = false, 
         <Toggle label="Fires (NASA FIRMS)" checked={filters.showFIRMS ?? true} onChange={v => set('showFIRMS', v)} color="hud-amber" />
         <Toggle label="Military bases"  checked={filters.showBases}         onChange={v => set('showBases', v)} color="hud-amber" />
         <Toggle label="News on globe"   checked={filters.showNews && isPro}  onChange={proOnly(v => set('showNews', v))} color="hud-amber" locked={!isPro} />
-        <Toggle label="Live cameras"    checked={filters.showCameras && isPro} onChange={proOnly(v => set('showCameras', v))} color="hud-blue" locked={!isPro} />
+        <Toggle label="Live cameras & TV" checked={filters.showCameras && isPro} onChange={proOnly(v => set('showCameras', v))} color="hud-blue" locked={!isPro} />
         <Toggle label="Aircraft on ground" checked={filters.showOnGround}   onChange={v => set('showOnGround', v)} />
         <div className="mt-1 pt-1 border-t border-white/[0.05]">
           <Toggle label="Space view" hint="Real atmosphere and lighting" checked={spaceView} onChange={onSpaceViewChange} color="hud-blue" />

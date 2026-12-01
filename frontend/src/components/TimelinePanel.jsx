@@ -43,6 +43,7 @@ function Btn({ onClick, title, active, danger, className = '', children }) {
 
 export default function TimelinePanel({
   snapshots = [],
+  loadError = null,
   currentIndex = 0,
   playing = false,
   speed = 1,
@@ -86,7 +87,7 @@ export default function TimelinePanel({
     return (
       <div className={`fixed left-0 right-0 ${popupOpen ? 'z-[35]' : 'z-[55]'} flex justify-center pointer-events-auto`} style={{ bottom: bottomOffset + 4, transition: 'bottom 0.15s ease-out' }}>
         <button
-          onClick={() => setMinimized(false)}
+          onClick={() => { setMinimized(false); controls?.requestHistory?.({ ifOlderThanMs: 60_000 }); }}
           title="Expand timeline"
           className="group w-full max-w-2xl mx-4 h-7 flex items-center gap-2 px-3 rounded-lg border border-white/10 hover:border-white/20 transition-all"
           style={{ background: 'rgba(5,8,16,0.85)', backdropFilter: 'blur(8px)', cursor: 'pointer' }}
@@ -161,6 +162,10 @@ export default function TimelinePanel({
                     background: `linear-gradient(to right,#fbbf24 0%,#fbbf24 ${pct}%,rgba(255,255,255,0.12) ${pct}%,rgba(255,255,255,0.12) 100%)`,
                   }}
                 />
+              ) : loadError ? (
+                <div className="text-[11.5px] font-sans text-slate-400 truncate">
+                  {loadError === 'auth' ? 'Log in with a Pro account to replay the last hour' : 'Could not load the last hour — press ↻ to retry'}
+                </div>
               ) : (
                 <div className="w-full h-1.5 rounded-full bg-white/10 animate-pulse" />
               )}
@@ -197,7 +202,7 @@ export default function TimelinePanel({
             </div>
 
             <div className="w-px h-4 bg-white/10 mx-0.5 shrink-0" />
-            <Btn onClick={controls.requestHistory} title="Refresh history" className="w-6 h-6">↻</Btn>
+            <Btn onClick={() => controls.requestHistory()} title="Load the latest positions" className="w-6 h-6">↻</Btn>
             <Btn onClick={() => setMinimized(true)} title="Minimize" className="w-6 h-6">▼</Btn>
           </div>
 

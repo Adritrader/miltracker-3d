@@ -16,8 +16,9 @@
 import { distKm as haversineKm } from './aiDanger.js';
 
 // ── Carrier Air Wing databases ────────────────────────────────────────────────
-// Each entry: callsign prefix (uppercase, 3-8 chars) → { carrier, cvw, squadron, mmsi }
-// MMSIs match those in militaryMMSI.js
+// Each entry: callsign prefix (uppercase, 3-8 chars) → { carrier, cvw, squadron, mmsi }.
+// Only cvw and squadron are used: wings rotate between carriers, and the carrier
+// and mmsi columns (old catalog ids, not real MMSIs) are not shown to anyone.
 const CVW_BY_CALLSIGN = {
   // ── CVW-1 → USS GERALD R FORD (CVN-78) ──────────────────────────────────
   'CHECKM':   { carrier:'USS GERALD R FORD CVN-78',         cvw:'CVW-1',  squadron:'VFA-211 CHECKMATES',      mmsi:'338234650' },
@@ -86,28 +87,20 @@ const CVW_BY_CALLSIGN = {
 const SORTED_PREFIXES = Object.keys(CVW_BY_CALLSIGN)
   .sort((a, b) => b.length - a.length);
 
-// ── Carrier list from MMSI catalog (subset with position) ────────────────────
-// Types that can launch/recover aircraft
-const CARRIER_TYPES = new Set(['Carrier', 'LHD', 'LHA', 'LPD']);
+// ── Carriers / amphibious ships among the live AIS ships ─────────────────────
+// Exact hull designators or full ship names: a substring test ("FORD", "WASP",
+// "LINCOLN") would match any vessel that happens to carry the word.
+const CARRIER_NAME = new RegExp([
+  /\b(CVN|CVH|LHD|LHA)[- ]?\d{1,3}\b/.source,
+  /^USS (NIMITZ|DWIGHT D\.? EISENHOWER|CARL VINSON|THEODORE ROOSEVELT|ABRAHAM LINCOLN|GEORGE WASHINGTON|JOHN C\.? STENNIS|HARRY S\.? TRUMAN|RONALD REAGAN|GEORGE H\.? ?W\.? BUSH|GERALD R\.? FORD|WASP|ESSEX|KEARSARGE|BATAAN|IWO JIMA|MAKIN ISLAND|BOXER|AMERICA|TRIPOLI)\b/.source,
+  /^HMS (QUEEN ELIZABETH|PRINCE OF WALES)\b/.source,
+  /\bCHARLES DE GAULLE\b/.source, /\bJUAN CARLOS I\b/.source, /^(ITS |NAVE )?(CAVOUR|TRIESTE)$/.source,
+  /^(INS )?(VIKRANT|VIKRAMADITYA)$/.source, /^(JS )?(IZUMO|KAGA)$/.source, /^(TCG )?ANADOLU$/.source,
+  /^HMAS (CANBERRA|ADELAIDE)$/.source, /^(LIAONING|SHANDONG|FUJIAN)$/.source,
+].join('|'));
 
 function extractCarriers(ships) {
-  return ships.filter(s => {
-    if (!isValidPos(s.lat, s.lon)) return false;
-    // Try to identify carriers by name keywords
-    const n = (s.name || '').toUpperCase();
-    return CARRIER_TYPES.has(s.type)
-      || n.includes('CVN') || n.includes('CVH') || n.includes('LHD') || n.includes('LHA')
-      || n.includes(' R08') || n.includes(' R09') || n.includes(' R11') || n.includes(' R91')
-      || n.includes('QUEEN ELIZABETH') || n.includes('CHARLES DE GAULLE')
-      || n.includes('CAVOUR') || n.includes('JUAN CARLOS') || n.includes('VIKRANT')
-      || n.includes('FORD') || n.includes('NIMITZ') || n.includes('REAGAN')
-      || n.includes('TRUMAN') || n.includes('EISENHOWER') || n.includes('LINCOLN')
-      || n.includes('ROOSEVELT') || n.includes('WASHINGTON') || n.includes('STENNIS')
-      || n.includes('WASP') || n.includes('BATAAN') || n.includes('CANBERRA')
-      || n.includes('IZUMO') || n.includes('KAGA') || n.includes('LIAONING')
-      || n.includes('SHANDONG') || n.includes('FUJIAN') || n.includes('VIKRAMADITYA')
-      || n.includes('ANADOLU') || n.includes('JUAN CARLOS');
-  });
+  return ships.filter(s => isValidPos(s.lat, s.lon) && CARRIER_NAME.test((s.name || '').toUpperCase().trim()));
 }
 
 function isValidPos(lat, lon) {
@@ -154,13 +147,15 @@ export function enrichWithCarrierOps(aircraft, ships) {
     for (const prefix of SORTED_PREFIXES) {
       if (callsign.startsWith(prefix) && /^\d{1,3}$/.test(callsign.slice(prefix.length)) && shipborneType) {
         const entry = CVW_BY_CALLSIGN[prefix];
+        // Air wings move between carriers: a callsign identifies the squadron
+        // and wing, not which ship it is flying from today.
         return {
           ...ac,
           carrierOps: {
-            carrier:    entry.carrier,
+            carrier:    null,
             cvw:        entry.cvw,
             squadron:   entry.squadron,
-            mmsi:       entry.mmsi,
+            mmsi:       null,
             matchType:  'callsign',
           },
         };

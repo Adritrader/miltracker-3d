@@ -30,7 +30,7 @@ const COMPARE = [
   { label: 'AI threat analysis',       free: '—',          pro: '✓'            },
   { label: 'Historical flight & ship trails',   free: '—',          pro: '✓'            },
   { label: 'Timeline replay',                   free: '—',          pro: '✓'            },
-  { label: 'Live conflict cameras',             free: '—',          pro: '✓'            },
+  { label: 'Live cameras & 24/7 news TV',       free: '—',          pro: '✓'            },
   { label: 'SITREP report & capture',           free: '—',          pro: '✓'            },
   { label: 'Watch zones with live alerts',      free: '—',          pro: '✓'            },
   { label: 'CSV export (aircraft & ships)',     free: '—',          pro: '✓'            },

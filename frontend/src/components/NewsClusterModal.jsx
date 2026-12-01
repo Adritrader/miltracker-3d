@@ -4,7 +4,8 @@
  * Clicking an item closes the modal and opens its full popup.
  */
 
-import React from 'react';
+import React from 'react';
+import SourceKind from './SourceKind.jsx';
 import { useDialog } from '../hooks/useDialog.js';
 import { timeAgo } from '../utils/geoUtils.js';
 
@@ -100,6 +101,7 @@ const NewsClusterModal = ({ items, onSelect, onClose }) => {
                     </p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <span className="text-hud-amber text-xs font-sans">{item.source}</span>
+                      <SourceKind kind={item.sourceKind} />
                       {ts && (
                         <span className="text-hud-text text-xs">{timeAgo(ts)}</span>
                       )}

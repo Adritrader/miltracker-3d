@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "cameras:check": "node scripts/check-cameras.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.99.0",

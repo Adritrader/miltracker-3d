@@ -193,6 +193,7 @@ const Globe3D = ({ onViewerReady, onEntityClick, spaceView = false, basemap = 'd
     }
 
     // ── Click handler ──────────────────────────────────────────────────────
+    const clusterCycle = { key: '', i: 0 };   // which ship of a same-spot cluster opened last
     viewer.screenSpaceEventHandler.setInputAction((click) => {
       // Always clear Cesium's internal selectedEntity to prevent any blue
       // selection-indicator flash (even with selectionIndicator={false} a
@@ -204,7 +205,25 @@ const Globe3D = ({ onViewerReady, onEntityClick, spaceView = false, basemap = 'd
       const picked = isTouchDevice
         ? viewer.scene.pick(click.position, 16, 16)
         : viewer.scene.pick(click.position);
-      if (Cesium.defined(picked) && Cesium.defined(picked.id)) {
+      if (Cesium.defined(picked) && Array.isArray(picked.id)) {
+        // A cluster badge (several ships at one berth): zoom in until they separate.
+        // Ships at the very same position never separate, so close in, each
+        // click opens the next one.
+        const pos = picked.primitive?.position;
+        const members = picked.id.filter(e => e?._milData);
+        if (members.length && viewer.camera.positionCartographic.height < 30_000) {
+          const key = members.map(e => e.id).join(',');
+          clusterCycle.i = clusterCycle.key === key ? clusterCycle.i + 1 : 0;
+          clusterCycle.key = key;
+          onEntityClick?.(members[clusterCycle.i % members.length]._milData);
+        } else if (pos) {
+          const c = Cesium.Cartographic.fromCartesian(pos);
+          viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromRadians(c.longitude, c.latitude, Math.max(viewer.camera.positionCartographic.height * 0.25, 4_000)),
+            duration: 1.0,
+          });
+        }
+      } else if (Cesium.defined(picked) && Cesium.defined(picked.id)) {
         const entity = picked.id;
         if (entity._milData) {
           onEntityClick?.(entity._milData);

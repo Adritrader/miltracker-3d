@@ -1,8 +1,11 @@
 /**
  * useTimeline – manages position-replay state for MilTracker 3D.
  *
- * On mount it subscribes to the backend 'history_data' socket event and
- * loads the full snapshot ring-buffer (up to 120 frames, ~1 hour at 30s each).
+ * requestHistory() loads the last hour from GET /api/timeline (Pro, checked on
+ * the server): up to 120 frames, one every ~30 s, in the compact format of
+ * backend/services/positionTracker.js. decodeReplay() turns it back into the
+ * same objects the live layers use (altitude, type, country…), so a replayed
+ * aircraft looks exactly like a live one.
  *
  * During playback the hook auto-advances currentIndex at an interval inversely
  * proportional to the chosen speed multiplier.
@@ -20,13 +23,37 @@
  */
 
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { getAccessToken } from '../utils/authFetch.js';
+import { authFetch } from '../utils/authFetch.js';
+import { BACKEND } from '../utils/config.js';
+
+/** Compact /api/timeline payload → [{ ts, aircraft: [...], ships: [...] }] */
+export function decodeReplay(data) {
+  if (!data || data.v !== 2 || !Array.isArray(data.frames)) return [];
+  const metaA = data.meta?.a || {};
+  const metaS = data.meta?.s || {};
+  return data.frames.map(f => ({
+    ts: f.ts,
+    aircraft: (f.a || []).map(([id, lat, lon, heading, altFt, velocity, onGround]) => {
+      const [callsign = '', aircraftType = '', country = '', registration = ''] = metaA[id] || [];
+      return {
+        id, icao24: id, lat, lon, heading, velocity,
+        altitudeFt: altFt, altitude: altFt / 3.28084,
+        on_ground: !!onGround, callsign, aircraftType, country, registration,
+        type_entity: 'aircraft',
+      };
+    }),
+    ships: (f.s || []).map(([id, lat, lon, heading, velocity]) => {
+      const [name = '', flag = ''] = metaS[id] || [];
+      return { id, mmsi: id, lat, lon, heading, velocity, name, flag, type: 'Military', type_entity: 'ship' };
+    }),
+  }));
+}
 
 // Base interval (ms) between snapshot advances when speed = 1×
 // Each snapshot is ~30s of real time.  At 1× we want 30 000 ms steps.
 const BASE_REAL_MS = 30_000; // real milliseconds each snapshot represents
 
-export function useTimeline(socketRef) {
+export function useTimeline() {
   const [snapshots, setSnapshots]   = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [playing, setPlaying]       = useState(false);
@@ -68,31 +95,32 @@ export function useTimeline(socketRef) {
     }, intervalMs);
   }, [stopTimer]);
 
-  // ── socket subscription ───────────────────────────────────────────────────
-  useEffect(() => {
-    const socket = socketRef?.current;
-    if (!socket) return;
-
-    const handler = ({ snapshots: snaps }) => {
-      if (!snaps || snaps.length === 0) return;
-      setSnapshots(snaps);
-      // Use ref to avoid reading stale replayMode from closure (B10/O11)
-      setCurrentIndex(prev => {
-        if (replayModeRef.current) return Math.min(prev, snaps.length - 1);
-        return snaps.length - 1;
-      });
-    };
-    socket.on('history_data', handler);
-    return () => socket.off('history_data', handler);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [socketRef]);
-
   // ── controls ─────────────────────────────────────────────────────────────
-  // Pro feature: the server checks the plan with the access token
-  const requestHistory = useCallback(async () => {
-    const token = await getAccessToken();
-    socketRef?.current?.emit('request_history', { token });
-  }, [socketRef]);
+  // Pro feature: the server checks the plan with the access token.
+  // { ifOlderThanMs } skips the request when the data is still fresh.
+  const fetchedAtRef = useRef(0);
+  const loadingRef = useRef(false);
+  const [loadError, setLoadError] = useState(null);
+  const requestHistory = useCallback(async ({ ifOlderThanMs = 0 } = {}) => {
+    if (loadingRef.current) return;
+    if (ifOlderThanMs && Date.now() - fetchedAtRef.current < ifOlderThanMs) return;
+    loadingRef.current = true;
+    try {
+      const r = await authFetch(`${BACKEND}/api/timeline`);
+      if (!r.ok) { setLoadError(r.status === 401 || r.status === 403 ? 'auth' : 'error'); return; }
+      const snaps = decodeReplay(await r.json());
+      fetchedAtRef.current = Date.now();
+      setLoadError(null);
+      if (snaps.length === 0) return;
+      setSnapshots(snaps);
+      // Keep the playhead while replaying; otherwise sit at the newest frame
+      setCurrentIndex(prev => (replayModeRef.current ? Math.min(prev, snaps.length - 1) : snaps.length - 1));
+    } catch {
+      setLoadError('error');
+    } finally {
+      loadingRef.current = false;
+    }
+  }, []);
 
   const play = useCallback(() => {
     if (snapshots.length === 0) return;
@@ -211,6 +239,7 @@ export function useTimeline(socketRef) {
 
   return {
     snapshots,
+    loadError,
     replayMode,
     currentIndex,
     playing,

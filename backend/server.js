@@ -10,6 +10,7 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { fetchAircraft } from './services/opensky.js';
 import { fetchShips } from './services/vesselFinder.js';
+import { startAisLive, saveAisState, aisStatus } from './services/aisLive.js';
 import { fetchGDELTNews, fetchNewsAPI, fetchRSSFeeds, geocodeNewsItem, getFeedHealth } from './services/newsService.js';
 import { getGdeltStatus } from './services/gdeltClient.js';
 import { analyzeThreats, analyzeLocalDanger, alertsFromNews, computeHotspots, probeGeminiModel } from './services/aiDanger.js';
@@ -18,14 +19,14 @@ import { classifyPending, classifierEnabled } from './services/newsClassifier.js
 import { headlineKey } from './services/textUtils.js';
 import { loadCache, saveCache } from './services/diskCache.js';
 import { fetchConflictEvents } from './services/conflictService.js';
-import { recordSnapshot, getHistory, getTimeRange, saveHistory } from './services/positionTracker.js';
+import { recordSnapshot, getReplay, getTimeRange, saveHistory } from './services/positionTracker.js';
 import { enrichWithCarrierOps } from './services/carrierAirWing.js';
-import { getCameras } from './services/cameraService.js';
+import { getCameras, startCameraHealth, cameraSummary } from './services/cameraService.js';
 import { maybeTweetAlert, tweetNow, tweetingStatus } from './services/twitterService.js';
 import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, analyticsOverview, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
 import { identifyAircraft, enrichBatchWithIntel, getCachedIntel, getIntelCacheStats } from './services/aiAircraftIntel.js';
 import { getAircraftPhoto } from './services/aircraftPhotos.js';
-import { requirePro, attachViewer, isAdminEmail, viewerFromToken, forgetPlan } from './services/access.js';
+import { requirePro, attachViewer, isAdminEmail, forgetPlan } from './services/access.js';
 import { recordRegionActivity, getRegionActivity } from './services/regionActivity.js';
 import { isStripeEnabled, createCheckoutSession, createPortalSession, constructWebhookEvent, planFromSubscription } from './services/stripeService.js';
 
@@ -329,7 +330,7 @@ app.get('/api/status', async (req, res) => {
     commit: (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 7) || undefined,
     database: await checkDbHealth(),
     ai: { ...getAIStatus(), newsReview: classifierEnabled() },
-    sources: { rss: getFeedHealth(), gdelt: getGdeltStatus() },
+    sources: { rss: getFeedHealth(), gdelt: getGdeltStatus(), cameras: cameraSummary(), ais: aisStatus() },
     x: tweetingStatus(),   // 'on' only on Railway (or ALLOW_TWEETS=1)
   });
 });
@@ -342,6 +343,12 @@ app.get('/api/hotspots', (req, res) => res.json(cache.hotspots));
 app.get('/api/conflicts',(req, res) => res.json(cache.conflicts));
 // Pro only (checked on the server — it used to be hidden only in the browser)
 app.get('/api/cameras', requirePro, (req, res) => res.json(getCameras()));
+// Timeline replay (Pro): last hour of positions in the compact format of
+// positionTracker.js — gzip by the compression middleware (~9 MB → well under 1 MB)
+app.get('/api/timeline', requirePro, (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ ...getReplay(), range: getTimeRange() });
+});
 
 // ─── AI Aircraft Intel endpoint ──────────────────────────────────────────────
 // On-demand identification: /api/aircraft/intel?callsign=CONDR31&icao24=ae1234&type=B2
@@ -1095,7 +1102,6 @@ io.on('connection', (socket) => {
   console.log(`[Socket] Client connected: ${socket.id} (${ip})`);
 
   // Per-socket rate limiting for client-initiated events
-  let lastRequestHistory = 0;
 
   // Inform client of server capabilities
   socket.emit('server_info', SERVER_INFO);
@@ -1108,23 +1114,6 @@ io.on('connection', (socket) => {
   socket.emit('danger_update',   { dangerZones: cache.dangerZones, alerts: cache.alerts, hotspots: cache.hotspots });
   // Serve persisted AI insight immediately — no need to wait for next Gemini poll
   if (cachedAiInsight) socket.emit('ai_insight', cachedAiInsight);
-
-  // Timeline history (Pro): client requests the full snapshot buffer with its
-  // access token; the plan is checked here, not only in the UI.
-  socket.on('request_history', async (payload) => {
-    const now = Date.now();
-    if (now - lastRequestHistory < 10000) return; // 10 s cooldown
-    lastRequestHistory = now;
-    const { user, isPro } = await viewerFromToken(payload?.token);
-    if (!isPro) {
-      socket.emit('history_denied', { code: user ? 'PRO_REQUIRED' : 'AUTH_REQUIRED' });
-      return;
-    }
-    const snapshots = getHistory();
-    const range     = getTimeRange();
-    socket.emit('history_data', { snapshots, range });
-    console.log(`[History] Sent ${snapshots.length} snapshots to ${socket.id}`);
-  });
 
   socket.on('disconnect', () => {
     const n = (socketIpConnections.get(ip) || 1) - 1;
@@ -1157,7 +1146,8 @@ httpServer.listen(PORT, () => {
   // restart until a poll brought a news item the store had not seen yet
   if (cache.news.length) recomputeAlerts({ tweet: false, archive: false });
 
-  // Initial fetch
+  // Initial fetch (the AIS stream starts first: ships appear as reports arrive)
+  startAisLive();
   pollAircraft();
   pollShips();
   pollNews();
@@ -1167,6 +1157,7 @@ httpServer.listen(PORT, () => {
   // Gemini: listModels only (no generateContent) — does NOT consume quota.
   console.log(`[AI] Providers: ${getAIStatus().providers.join(' → ') || 'none (rule-based only)'}; news review: ${classifierEnabled() ? 'on' : 'off'}`);
   probeOllama();
+  startCameraHealth();
   if (process.env.GEMINI_API_KEY) probeGeminiModel(process.env.GEMINI_API_KEY);
   // If no cached insight, allow the analysis on the very first news poll (no stagger).
   // If an insight already exists from disk cache, stagger by 5 min to avoid quota burn on rapid redeploys.
@@ -1198,6 +1189,7 @@ async function shutdown(signal) {
   console.log(`[Server] ${signal} received — shutting down gracefully`);
   // Flush the timeline buffer (otherwise up to 5 min of replay history is lost per redeploy)
   try { saveHistory(); } catch (err) { console.error('[Server] history flush failed:', err.message); }
+  try { saveAisState(); } catch (err) { console.error('[Server] AIS state flush failed:', err.message); }
   // Stop accepting new HTTP/WebSocket connections
   io.close(() => console.log('[Server] Socket.io closed'));
   httpServer.close(() => {
