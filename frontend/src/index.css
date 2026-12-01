@@ -7,7 +7,10 @@
     background: #050810;
   }
   body {
-    font-family: 'Share Tech Mono', Consolas, monospace;
+    /* Text in Inter; data, labels and HUD readouts opt into font-mono */
+    font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11', 'ss01';
     background: #050810;
     color: #c0cfe0;
     /* iOS safe area support (notch / home indicator) */
@@ -33,11 +36,22 @@
 }
 
 @layer components {
+  /* Floating surfaces: translucent glass, soft border, rounded */
   .hud-panel {
-    @apply bg-hud-panel border border-hud-border rounded;
-    backdrop-filter: blur(8px);
-    box-shadow: 0 0 20px rgba(0, 255, 136, 0.05), 0 4px 24px rgba(0,0,0,0.6);
+    @apply rounded-xl;
+    background: rgba(8, 12, 20, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   }
+
+  /* Header / toolbar buttons (same surface as .hud-panel) */
+  .ui-chip {
+    @apply hud-panel h-10 px-3 flex items-center gap-2 font-sans text-[12.5px] font-medium text-slate-200
+           transition-colors duration-150 select-none;
+  }
+  .ui-chip:hover { border-color: rgba(255, 255, 255, 0.22); }
 
   .hud-title {
     @apply text-hud-green font-mono text-xs tracking-widest uppercase;
@@ -52,14 +66,15 @@
   }
 
   .hud-btn {
-    @apply px-3 py-1 text-xs font-mono uppercase tracking-wider rounded
-           border border-hud-border text-hud-text
-           hover:border-hud-green hover:text-hud-green
+    @apply inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg whitespace-nowrap
+           font-sans text-[12px] font-medium
+           border border-white/10 text-slate-300 bg-white/[0.02]
+           hover:border-hud-green/60 hover:text-hud-green
            transition-colors duration-150 cursor-pointer;
   }
 
   .hud-btn-primary {
-    @apply hud-btn border-hud-green text-hud-green
+    @apply hud-btn border-hud-green/60 text-hud-green bg-hud-green/[0.08]
            hover:bg-hud-green hover:text-hud-bg;
   }
 
@@ -102,26 +117,15 @@
     rgba(0, 0, 0, 0.06) 4px
   );
   pointer-events: none;
-  z-index: 998;
+  /* Over the globe only — it used to sit above every panel, modal and photo */
+  z-index: 1;
 }
 
-/* ─── HUD panel corner brackets ─────────────────────────────────────────── */
+/* ─── HUD panel positioning ──────────────────────────────────────────────── */
+/* (The green corner brackets were removed with the rounded panel style.) */
 .hud-panel {
   position: relative;
 }
-.hud-panel::before,
-.hud-panel::after {
-  content: '';
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-color: rgba(0, 255, 136, 0.45);
-  border-style: solid;
-  pointer-events: none;
-  z-index: 2;
-}
-.hud-panel::before { top: 2px;    left: 2px;    border-width: 1px 0 0 1px; }
-.hud-panel::after  { bottom: 2px; right: 2px;   border-width: 0 1px 1px 0; }
 
 /* ─── Glitch text effect ─────────────────────────────────────────────────── */
 @keyframes textGlitch {
@@ -185,13 +189,6 @@
   /* Enlarge toggle hit areas on mobile */
   .hud-panel label {
     padding: 4px 0;
-  }
-
-  /* Corner brackets smaller on mobile to reduce visual noise */
-  .hud-panel::before,
-  .hud-panel::after {
-    width: 5px;
-    height: 5px;
   }
 }
 

@@ -7,13 +7,26 @@ import * as Cesium from 'cesium';
 import { timeAgo } from '../utils/geoUtils.js';
 
 const SEVERITY_CONFIG = {
-  critical: { label: 'CRITICAL', bg: 'bg-red-950/80',     border: 'border-red-700',    text: 'text-red-400',    dot: '#ff3b3b' },
-  high:     { label: 'HIGH',     bg: 'bg-orange-950/80',  border: 'border-orange-700', text: 'text-orange-400', dot: '#fb923c' },
-  medium:   { label: 'MED',      bg: 'bg-yellow-950/80',  border: 'border-yellow-700', text: 'text-yellow-400', dot: '#facc15' },
-  low:      { label: 'LOW',      bg: 'bg-green-950/80',   border: 'border-green-800',  text: 'text-green-400',  dot: '#00ff88' },
+  critical: { label: 'Critical', dot: '#f87171' },
+  high:     { label: 'High',     dot: '#fb923c' },
+  medium:   { label: 'Medium',   dot: '#facc15' },
+  low:      { label: 'Low',      dot: '#4ade80' },
 };
 
-const CRED_COLOR = (pct) => pct >= 70 ? '#00ff88' : pct >= 45 ? '#ffaa00' : '#ff6666';
+const TABS = [
+  { id: 'alerts',   label: 'Alerts',   pro: false },
+  { id: 'ai',       label: 'AI brief', pro: true },
+  { id: 'hotspots', label: 'Zones',    pro: true },
+  { id: 'sitrep',   label: 'SITREP',   pro: true },
+];
+
+const CRED_COLOR = (pct) => pct >= 70 ? '#4ade80' : pct >= 45 ? '#facc15' : '#f87171';
+
+const fmtUtc = (ts) => {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return `${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' })} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
+};
 
 const AlertItem = ({ alert, onFlyTo }) => {
   const cfg = SEVERITY_CONFIG[alert.severity] || SEVERITY_CONFIG.low;
@@ -21,86 +34,51 @@ const AlertItem = ({ alert, onFlyTo }) => {
   const cred = alert.credibility ?? null;
 
   return (
-    <div
-      className={`${cfg.bg} border ${cfg.border} rounded p-2 mb-1.5
-                  ${alert.severity === 'critical' ? 'glow-critical' : ''}`}
+    <article
+      className="rounded-lg border border-white/[0.06] bg-white/[0.025] hover:bg-white/[0.045] px-2.5 py-2 mb-1.5 transition-colors"
+      style={{ borderLeft: `3px solid ${cfg.dot}` }}
     >
-      <div className="flex items-start gap-1.5">
-        <span className="text-[10px] leading-none mt-0.5 font-bold shrink-0" style={{ color: cfg.dot }}>■</span>
-        <div className="flex-1 min-w-0">
-          {/* Title row */}
-          <div className="flex items-start justify-between gap-1">
-            <span className={`${cfg.text} text-[10px] font-mono font-bold uppercase leading-tight`}>
-              [{cfg.label}]&nbsp;{alert.title}
-            </span>
-            <span className="text-hud-text text-[10px] shrink-0 ml-1">{timeAgo(alert.timestamp)}</span>
-          </div>
-
-          {/* Date/time + source + credibility row */}
-          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-            {alert.timestamp && (() => {
-              const d = new Date(alert.timestamp);
-              const dateStr = d.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'2-digit', timeZone: 'UTC' });
-              const timeStr = d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit', timeZone: 'UTC' });
-              return (
-                <span className="text-hud-amber text-[10px] font-mono font-bold tracking-wider">
-                  {dateStr}&nbsp;{timeStr}
-                </span>
-              );
-            })()}
-            {alert.source && (
-              <span className="text-hud-green text-[10px] font-mono">{alert.source}</span>
-            )}
-            {cred != null && (
-              <span
-                className="text-[10px] font-mono font-bold px-1 py-0.5 rounded"
-                style={{ color: CRED_COLOR(cred), background: 'rgba(0,0,0,0.4)' }}
-                title={alert.credibilityReasons?.join(' · ') || 'Cross-referenced credibility'}
-              >
-                {cred}%
-              </span>
-            )}
-          </div>
-
-          {/* Description */}
-          {alert.message && alert.message !== alert.title && (
-            <p className="text-hud-text text-[10px] mt-0.5 leading-relaxed line-clamp-2">{alert.message}</p>
-          )}
-
-          {/* Credibility reasons (if available) */}
-          {alert.credibilityReasons?.length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-0.5">
-              {alert.credibilityReasons.map((r, i) => (
-                <span key={i} className="text-[9px] font-mono text-hud-text bg-white/5 rounded px-1 py-0.5">✓ {r}</span>
-              ))}
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex items-center gap-3 mt-1">
-            {hasGeo && (
-              <button
-                onClick={() => onFlyTo?.(alert)}
-                className="text-hud-amber text-[10px] hover:text-white transition-colors"
-              >
-                ⊕ FLY TO
-              </button>
-            )}
-            {alert.url && /^https?:\/\//i.test(alert.url) && (
-              <a
-                href={alert.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-hud-green text-[10px] hover:text-white transition-colors"
-                onClick={e => e.stopPropagation()}
-              >
-                &#x2197; READ
-              </a>
-            )}
-          </div>
-        </div>
+      <div className="flex items-center gap-2 mb-1 font-sans text-[11px]">
+        <span className="font-semibold px-1.5 rounded leading-[18px]" style={{ color: cfg.dot, background: `${cfg.dot}1f` }}>
+          {cfg.label}
+        </span>
+        {alert.source && <span className="text-slate-400 truncate">{alert.source}</span>}
+        <span className="ml-auto text-slate-500 shrink-0" title={fmtUtc(alert.timestamp)}>{timeAgo(alert.timestamp)}</span>
       </div>
-    </div>
+
+      <h3 className="font-sans text-[13px] font-semibold text-slate-100 leading-snug">{alert.title}</h3>
+
+      {alert.message && alert.message !== alert.title && (
+        <p className="font-sans text-[12px] text-slate-400 mt-0.5 leading-snug line-clamp-2">{alert.message}</p>
+      )}
+
+      <div className="flex items-center gap-3 mt-1.5 font-sans text-[11.5px]">
+        {hasGeo && (
+          <button onClick={() => onFlyTo?.(alert)} className="text-hud-amber hover:text-white transition-colors">
+            Show on map
+          </button>
+        )}
+        {alert.url && /^https?:\/\//i.test(alert.url) && (
+          <a
+            href={alert.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-hud-green hover:text-white transition-colors"
+            onClick={e => e.stopPropagation()}
+          >
+            Read source ↗
+          </a>
+        )}
+        {cred != null && (
+          <span
+            className="ml-auto text-slate-500 cursor-help"
+            title={alert.credibilityReasons?.length ? `Credibility: ${alert.credibilityReasons.join(' · ')}` : 'Cross-referenced credibility'}
+          >
+            credibility <span className="font-semibold" style={{ color: CRED_COLOR(cred) }}>{cred}%</span>
+          </span>
+        )}
+      </div>
+    </article>
   );
 };
 
@@ -149,7 +127,7 @@ const SitrepView = ({ alerts, aiInsight }) => {
       {/* Header */}
       <div className="border border-hud-border/50 rounded p-2 bg-black/30">
         <div className="hud-label mb-0.5">SITUATION REPORT</div>
-        <div className="text-hud-text text-[10px]">
+        <div className="text-hud-text text-[11px]">
           {s.asOf.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric', timeZone: 'UTC' })}&nbsp;
           {s.asOf.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit', timeZone: 'UTC' })} UTC
         </div>
@@ -209,7 +187,7 @@ const SitrepView = ({ alerts, aiInsight }) => {
         <div>
           <div className="hud-label mb-1">LATEST CRITICAL EVENTS</div>
           {alerts.filter(a => a.severity === 'critical').slice(0,4).map((a) => (
-            <div key={a.id} className="text-red-300 py-0.5 border-b border-red-900/30 text-[10px] leading-snug">
+            <div key={a.id} className="text-red-300 py-0.5 border-b border-red-900/30 text-[11px] leading-snug">
               &#x25A0; {a.title}
             </div>
           ))}
@@ -218,7 +196,7 @@ const SitrepView = ({ alerts, aiInsight }) => {
 
       {/* AI assessment if available — removed (AI integration not active) */}
 
-      <div className="text-hud-text text-[10px] text-right">
+      <div className="text-hud-text text-[11px] text-right">
         {s.total} total events tracked
       </div>
     </div>
@@ -309,24 +287,26 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
   const TabContent = () => (
     <>
       {/* Tabs */}
-      <div className="flex border-b border-hud-border" style={{ overflowX: 'hidden' }}>
-        {['alerts', 'hotspots', 'sitrep'].map(t => (
-          <button
-            key={t}
-            onClick={() => {
-              if ((t === 'sitrep' || t === 'hotspots') && !isPro) { onOpenPricing?.(); return; }
-              setTab(t);
-            }}
-            className={`flex-1 py-1.5 text-[10px] font-mono uppercase tracking-wide transition-colors
-              ${tab === t ? 'text-hud-green border-b-2 border-hud-green' : 'text-hud-text hover:text-white'}
-              ${(t === 'sitrep' || t === 'hotspots') && !isPro ? 'opacity-40' : ''}`}
-            title={(t === 'sitrep' || t === 'hotspots') && !isPro ? 'Pro feature' : undefined}
-          >
-            {t === 'alerts' ? `⚠ ${totalCount}` :
-             t === 'hotspots' ? (isPro ? `◉ ${hotspots.length}` : '🔒 ZONES') :
-             isPro ? '≡ SITREP' : '🔒 SITREP'}
-          </button>
-        ))}
+      <div className="flex gap-1 p-1 mx-2 mt-2 rounded-lg bg-white/[0.04]" role="tablist">
+        {TABS.map(({ id, label, pro }) => {
+          const locked = pro && !isPro;
+          return (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => { if (locked) { onOpenPricing?.(); return; } setTab(id); }}
+              className={`flex-1 flex items-center justify-center gap-1 py-1 rounded-md font-sans text-[11.5px] font-medium transition-colors
+                ${tab === id ? 'bg-white/[0.09] text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
+              title={locked ? 'Pro feature' : undefined}
+            >
+              {label}
+              {id === 'alerts' && <span className="text-slate-500 font-normal">{totalCount}</span>}
+              {id === 'hotspots' && !locked && <span className="text-slate-500 font-normal">{hotspots.length}</span>}
+              {locked && <span className="text-[9.5px] font-semibold text-hud-amber/80">PRO</span>}
+            </button>
+          );
+        })}
       </div>
 
       <div className="p-2 overflow-y-auto" style={{ maxHeight: isMobile ? '60vh' : 'min(18rem, 38vh)' }}>
@@ -338,33 +318,39 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
                   <AlertItem key={a.id} alert={a} onFlyTo={flyToAlert} />
                 ))}
                 {hiddenAlerts > 0 && (
-                  <div
-                    className="flex items-center justify-between gap-3 mt-1 px-2 py-2 rounded
-                               border border-hud-amber/20 bg-hud-amber/5 cursor-pointer"
+                  <button
+                    type="button"
+                    className="w-full flex items-center justify-between gap-3 mt-1 px-2.5 py-2 rounded-lg text-left
+                               border border-hud-amber/25 bg-hud-amber/[0.06] hover:bg-hud-amber/[0.12] transition-colors"
                     onClick={onOpenPricing}
                   >
-                    <span className="text-hud-amber text-[10px] font-mono">
-                      +{hiddenAlerts} alerts hidden — upgrade for full access
+                    <span className="font-sans text-[12px] text-slate-200">
+                      <span className="text-hud-amber font-semibold">{hiddenAlerts} more alerts</span> with Pro
                     </span>
-                    <button className="shrink-0 px-2 py-0.5 rounded border border-hud-amber/50
-                                       text-hud-amber text-[9px] font-mono font-bold hover:bg-hud-amber/20 transition-colors">
-                      ⚡ Pro
-                    </button>
-                  </div>
+                    <span className="text-hud-amber" aria-hidden="true">→</span>
+                  </button>
                 )}
                 {sortedAlerts.length > 8 && isPro && (
                   <button
                     onClick={() => setAlertsExpanded(e => !e)}
-                    className="w-full text-center text-[10px] font-mono text-hud-green hover:text-white py-1.5 border-t border-hud-border/40 mt-1 transition-colors"
+                    className="w-full text-center font-sans text-[12px] text-hud-green hover:text-white py-1.5 mt-1 transition-colors"
                   >
                     {alertsExpanded
-                      ? '▲ COLLAPSE'
-                      : `▼ SEE ALL (${sortedAlerts.length})`}
+                      ? 'Show fewer'
+                      : `Show all ${sortedAlerts.length}`}
                   </button>
                 )}
               </>
             )
-            : <div className="text-hud-text text-[10px] text-center py-4">No alerts</div>
+            : <div className="font-sans text-[12px] text-slate-400 text-center py-4">No alerts right now</div>
+        )}
+
+        {tab === 'ai' && (
+          aiInsight && !aiInsight.error
+            ? <AIInsightView insight={aiInsight} />
+            : <div className="font-sans text-[12px] text-slate-400 text-center py-4">
+                {geminiEnabled === false ? 'AI analysis is not configured on this server.' : 'The next AI analysis is on its way…'}
+              </div>
         )}
 
         {tab === 'hotspots' && (
@@ -376,27 +362,27 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
                   onClick={() => flyToAlert({ lat: h.lat, lon: h.lon })}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-hud-amber text-[10px] font-mono font-bold uppercase">{h.label}</span>
-                    <span className="text-white text-[10px] font-mono font-bold">{h.total} events</span>
+                    <span className="text-hud-amber text-[11px] font-mono font-bold uppercase">{h.label}</span>
+                    <span className="text-white text-[11px] font-mono font-bold">{h.total} events</span>
                   </div>
                   <div className="flex gap-2 mt-1 flex-wrap">
-                    {h.aircraft > 0 && <span className="text-hud-blue text-[9px] font-mono">▲ {h.aircraft} aircraft</span>}
-                    {h.ships > 0 && <span className="text-hud-blue text-[9px] font-mono">▬ {h.ships} ships</span>}
-                    {h.news > 0 && <span className="text-hud-amber text-[9px] font-mono">■ {h.news} news</span>}
-                    {h.firms > 0 && <span className="text-red-400 text-[9px] font-mono">● {h.firms} thermal</span>}
+                    {h.aircraft > 0 && <span className="text-hud-blue text-[10px] font-mono">▲ {h.aircraft} aircraft</span>}
+                    {h.ships > 0 && <span className="text-hud-blue text-[10px] font-mono">▬ {h.ships} ships</span>}
+                    {h.news > 0 && <span className="text-hud-amber text-[10px] font-mono">■ {h.news} news</span>}
+                    {h.firms > 0 && <span className="text-red-400 text-[10px] font-mono">● {h.firms} thermal</span>}
                   </div>
-                  <div className="text-hud-text text-[9px] mt-0.5">
+                  <div className="text-hud-text text-[10px] mt-0.5">
                     ⊕ Click to fly to zone
                   </div>
                 </div>
               ))
-            : <div className="text-hud-text text-[10px] text-center py-4">Computing hotspots…</div>
+            : <div className="text-hud-text text-[11px] text-center py-4">Computing hotspots…</div>
         )}
 
         {tab === 'sitrep' && (
           alerts.length > 0
             ? <SitrepView alerts={alerts} />
-            : <div className="text-hud-text text-[10px] text-center py-4">Waiting for alert data…</div>
+            : <div className="text-hud-text text-[11px] text-center py-4">Waiting for alert data…</div>
         )}
       </div>
     </>
@@ -411,16 +397,15 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
         {/* Alert pill button — top-right, mirrors hamburger on left */}
         <button
           onClick={() => setDrawerOpen(true)}
-          className="fixed right-4 z-50 bg-hud-panel flex items-center gap-2 px-3 py-2 rounded-lg
-                     border border-hud-border active:scale-95 transition-transform duration-100 select-none"
-          style={{ top: 11 }}
-          aria-label="Open alerts"
+          className="ui-chip fixed right-3 z-50 active:scale-95"
+          style={{ top: 10 }}
+          aria-label={`Open alerts (${criticalCount} critical)`}
         >
-          <span className="text-red-400 text-xs">⚠</span>
-          <span className="hud-label text-xs">ALERTS</span>
+          <span className="text-red-400" aria-hidden="true">⚠</span>
+          <span>Alerts</span>
           {criticalCount > 0 && (
-            <span className="bg-red-500 text-white text-[10px] font-bold font-mono rounded-full min-w-[16px] h-4
-                             flex items-center justify-center px-1 leading-none animate-pulse">
+            <span className="bg-red-500 text-white text-[11px] font-bold rounded-full min-w-[18px] h-[18px]
+                             flex items-center justify-center px-1 leading-none">
               {criticalCount > 99 ? '99+' : criticalCount}
             </span>
           )}
@@ -444,22 +429,21 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
 
         {/* Slide-in drawer from right */}
         <div
-          className="fixed top-0 right-0 bottom-0 z-[70] w-72 flex flex-col
+          className="fixed top-0 right-0 bottom-0 z-[70] w-[19rem] max-w-[86vw] flex flex-col
                      transition-transform duration-300 ease-in-out"
           style={{
-            background: 'rgba(5,10,18,0.97)',
-            borderLeft: '1px solid rgba(255,60,60,0.25)',
+            background: 'rgba(6,10,17,0.97)',
+            borderLeft: '1px solid rgba(255,255,255,0.08)',
             transform: drawerOpen ? 'translateX(0)' : 'translateX(100%)',
           }}
         >
           {/* Drawer header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-hud-border/40 shrink-0">
-            <div className="flex items-center gap-2">
-              <span className="text-red-400 text-sm">⚠</span>
-              <span className="hud-title text-sm">INTEL ALERTS</span>
+          <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06] shrink-0">
+            <div className="flex items-center gap-2 font-sans">
+              <span className="text-[14px] font-semibold text-slate-100">Threat alerts</span>
               {criticalCount > 0 && (
-                <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 rounded font-mono font-bold animate-pulse">
-                  {criticalCount}
+                <span className="text-[11px] font-semibold px-1.5 rounded leading-[18px] text-red-300 bg-red-500/20">
+                  {criticalCount} critical
                 </span>
               )}
             </div>
@@ -472,9 +456,7 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
 
           {/* Scrollable content */}
           <div className="flex-1 overflow-y-auto">
-            <div className="hud-panel m-0 border-0 rounded-none">
-              <TabContent />
-            </div>
+            <TabContent />
           </div>
         </div>
       </>
@@ -497,15 +479,17 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
     >
       {/* Header toggle */}
       <div
-        className="hud-panel px-3 py-2 flex items-center justify-between cursor-pointer mb-1"
+        className="hud-panel px-3 h-10 flex items-center justify-between cursor-pointer mb-1.5"
         onClick={() => setOpen(!open)}
+        role="button"
+        aria-expanded={open}
       >
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-red-400 text-xs shrink-0">⚠</span>
-          <span className="hud-title truncate">INTEL ALERTS</span>
+        <div className="flex items-center gap-2 min-w-0 font-sans">
+          <span className="text-red-400 text-[13px] shrink-0" aria-hidden="true">⚠</span>
+          <span className="text-[12.5px] font-semibold text-slate-100 truncate">Threat alerts</span>
           {criticalCount > 0 && (
-            <span className="bg-red-600 text-white text-[10px] px-1 py-0.5 rounded font-mono font-bold animate-pulse shrink-0">
-              {criticalCount} CRITICAL
+            <span className="text-[11px] font-semibold px-1.5 rounded leading-[18px] text-red-300 bg-red-500/20 shrink-0">
+              {criticalCount} critical
             </span>
           )}
           {/* §10.3 — notification bell */}
@@ -519,10 +503,12 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
             </button>
           )}
           {notifPerm === 'granted' && criticalCount > 0 && (
-            <span title="Desktop notifications ON" className="text-hud-green text-[10px] shrink-0">🔔</span>
+            <span title="Desktop notifications ON" className="text-hud-green text-[11px] shrink-0">🔔</span>
           )}
         </div>
-        <span className="text-hud-text text-xs">{open ? '▲' : '▼'}</span>
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className={`text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}>
+          <path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </div>
 
       {open && (
@@ -540,41 +526,35 @@ const THREAT_COLORS = {
 };
 
 const AIInsightView = ({ insight }) => (
-  <div className="space-y-2 text-[10px] font-mono">
+  <div className="space-y-2.5 font-sans text-[12px] px-0.5">
     <div className="flex items-center gap-2">
-      <span className="hud-label">THREAT LEVEL</span>
-      <span className={`font-bold ${THREAT_COLORS[insight.threatLevel] || 'text-white'}`}>
-        {insight.threatLevel}
+      <span className="text-slate-400">Global threat level</span>
+      <span className={`font-semibold ${THREAT_COLORS[insight.threatLevel] || 'text-white'}`}>
+        {String(insight.threatLevel || '').toLowerCase().replace(/^./, c => c.toUpperCase())}
       </span>
     </div>
-    <div className="border-t border-hud-border pt-2">
-      <div className="hud-label mb-1">ASSESSMENT</div>
-      <p className="text-hud-text leading-relaxed">{insight.summary}</p>
-    </div>
+    <p className="text-slate-200 leading-relaxed">{insight.summary}</p>
     {insight.hotspots?.length > 0 && (
-      <div className="border-t border-hud-border pt-2">
-        <div className="hud-label mb-1">HOTSPOTS</div>
+      <div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1">Hotspots</div>
         {insight.hotspots.map((h, i) => (
-          <div key={i} className="flex gap-1 text-hud-amber">
-            <span>▶</span>
-            <span>{h.location}: {h.reason}</span>
+          <div key={i} className="leading-snug mb-0.5">
+            <span className="text-hud-amber font-medium">{h.location}</span>
+            <span className="text-slate-400"> — {h.reason}</span>
           </div>
         ))}
       </div>
     )}
     {insight.recommendations?.length > 0 && (
-      <div className="border-t border-hud-border pt-2">
-        <div className="hud-label mb-1">WATCH LIST</div>
-        {insight.recommendations.map((r, i) => (
-          <div key={i} className="flex gap-1 text-hud-text">
-            <span className="text-hud-green">•</span>
-            <span>{r}</span>
-          </div>
-        ))}
+      <div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1">Watch list</div>
+        <ul className="list-disc pl-4 text-slate-300 space-y-0.5">
+          {insight.recommendations.map((r, i) => <li key={i}>{r}</li>)}
+        </ul>
       </div>
     )}
-    <div className="text-hud-text text-[10px] pt-1">
-      Source: {insight.source} · {timeAgo(insight.timestamp)}
+    <div className="text-[11px] text-slate-500 pt-1 border-t border-white/[0.06]">
+      AI-generated from the latest headlines · {insight.model || insight.source} · {timeAgo(insight.timestamp)}
     </div>
   </div>
 );

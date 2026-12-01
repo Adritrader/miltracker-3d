@@ -32,7 +32,7 @@ class ErrorBoundary extends React.Component {
         >
           &#x26A0; {this.props.name || 'Layer'} error — reload to retry
           <br />
-          <span className="text-red-400/70 text-[10px]">{this.state.error.message}</span>
+          <span className="text-red-400/70 text-[11px]">{this.state.error.message}</span>
         </div>
       );
     }

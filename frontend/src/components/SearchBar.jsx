@@ -143,7 +143,7 @@ const SearchBar = ({ aircraft = [], ships = [], conflicts = [], news = [], viewe
     >
       {/* Mobile: login/account button next to the hamburger, always visible */}
       {isMobile && !open && (
-        <div className="fixed z-50" style={{ top: 11, left: 84 }}>
+        <div className="fixed z-50" style={{ top: 10, left: 76 }}>
           {authUser ? (
             <UserMenu
               user={authUser} onLogout={onLogout} onOpenNewsletter={onOpenNewsletter}
@@ -153,12 +153,10 @@ const SearchBar = ({ aircraft = [], ships = [], conflicts = [], news = [], viewe
           ) : (
             <button
               onClick={onLoginClick}
-              className="bg-hud-panel flex items-center gap-1.5 px-3 py-2 rounded-lg
-                         border border-hud-border active:scale-95 transition-transform select-none"
-              aria-label="Login"
+              className="ui-chip text-hud-amber active:scale-95"
+              aria-label="Log in"
             >
-              <span className="text-hud-amber text-sm">⊙</span>
-              <span className="hud-label text-xs text-hud-amber">LOGIN</span>
+              Log in
             </button>
           )}
         </div>
@@ -169,22 +167,21 @@ const SearchBar = ({ aircraft = [], ships = [], conflicts = [], news = [], viewe
         <div className="flex items-center gap-1">
           <button
             onClick={onOpen}
-            className="hud-panel px-3 py-1.5 flex items-center gap-2 flex-1 min-w-0
-                       hover:border-hud-green transition-colors duration-150 group"
+            className="ui-chip flex-1 min-w-0 text-slate-400 hover:text-slate-200 group"
+            aria-label="Search aircraft, ships and news"
           >
-            <span className="text-hud-text group-hover:text-hud-green transition-colors text-sm select-none">⌕</span>
-            <span className="hud-label text-xs flex-1 text-left">SEARCH ENTITIES</span>
-            <span className="text-hud-text text-xs font-mono opacity-40 shrink-0 select-none">CTRL+K</span>
+            <span className="text-slate-500 group-hover:text-hud-green transition-colors text-base leading-none" aria-hidden="true">⌕</span>
+            <span className="flex-1 text-left truncate font-normal">Search</span>
+            <kbd className="font-sans text-[10.5px] text-slate-500 border border-white/10 rounded px-1 py-px shrink-0">Ctrl K</kbd>
           </button>
           {/* Pricing button — always visible */}
           {!authUser && (
             <button
               onClick={onOpenPricing}
-              className="hud-panel px-3 py-1.5 flex items-center gap-1.5
-                         hover:border-hud-green transition-colors duration-150 group shrink-0"
+              className="ui-chip shrink-0 text-hud-green hover:!border-hud-green/50"
             >
-              <span className="text-hud-green text-xs select-none">⚡</span>
-              <span className="hud-label text-xs text-hud-green whitespace-nowrap">PRICING</span>
+              <span aria-hidden="true">⚡</span>
+              <span className="whitespace-nowrap">Go Pro</span>
             </button>
           )}
           {authUser ? (
@@ -192,11 +189,9 @@ const SearchBar = ({ aircraft = [], ships = [], conflicts = [], news = [], viewe
           ) : (
             <button
               onClick={onLoginClick}
-              className="hud-panel px-3 py-1.5 flex items-center gap-1.5
-                         hover:border-hud-amber transition-colors duration-150 group shrink-0"
+              className="ui-chip shrink-0 text-hud-amber hover:!border-hud-amber/50"
             >
-              <span className="text-hud-amber group-hover:text-white transition-colors text-sm select-none">⊙</span>
-              <span className="hud-label text-xs text-hud-amber group-hover:text-white transition-colors whitespace-nowrap">LOGIN</span>
+              <span className="whitespace-nowrap">Log in</span>
             </button>
           )}
         </div>

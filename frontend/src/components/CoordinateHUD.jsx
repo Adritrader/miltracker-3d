@@ -144,18 +144,19 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
       {!isMobile && (<>
         <Divider />
         <Seg label="CURSOR">
-          <span className="font-mono text-[10px] text-hud-green">
+          <span className="font-mono text-[11px] text-hud-green">
             {coords ? fmtCoord(coords.lat, 'N', 'S') : '—'}
           </span>
-          <span className="font-mono text-[10px] text-hud-green ml-1">
+          <span className="font-mono text-[11px] text-hud-green ml-1">
             {coords ? fmtCoord(coords.lon, 'E', 'W') : ''}
           </span>
         </Seg>
         <Divider />
-        <Seg label="VIEW ALT" value={fmtAlt(cameraAlt)} valueClass="text-[10px] text-hud-blue" />
+        <Seg label="VIEW ALT" value={fmtAlt(cameraAlt)} valueClass="text-[11px] text-hud-blue" />
       </>)}
 
-      {/* Entity counts */}
+      {/* Entity counts — mobile only: on desktop the left panel already shows them */}
+      {isMobile && (<>
       <Divider />
       <div className="flex items-center gap-3 px-3 h-full">
         <span className="font-mono text-xs text-hud-text">
@@ -172,21 +173,18 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
           ◆ <span className="text-orange-400 font-bold">{conflictCount}</span>
         </span>
       </div>
+      </>)}
 
-      {/* Data source watermark (desktop only) */}
+      {/* Spacer + X link (desktop only) */}
       {!isMobile && (
       <div className="flex-1 flex items-center justify-center h-full select-none">
-        <span className="text-hud-border text-xs font-mono opacity-50 tracking-wider pointer-events-none">
-          LIVEWAR3D · PUBLIC SOURCES: ADSB.LOL / ADSB.FI / GDELT
-        </span>
         <a
           href="https://twitter.com/livewar3D"
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-3 text-xs font-mono tracking-wider opacity-60 hover:opacity-100 hover:text-hud-cyan transition-opacity duration-150"
-          style={{ color: '#1d9bf0' }}
+          className="font-sans text-[11px] text-slate-500 hover:text-[#1d9bf0] transition-colors duration-150"
         >
-          @livewar3D
+          @livewar3D on X
         </a>
       </div>
       )}
@@ -247,21 +245,21 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
       {/* Legal links + reCAPTCHA attribution */}
       {!isMobile && onOpenLegal && (<>
         <Divider />
-        <div className="flex items-center gap-3 px-3 h-full">
+        <div className="flex items-center gap-3 px-3 h-full font-sans text-[11px]">
+          <a href="/about.html" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-hud-green transition-colors">About</a>
           {[['privacy','Privacy'],['cookies','Cookies'],['terms','Terms']].map(([key, label]) => (
             <button
               key={key}
               onClick={() => onOpenLegal(key)}
-              className="font-mono text-xs transition-colors hover:text-hud-green"
-              style={{ color: 'rgba(74,96,128,0.7)' }}
+              className="text-slate-500 transition-colors hover:text-hud-green"
             >
               {label}
             </button>
           ))}
-          <span className="font-mono text-[9px]" style={{ color: 'rgba(74,96,128,0.45)' }}>
+          <span className="text-slate-600">
             Protected by{' '}
             <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer"
-               className="hover:text-hud-text transition-colors">reCAPTCHA</a>
+               className="hover:text-slate-400 transition-colors">reCAPTCHA</a>
           </span>
         </div>
       </>) }

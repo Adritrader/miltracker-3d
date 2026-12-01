@@ -148,18 +148,18 @@ const SentinelPortalModal = ({ lat, lon, title, onClose }) => {
               {s.label}
             </button>
           ))}
-          <span className="ml-auto text-[10px] font-mono text-hud-text/50 self-center hidden sm:block">{sourceDef?.desc}</span>
+          <span className="ml-auto text-[11px] font-mono text-hud-text/50 self-center hidden sm:block">{sourceDef?.desc}</span>
         </div>
 
         {/* Date picker (only for GIBS layers) */}
         {sourceDef?.layer && (
           <div className="flex flex-wrap gap-1 px-3 py-1.5 border-b border-hud-border/50 flex-shrink-0 items-center">
-            <span className="text-[10px] font-mono text-hud-text/50 mr-1">DATE:</span>
+            <span className="text-[11px] font-mono text-hud-text/50 mr-1">DATE:</span>
             {DAY_OPTIONS.map(d => (
               <button
                 key={d.offset}
                 onClick={() => setDayOff(d.offset)}
-                className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-all duration-150 ${
+                className={`text-[11px] font-mono px-2 py-0.5 rounded border transition-all duration-150 ${
                   dayOff === d.offset
                     ? 'bg-hud-amber/20 border-hud-amber text-hud-amber'
                     : 'border-hud-border text-hud-text hover:border-hud-amber/50'
@@ -168,19 +168,19 @@ const SentinelPortalModal = ({ lat, lon, title, onClose }) => {
                 {d.label}
               </button>
             ))}
-            <span className="ml-auto text-[10px] font-mono text-hud-text/50 self-center">{dateStr}</span>
+            <span className="ml-auto text-[11px] font-mono text-hud-text/50 self-center">{dateStr}</span>
           </div>
         )}
 
         {/* Zoom picker */}
         {sourceDef?.layer && (
           <div className="flex flex-wrap gap-1 px-3 py-1.5 border-b border-hud-border/50 flex-shrink-0 items-center">
-            <span className="text-[10px] font-mono text-hud-text/50 mr-1">ZOOM:</span>
+            <span className="text-[11px] font-mono text-hud-text/50 mr-1">ZOOM:</span>
             {ZOOM_OPTIONS.map(z => (
               <button
                 key={z.deg}
                 onClick={() => setZoom(z.deg)}
-                className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-all duration-150 ${
+                className={`text-[11px] font-mono px-2 py-0.5 rounded border transition-all duration-150 ${
                   zoom === z.deg
                     ? 'bg-hud-green/20 border-hud-green text-hud-green'
                     : 'border-hud-border text-hud-text hover:border-hud-green/50'
@@ -198,7 +198,7 @@ const SentinelPortalModal = ({ lat, lon, title, onClose }) => {
             <div className="flex flex-col items-center gap-3 p-6 text-center">
               <div className="text-3xl">&#9888;</div>
               <div className="text-hud-amber text-xs font-mono">IMAGE UNAVAILABLE FOR THIS DATE</div>
-              <div className="text-hud-text/60 text-[10px] font-mono">Try a different date &mdash; some areas have no coverage</div>
+              <div className="text-hud-text/60 text-[11px] font-mono">Try a different date &mdash; some areas have no coverage</div>
             </div>
           ) : (
             /* GIBS WMS real satellite image */
@@ -225,7 +225,7 @@ const SentinelPortalModal = ({ lat, lon, title, onClose }) => {
 
         {/* Footer */}
         <div className="px-3 py-1.5 border-t border-hud-border flex-shrink-0 flex items-center justify-between">
-          <span className="text-[10px] font-mono text-hud-text/50">
+          <span className="text-[11px] font-mono text-hud-text/50">
             NASA GIBS WMS \u2014 public domain satellite imagery
           </span>
           {lat && lon && (
@@ -233,7 +233,7 @@ const SentinelPortalModal = ({ lat, lon, title, onClose }) => {
               href={`https://firms.modaps.eosdis.nasa.gov/map/#d:${dateStr};@${lon.toFixed(4)},${lat.toFixed(4)},10z`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[10px] font-mono text-hud-green hover:underline"
+              className="text-[11px] font-mono text-hud-green hover:underline"
             >
               ↗ OPEN IN NASA FIRMS
             </a>

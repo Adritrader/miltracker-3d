@@ -285,8 +285,8 @@ const DangerZoneLayer = ({ viewer, dangerZones, alerts, visible }) => {
           label: {
             // Report count = geolocated news inside the zone over 72 h (backend);
             // older backends don't send it
-            text: zone.recentReports != null
-              ? `${zone.name.toUpperCase()}\n${zone.recentReports} REPORT${zone.recentReports === 1 ? '' : 'S'} · 72H`
+            text: zone.recentReports > 0
+              ?`${zone.name.toUpperCase()}\n${zone.recentReports} REPORT${zone.recentReports === 1 ? '' : 'S'} · 72H`
               : zone.name.toUpperCase(),
             font: 'bold 12px "Share Tech Mono", monospace',
             fillColor: col,

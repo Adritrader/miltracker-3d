@@ -287,7 +287,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                     type="button"
                     onClick={handleResendConfirmation}
                     disabled={loading}
-                    className="text-[10px] font-mono text-hud-amber/70 hover:text-hud-amber
+                    className="text-[11px] font-mono text-hud-amber/70 hover:text-hud-amber
                                underline underline-offset-2 transition-colors disabled:opacity-50"
                   >
                     {loading ? 'Sending…' : 'Resend activation email'}

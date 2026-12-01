@@ -89,11 +89,11 @@ const NotableFlights = ({ aircraft = [], onSelect, isMobile = false }) => {
         <div key={t.key}
           className={`hud-panel pointer-events-auto border px-2 py-1.5 font-mono text-xs ${LEVEL_STYLE[t.level] || LEVEL_STYLE.medium}`}>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-bold tracking-wider text-[10px]">
+            <span className="font-bold tracking-wider text-[11px]">
               ✈ {t.summary ? `${t.summary.length} NOTABLE FLIGHTS AIRBORNE` : t.reason.toUpperCase()}
             </span>
             <span className="flex items-center gap-2 shrink-0">
-              <button onClick={toggleMute} className="text-[9px] text-hud-text hover:text-white" title="Stop notable flight notifications">
+              <button onClick={toggleMute} className="text-[10px] text-hud-text hover:text-white" title="Stop notable flight notifications">
                 MUTE
               </button>
               <button onClick={() => setToasts(prev => prev.filter(x => x.key !== t.key))}

@@ -71,7 +71,7 @@ const EntityImage = ({ src, alt, pending = false, credit = null }) => {
       />
       {credit && state === 'ok' && (
         <a href={credit.href} target="_blank" rel="noopener noreferrer"
-          className="absolute bottom-0.5 right-1 text-[9px] font-mono text-white/70 hover:text-white truncate max-w-[90%]">
+          className="absolute bottom-0.5 right-1 text-[10px] font-mono text-white/70 hover:text-white truncate max-w-[90%]">
           {credit.text}
         </a>
       )}
@@ -288,7 +288,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
       <p className="text-hud-text text-xs sm:text-sm leading-relaxed line-clamp-4">{wiki.extract}</p>
       {wiki.url && (
         <a href={wiki.url} target="_blank" rel="noopener noreferrer"
-          className="text-[10px] sm:text-xs font-mono text-hud-cyan hover:text-white">
+          className="text-[11px] sm:text-xs font-mono text-hud-cyan hover:text-white">
           &#x21D7; WIKIPEDIA
         </a>
       )}
@@ -344,7 +344,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
         ref={panelRef}
         className="hud-panel pointer-events-auto"
         style={{
-          borderColor,
+          borderColor: `${borderColor}66`,
           ...(pos
             ? { position: 'fixed', top: pos.top, left: pos.left, transform: 'none' }
             : { position: 'relative' }
@@ -357,20 +357,21 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
       >
         {/* Header — drag handle */}
         <div
-          className="flex items-center justify-between px-2 py-1.5 border-b border-hud-border select-none"
-          style={{ background: 'rgba(0,0,0,0.4)', cursor: dragging ? 'grabbing' : 'grab' }}
+          className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.06] select-none"
+          style={{ cursor: dragging ? 'grabbing' : 'grab' }}
           onMouseDown={onDragStart}
         >
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0"
+                  style={{ background: `${borderColor}22`, color: borderColor }} aria-hidden="true">
               {isAircraft ? '\u25b2' : isShip ? '\u25ac' : isConflict ? '\u25c6' : isFirms ? '\uD83D\uDD25' : isBase ? '\u2b21' : isAlert ? '\u26a0' : '\u25a0'}
             </span>
-            <div>
-              <div className="hud-title text-[10px] sm:text-xs">
-                {isAircraft ? 'AIRCRAFT INTEL' : isShip ? 'VESSEL INTEL' : isConflict ? 'CONFLICT EVENT'
-                 : isFirms ? 'THERMAL HOTSPOT' : isBase ? 'MILITARY FACILITY' : isAlert ? 'THREAT ALERT' : 'NEWS EVENT'}
+            <div className="min-w-0">
+              <div className="font-sans text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                {isAircraft ? 'Aircraft' : isShip ? 'Vessel' : isConflict ? 'Conflict event'
+                 : isFirms ? 'Thermal hotspot' : isBase ? 'Military facility' : isAlert ? 'Threat alert' : 'News'}
               </div>
-              <div className="text-white font-mono font-bold text-xs sm:text-sm truncate max-w-[160px] sm:max-w-[220px]">
+              <div className="text-white font-sans font-semibold text-[14px] sm:text-[15px] leading-tight truncate max-w-[200px] sm:max-w-[300px]">
                 {isAircraft ? (entity.callsign || 'UNKNOWN')
                  : isShip    ? (entity.name || entity.mmsi)
                  : isConflict? (entity.eventType || entity.type || 'EVENT').toUpperCase()
@@ -381,7 +382,8 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               </div>
             </div>
           </div>
-          <button onClick={onClose} className="text-hud-text hover:text-white text-lg leading-none px-1">&times;</button>
+          <button onClick={onClose} aria-label="Close"
+                  className="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07]">✕</button>
         </div>
 
         {/* Photo banner */}
@@ -440,30 +442,30 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               <Row label="ICAO24"    value={entity.icao24} />
               <Row label="COUNTRY"   value={acCountryDisplay} />
               <div className="flex justify-between items-center py-px border-b border-hud-border/40">
-                <span className="hud-label text-[10px] sm:text-xs">ALTITUDE</span>
+                <span className="hud-label text-[11px] sm:text-xs">ALTITUDE</span>
                 <span className="flex items-center gap-1">
-                  <span className="font-mono text-[10px] sm:text-xs font-bold text-hud-amber">
+                  <span className="font-mono text-[11px] sm:text-xs font-bold text-hud-amber">
                     {altUnit === 'm' ? `${Math.round(acAltFt / 3.28084).toLocaleString()} m` : `${acAltFt.toLocaleString()} ft`}
                   </span>
                   {onToggleAltUnit && (
                     <button
                       onClick={onToggleAltUnit}
-                      className="px-1 py-px rounded border border-hud-border/50 text-[8px] sm:text-[9px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
+                      className="px-1 py-px rounded border border-hud-border/50 text-[10px] sm:text-[10px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
                       title="Toggle ft / m"
                     >{altUnit === 'ft' ? 'M' : 'FT'}</button>
                   )}
                 </span>
               </div>
               <div className="flex justify-between items-center py-px border-b border-hud-border/40">
-                <span className="hud-label text-[10px] sm:text-xs">SPEED</span>
+                <span className="hud-label text-[11px] sm:text-xs">SPEED</span>
                 <span className="flex items-center gap-1">
-                  <span className="font-mono text-[10px] sm:text-xs font-bold text-hud-amber">
+                  <span className="font-mono text-[11px] sm:text-xs font-bold text-hud-amber">
                     {speedUnit === 'kmh' ? `${Math.round((entity.velocity || 0) * 1.852)} km/h` : `${Math.round(entity.velocity || 0)} kt`}
                   </span>
                   {onToggleSpeedUnit && (
                     <button
                       onClick={onToggleSpeedUnit}
-                      className="px-1 py-px rounded border border-hud-border/50 text-[8px] sm:text-[9px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
+                      className="px-1 py-px rounded border border-hud-border/50 text-[10px] sm:text-[10px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
                       title="Toggle kt / km/h"
                     >{speedUnit === 'kt' ? 'KM/H' : 'KT'}</button>
                   )}
@@ -480,7 +482,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               <FlightProfile icao24={entity.icao24} altUnit={altUnit} speedUnit={speedUnit} />
               {entity.carrierOps && (
                 <div className="mt-1 rounded-lg border border-amber-400/40 bg-amber-950/40 p-1.5 space-y-0.5">
-                  <div className="text-[8px] sm:text-[9px] font-mono font-bold text-amber-300/80 tracking-widest uppercase mb-0.5">
+                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-amber-300/80 tracking-widest uppercase mb-0.5">
                     {"\u2708"} Carrier Air Wing
                   </div>
                   <Row label="CARRIER"  value={entity.carrierOps.carrier}  highlight="text-amber-300" />
@@ -494,7 +496,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               {/* Trajectory Analysis */}
               {entity._trajAnalysis && entity._trajAnalysis.pattern !== 'UNKNOWN' && (
                 <div className="mt-1 rounded-lg border border-cyan-400/40 bg-cyan-950/40 p-1.5 space-y-0.5">
-                  <div className="text-[8px] sm:text-[9px] font-mono font-bold text-cyan-300/80 tracking-widest uppercase mb-0.5">
+                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-cyan-300/80 tracking-widest uppercase mb-0.5">
                     {"\u25C6"} TRAJECTORY INTELLIGENCE
                   </div>
                   <Row label="PATTERN"    value={entity._trajAnalysis.pattern.replace('_', ' ')}
@@ -511,7 +513,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                   <Row label="CONFIDENCE" value={`${entity._trajAnalysis.confidence}%`}
                     highlight={entity._trajAnalysis.confidence >= 70 ? 'text-hud-green' : entity._trajAnalysis.confidence >= 45 ? 'text-hud-amber' : 'text-red-400'} />
                   {entity._trajAnalysis.metrics && (
-                    <div className="grid grid-cols-2 gap-x-2 gap-y-0 mt-0.5 text-[8px] sm:text-[9px] font-mono text-hud-text">
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-0 mt-0.5 text-[10px] sm:text-[10px] font-mono text-hud-text">
                       <span>PATH: {entity._trajAnalysis.metrics.totalDistKm} km</span>
                       <span>DIRECT: {entity._trajAnalysis.metrics.directDistKm} km</span>
                       <span>ORBITS: {entity._trajAnalysis.metrics.orbits}</span>
@@ -525,16 +527,16 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               {/* AI Aircraft Intelligence */}
               {aiIntelLoading && isPro && (
                 <div className="mt-1 rounded-lg border border-purple-400/30 bg-purple-950/30 p-1.5">
-                  <div className="text-[8px] sm:text-[9px] font-mono font-bold text-purple-300/80 tracking-widest uppercase animate-pulse">
+                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-purple-300/80 tracking-widest uppercase animate-pulse">
                     {"\u{1F916}"} AI IDENTIFYING…
                   </div>
                 </div>
               )}
               {aiIntel && !aiIntelLoading && isPro && (
                 <div className="mt-1 rounded-lg border border-purple-400/40 bg-purple-950/40 p-1.5 space-y-0.5">
-                  <div className="text-[8px] sm:text-[9px] font-mono font-bold text-purple-300/80 tracking-widest uppercase mb-0.5">
+                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-purple-300/80 tracking-widest uppercase mb-0.5">
                     {"\u{1F916}"} AI AIRCRAFT INTEL
-                    <span className={`ml-2 text-[7px] sm:text-[8px] px-1 py-px rounded ${
+                    <span className={`ml-2 text-[10px] sm:text-[10px] px-1 py-px rounded ${
                       aiIntel.confidence === 'HIGH' ? 'bg-green-900/50 text-green-400' :
                       aiIntel.confidence === 'MEDIUM' ? 'bg-amber-900/50 text-amber-400' :
                       'bg-red-900/50 text-red-400'
@@ -555,7 +557,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                   {aiIntel.role && aiIntel.role !== 'Unknown' &&
                     <Row label="ROLE" value={aiIntel.role} highlight="text-hud-blue" />}
                   {aiIntel.notes && aiIntel.notes !== 'Unknown' && (
-                    <div className="mt-0.5 text-[8px] sm:text-[9px] font-mono text-purple-200/70 leading-snug">
+                    <div className="mt-0.5 text-[10px] sm:text-[10px] font-mono text-purple-200/70 leading-snug">
                       {"\u{1F4CB}"} {aiIntel.notes}
                     </div>
                   )}
@@ -568,13 +570,13 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                              hover:border-purple-400/50 transition-colors"
                   onClick={() => onOpenPricing?.()}
                 >
-                  <div className="text-[8px] sm:text-[9px] font-mono font-bold text-purple-300/60 tracking-widest uppercase mb-0.5">
+                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-purple-300/60 tracking-widest uppercase mb-0.5">
                     🔒 AI AIRCRAFT INTEL — PRO
                   </div>
-                  <div className="text-[8px] font-mono text-purple-200/40 leading-snug blur-[3px] select-none">
+                  <div className="text-[10px] font-mono text-purple-200/40 leading-snug blur-[3px] select-none">
                     UNIT: 5th Ftr Wing · BASE: Langley AFB · ROLE: Air Superiority
                   </div>
-                  <div className="text-[8px] font-mono text-purple-300/50 mt-1">
+                  <div className="text-[10px] font-mono text-purple-300/50 mt-1">
                     ⚡ Tap to unlock full intelligence
                   </div>
                 </div>
@@ -588,15 +590,15 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               <Row label="FLAG"        value={shipFlagDisplay} />
               <Row label="TYPE"        value={entity.type || 'Military'} />
               <div className="flex justify-between items-center py-px border-b border-hud-border/40">
-                <span className="hud-label text-[10px] sm:text-xs">SPEED</span>
+                <span className="hud-label text-[11px] sm:text-xs">SPEED</span>
                 <span className="flex items-center gap-1">
-                  <span className="font-mono text-[10px] sm:text-xs font-bold text-hud-amber">
+                  <span className="font-mono text-[11px] sm:text-xs font-bold text-hud-amber">
                     {speedUnit === 'kmh' ? `${Math.round((entity.velocity || 0) * 1.852)} km/h` : `${Math.round(entity.velocity || 0)} kn`}
                   </span>
                   {onToggleSpeedUnit && (
                     <button
                       onClick={onToggleSpeedUnit}
-                      className="px-1 py-px rounded border border-hud-border/50 text-[8px] sm:text-[9px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
+                      className="px-1 py-px rounded border border-hud-border/50 text-[10px] sm:text-[10px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
                       title="Toggle kt / km/h"
                     >{speedUnit === 'kt' ? 'KM/H' : 'KT'}</button>
                   )}
@@ -608,7 +610,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               <Row label="SOURCE"      value={entity.source || 'AIS'} />
               <Row label="LAST SEEN"   value={timeAgo(entity.lastSeen)} />
               {entity.isBaseline && (
-                <div className="mt-1 px-1 py-1 rounded bg-amber-900/30 border border-amber-500/40 text-amber-300 text-[10px] sm:text-xs font-mono leading-tight">
+                <div className="mt-1 px-1 py-1 rounded bg-amber-900/30 border border-amber-500/40 text-amber-300 text-[11px] sm:text-xs font-mono leading-tight">
                   &#x26A0; No live AIS available &mdash; showing last known homeport / deployment position
                 </div>
               )}
@@ -663,7 +665,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                 {/* Visual FRP bar */}
                 <div className="mb-2 p-2 rounded border border-orange-500/30 bg-orange-950/20">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="hud-label text-[10px]">FIRE RADIATIVE POWER</span>
+                    <span className="hud-label text-[11px]">FIRE RADIATIVE POWER</span>
                     <span className="text-orange-400 font-mono font-bold text-xs">{frp}</span>
                   </div>
                   <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
@@ -675,7 +677,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                       }}
                     />
                   </div>
-                  <div className="text-orange-300/60 text-[9px] font-mono mt-0.5 text-right">
+                  <div className="text-orange-300/60 text-[10px] font-mono mt-0.5 text-right">
                     max ~300 MW typical conflict zone
                   </div>
                 </div>
@@ -688,7 +690,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                 <Row label="ZONE"       value={zone} />
                 <Row label="POSITION"   value={`${entity.lat?.toFixed(3)}°, ${entity.lon?.toFixed(3)}°`} />
                 <Row label="SOURCE"     value="NASA FIRMS / VIIRS NRT" highlight="text-hud-amber" />
-                <div className="mt-2 px-2 py-1.5 rounded bg-orange-950/30 border border-orange-500/20 text-orange-300/70 text-[10px] font-mono leading-snug">
+                <div className="mt-2 px-2 py-1.5 rounded bg-orange-950/30 border border-orange-500/20 text-orange-300/70 text-[11px] font-mono leading-snug">
                   ■ Thermal anomaly detected by satellite. In active conflict zones these signatures
                   correlate with artillery impacts, weapons fires, and burning infrastructure.
                 </div>
@@ -714,43 +716,39 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
         </div>
 
         {/* Footer actions */}
-        <div className="flex gap-2 px-2 pb-2 pt-1 flex-wrap">
-          <button className="hud-btn-primary flex-1 text-center" onClick={flyTo}>
-            &#x25B6; FLY TO
+        <div className="flex gap-1.5 px-2.5 pb-2.5 pt-1.5 flex-wrap">
+          <button className="hud-btn-primary flex-1" onClick={flyTo}>
+            Fly to
           </button>
 
           {(isAircraft || isShip) && trackableId && (
             <button
-              className={`flex-1 text-center text-xs font-mono font-bold px-2 py-1 rounded border transition-colors ${
-                isTracking
-                  ? 'bg-red-900/40 border-red-500/70 text-red-400 hover:bg-red-900/60 animate-pulse'
-                  : 'bg-hud-accent/10 border-hud-accent/50 text-hud-accent hover:bg-hud-accent/20'
-              }`}
+              className={`hud-btn flex-1 ${isTracking ? '!border-red-500/60 !text-red-300 !bg-red-500/10' : ''}`}
               onClick={() => isTracking ? onUntrack?.(trackableId) : onTrack?.(trackableId, isAircraft ? 'aircraft' : 'ship')}
             >
-              {isTracking ? '\u25a0 UNTRACK' : '\u25cf TRACK'}
+              {isTracking ? 'Stop tracking' : 'Track'}
             </button>
           )}
 
           {shareUrl && (
             <button
-              className="hud-btn text-center text-xs"
+              className="hud-btn"
               onClick={handleShare}
               title={shareState === 'failed' ? 'Copy the link from the address bar' : `Copy a link to this ${isAircraft ? 'aircraft' : 'ship'}`}
               aria-label={`Share a link to this ${isAircraft ? 'aircraft' : 'ship'}`}
             >
-              {shareState === 'copied' ? '\u2713 LINK COPIED' : shareState === 'failed' ? 'LINK IN ADDRESS BAR' : '\u2934 SHARE'}
+              {shareState === 'copied' ? '\u2713 Link copied' : shareState === 'failed' ? 'Link in address bar' : 'Share'}
             </button>
           )}
 
           {isNews && entity.url && /^https?:\/\//i.test(entity.url) && (
-            <a href={entity.url} target="_blank" rel="noopener noreferrer" className="hud-btn flex-1 text-center">
-              &#x21D7; OPEN
+            <a href={entity.url} target="_blank" rel="noopener noreferrer" className="hud-btn flex-1">
+              Read article ↗
             </a>
           )}
           {isConflict && entity.url && /^https?:\/\//i.test(entity.url) && (
-            <a href={entity.url} target="_blank" rel="noopener noreferrer" className="hud-btn flex-1 text-center">
-              &#x21D7; SOURCE
+            <a href={entity.url} target="_blank" rel="noopener noreferrer" className="hud-btn flex-1">
+              Source ↗
             </a>
           )}
 
@@ -758,19 +756,19 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
           {entity.lat != null && entity.lon != null && onSatellite && (
             isPro ? (
               <button
-                className="hud-btn text-center text-xs"
+                className="hud-btn"
                 title="Open satellite imagery portal for this location"
                 onClick={() => onSatellite({ lat: entity.lat, lon: entity.lon, title: entity.callsign || entity.name || entity.title || entity.type })}
               >
-                &#x1F6F0; SAT IMG
+                Satellite
               </button>
             ) : (
               <button
-                className="hud-btn text-center text-xs opacity-60"
-                title="Pro feature"
+                className="hud-btn text-slate-500"
+                title="Pro feature — satellite imagery"
                 onClick={() => onOpenPricing?.()}
               >
-                🔒 SAT IMG
+                Satellite <span className="text-[9.5px] font-semibold text-hud-amber/80">PRO</span>
               </button>
             )
           )}
@@ -779,19 +777,19 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
           {(isAircraft || isShip) && trackableId && onLoadTrail && (
             isPro ? (
               <button
-                className="hud-btn text-center text-xs"
+                className="hud-btn"
                 title="Load historical trajectory from database"
                 onClick={() => onLoadTrail(trackableId)}
               >
-                &#x1F4CD; TRAIL
+                Trail
               </button>
             ) : (
               <button
-                className="hud-btn text-center text-xs opacity-60"
+                className="hud-btn text-slate-500"
                 title="Pro feature — historical trajectory"
                 onClick={() => onOpenPricing?.()}
               >
-                🔒 TRAIL
+                Trail <span className="text-[9.5px] font-semibold text-hud-amber/80">PRO</span>
               </button>
             )
           )}

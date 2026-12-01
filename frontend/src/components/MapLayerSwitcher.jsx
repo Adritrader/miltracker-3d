@@ -6,34 +6,34 @@ import React, { useState, memo } from 'react';
 
 export const BASEMAPS = {
   dark: {
-    label: 'DARK',
+    label: 'Dark',
     icon: '🌑',
     desc: 'Dark tactical',
   },
   satellite: {
-    label: 'SAT',
+    label: 'Satellite',
     icon: '🛰',
     desc: 'ESRI World Imagery',
   },
   relief: {
-    label: 'RELIEF',
+    label: 'Relief',
     icon: '🏔',
     desc: 'Topographic relief',
   },
   street: {
-    label: 'STREET',
+    label: 'Street',
     icon: '🗺',
     desc: 'OpenStreetMap',
   },
   light: {
-    label: 'LIGHT',
+    label: 'Light',
     icon: '⬜',
     desc: 'Light minimal',
   },
   night: {
-    label: 'NIGHT',
+    label: 'Night',
     icon: '🌙',
-    desc: 'Dark no labels',
+    desc: 'Dark, no labels',
   },
 };
 
@@ -45,28 +45,25 @@ const MapLayerSwitcher = ({ basemap, onBasemapChange, isMobile = false }) => {
     <div className="relative">
       {/* Expanded panel — floats upward from toggle button */}
       {open && (
-        <div
-          className="hud-panel mb-2 p-2"
-          style={{ minWidth: 130 }}
-        >
-          <div className="hud-title text-xs mb-2 px-1">MAP LAYER</div>
-          <div className="flex flex-col gap-1">
+        <div className="hud-panel mb-2 p-1.5" style={{ minWidth: 168 }} role="menu" aria-label="Map style">
+          <div className="px-2 pt-1 pb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Map style</div>
+          <div className="flex flex-col gap-0.5">
             {Object.entries(BASEMAPS).map(([key, bm]) => (
               <button
                 key={key}
+                role="menuitemradio"
+                aria-checked={basemap === key}
                 onClick={() => { onBasemapChange(key); setOpen(false); }}
-                title={bm.desc}
-                className={`flex items-center gap-2 px-2 py-1.5 rounded text-xs font-mono transition-colors ${
-                  basemap === key
-                    ? 'bg-hud-accent/30 text-hud-accent border border-hud-accent/60'
-                    : 'text-hud-text hover:text-white hover:bg-white/10'
+                className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md text-left font-sans transition-colors ${
+                  basemap === key ? 'bg-white/[0.08] text-slate-100' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]'
                 }`}
               >
-                <span className="text-sm leading-none">{bm.icon}</span>
-                <div className="flex flex-col items-start">
-                  <span className="font-bold leading-tight">{bm.label}</span>
-                  <span className="text-[9px] text-white/30 leading-tight max-w-[100px] truncate">{bm.desc}</span>
-                </div>
+                <span className="text-sm leading-none w-4 text-center" aria-hidden="true">{bm.icon}</span>
+                <span className="flex flex-col">
+                  <span className="text-[12.5px] font-medium leading-tight">{bm.label}</span>
+                  <span className="text-[11px] text-slate-500 leading-tight">{bm.desc}</span>
+                </span>
+                {basemap === key && <span className="ml-auto text-hud-green text-xs" aria-hidden="true">✓</span>}
               </button>
             ))}
           </div>
@@ -76,12 +73,13 @@ const MapLayerSwitcher = ({ basemap, onBasemapChange, isMobile = false }) => {
       {/* Toggle button */}
       <button
         onClick={() => setOpen(o => !o)}
-        className="hud-btn px-3 py-2 min-h-[36px] flex items-center gap-1.5 text-xs font-mono font-bold select-none bg-[rgba(5,8,16,0.82)] backdrop-blur-sm hover:bg-[rgba(5,8,16,0.95)] hover:text-white transition-colors"
-        title="Switch map layer"
+        className={`ui-chip ${isMobile ? 'px-2.5' : ''}`}
+        title="Change map style"
+        aria-label={`Map style: ${current.label}`}
+        aria-expanded={open}
       >
-        <span className="text-sm">{current.icon}</span>
-        <span className="text-hud-text">{current.label}</span>
-        <span className="text-hud-text/60 ml-1">{open ? '▲' : '▼'}</span>
+        <span className="text-sm leading-none" aria-hidden="true">{current.icon}</span>
+        {!isMobile && <span>{current.label}</span>}
       </button>
     </div>
   );

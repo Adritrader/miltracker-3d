@@ -91,7 +91,7 @@ export default function TimelinePanel({
           className="group w-full max-w-2xl mx-4 h-6 flex items-center gap-2 px-3 rounded-lg border border-white/10 hover:border-white/20 transition-all"
           style={{ background: 'rgba(5,8,16,0.85)', backdropFilter: 'blur(8px)', cursor: 'pointer' }}
         >
-          <span className="text-[9px] font-bold font-mono text-white/40 group-hover:text-white/70 transition shrink-0">▲ TIMELINE</span>
+          <span className="text-[10px] font-bold font-mono text-white/40 group-hover:text-white/70 transition shrink-0">▲ TIMELINE</span>
           <div
             className="flex-1 h-1 rounded-full transition-opacity group-hover:opacity-100 opacity-50"
             style={{
@@ -101,9 +101,9 @@ export default function TimelinePanel({
             }}
           />
           {isLive ? (
-            <span className="shrink-0 text-[8px] font-bold font-mono text-emerald-400 group-hover:text-emerald-300 transition">LIVE</span>
+            <span className="shrink-0 text-[10px] font-bold font-mono text-emerald-400 group-hover:text-emerald-300 transition">LIVE</span>
           ) : (
-            <span className="shrink-0 text-[8px] font-mono text-amber-400/70">{Math.round(pct)}%</span>
+            <span className="shrink-0 text-[10px] font-mono text-amber-400/70">{Math.round(pct)}%</span>
           )}
         </button>
       </div>
@@ -141,7 +141,7 @@ export default function TimelinePanel({
 
             <div className="w-px h-4 bg-white/10 mx-0.5 shrink-0" />
 
-            <span className="hidden sm:block text-[10px] font-mono text-white/30 shrink-0 w-10 text-right">
+            <span className="hidden sm:block text-[11px] font-mono text-white/30 shrink-0 w-10 text-right">
               {total > 0 ? timeAgo(startTs) : '—'}
             </span>
 
@@ -167,14 +167,14 @@ export default function TimelinePanel({
             </div>
 
             {isLive ? (
-              <span className="shrink-0 flex items-center gap-1 text-[10px] font-bold font-mono
+              <span className="shrink-0 flex items-center gap-1 text-[11px] font-bold font-mono
                                text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded-full
                                border border-emerald-400/30">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 LIVE
               </span>
             ) : (
-              <span className="shrink-0 text-[10px] font-mono text-amber-300/80 hidden sm:block">
+              <span className="shrink-0 text-[11px] font-mono text-amber-300/80 hidden sm:block">
                 {fmtUtc(currentTs)}
               </span>
             )}
@@ -186,7 +186,7 @@ export default function TimelinePanel({
                 <button
                   key={value}
                   onClick={() => controls.setSpeed(value)}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border transition shrink-0
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border transition shrink-0
                               ${speed === value
                                 ? 'bg-amber-400/30 border-amber-400 text-amber-200'
                                 : 'bg-white/5 border-white/10 text-white/30 hover:text-white/70'}`}
@@ -204,12 +204,12 @@ export default function TimelinePanel({
           {replayMode && (
             <div className="flex items-center gap-2 px-3 pb-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-              <span className="text-[10px] font-mono text-amber-300">
+              <span className="text-[11px] font-mono text-amber-300">
                 REPLAY — frame {currentIndex + 1}/{total}
               </span>
               <button
                 onClick={controls.stop}
-                className="ml-auto text-[10px] font-mono font-bold px-2 py-0.5 rounded
+                className="ml-auto text-[11px] font-mono font-bold px-2 py-0.5 rounded
                            bg-amber-400/20 border border-amber-400/30 text-amber-200
                            hover:bg-amber-400/40 transition"
               >

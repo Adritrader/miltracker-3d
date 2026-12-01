@@ -362,7 +362,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
           <div className="text-red-400 font-mono text-xs font-bold animate-pulse">
             {countdown === 0 ? 'CAPTURING...' : `REC ${countdown}s`}
           </div>
-          <div className="text-hud-text text-[10px] font-mono">SITREP CAPTURE</div>
+          <div className="text-hud-text text-[11px] font-mono">SITREP CAPTURE</div>
         </div>
       </div>
     );
@@ -380,7 +380,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
             <div className="text-white font-mono font-bold text-sm">
               {isVideo ? `${dlName.endsWith('.mp4') ? 'MP4' : 'WebM'} video ${RECORD_SEC}s` : 'Screenshot PNG'}
             </div>
-            <div className="text-hud-text font-mono text-[10px] truncate mt-0.5 opacity-60">{dlName}</div>
+            <div className="text-hud-text font-mono text-[11px] truncate mt-0.5 opacity-60">{dlName}</div>
           </div>
 
           {/* Screenshot preview */}
@@ -402,7 +402,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
 
           {/* Social share grid */}
           <div>
-            <div className="hud-title text-[10px] mb-2 opacity-70">SHARE</div>
+            <div className="hud-title text-[11px] mb-2 opacity-70">SHARE</div>
             <div className="grid grid-cols-2 gap-2">
               {/* Native share â€” always first, shows WhatsApp/Telegram/etc sheet on mobile */}
               <button
@@ -420,7 +420,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
                 Twitter / X{isVideo ? ' ?' : ''}
               </button>
               {isVideo && (
-                <div className="col-span-2 text-[9px] font-mono text-amber-300/80 text-center -mt-1">
+                <div className="col-span-2 text-[10px] font-mono text-amber-300/80 text-center -mt-1">
                   ? downloading video — attach it to your tweet
                 </div>
               )}
@@ -438,7 +438,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
               ))}
             </div>
             {shareMsg && (
-              <div className="text-hud-green text-[10px] font-mono text-center mt-2 break-all">{shareMsg}</div>
+              <div className="text-hud-green text-[11px] font-mono text-center mt-2 break-all">{shareMsg}</div>
             )}
           </div>
 
@@ -462,7 +462,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
           <button onClick={recordVideo} className="w-full hud-btn text-xs py-2.5 text-center select-none">
             <span className="pointer-events-none">&#x1F3AC; CINEMATIC VIDEO ({RECORD_SEC}s)</span>
           </button>
-          <div className="text-hud-text text-[10px] font-mono opacity-60 text-center">
+          <div className="text-hud-text text-[11px] font-mono opacity-60 text-center">
             UI is hidden during capture
           </div>
           <button onClick={() => setMode(null)} className="w-full text-hud-text text-xs font-mono hover:text-white transition-colors py-1 text-center">

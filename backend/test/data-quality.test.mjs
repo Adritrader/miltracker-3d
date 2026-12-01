@@ -87,6 +87,10 @@ test('zone activity counts place-level reports only, over 72 h', async () => {
   const gaza = analyzeLocalDanger([], [], news).dangerZones.find(z => z.id === 'gaza');
   assert.equal(gaza.recentReports, 1);
   assert.ok(gaza.lastReportAt);
+  // Large zones covering a whole country do count country-level reports
+  const ua = analyzeLocalDanger([], [], [geocodeNewsItem({ title: 'Ukraine reports drone attacks', url: 'u4', publishedAt: now })])
+    .dangerZones.find(z => z.id === 'ukraine');
+  assert.equal(ua.recentReports, 1);
   assert.ok(!/under attack/i.test(analyzeLocalDanger([], [], []).dangerZones.map(z => z.name).join(' ')));
 });
 

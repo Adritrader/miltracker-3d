@@ -234,8 +234,11 @@ export async function fetchRSSFeeds() {
         title: cleanHeadline(item.title),
         url: item.link,
         description: cleanHeadline(item.description).slice(0, 200),
-        // Undated items get "now" (rare: all feeds checked carry dates)
-        publishedAt: item.publishedAt || new Date().toISOString(),
+        // Undated items get "now" (rare); so do dates in the future: some feeds
+        // (e.g. Inquirer) stamp local time as UTC, which showed as "just now" for hours
+        publishedAt: item.publishedAt && Date.parse(item.publishedAt) <= Date.now() + 10 * 60_000
+          ? item.publishedAt
+          : new Date().toISOString(),
         imageUrl: item.image,
         lat: null, lon: null,
         type: 'news',

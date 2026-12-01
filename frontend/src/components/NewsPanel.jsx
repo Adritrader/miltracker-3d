@@ -190,7 +190,7 @@ const NewsPanel = ({ news, onSelectNews, isMobile = false, onHeightChange, onExp
                   +{hiddenCount} more articles hidden — upgrade to Pro for the full feed
                 </span>
                 <button className="shrink-0 px-3 py-1 rounded border border-hud-amber/50 bg-hud-amber/10
-                                   text-hud-amber text-[10px] font-mono font-bold hover:bg-hud-amber/20 transition-colors">
+                                   text-hud-amber text-[11px] font-mono font-bold hover:bg-hud-amber/20 transition-colors">
                   ⚡ Upgrade
                 </button>
               </div>

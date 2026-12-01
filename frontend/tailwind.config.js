@@ -14,6 +14,8 @@ export default {
         'hud-text': '#8899aa',
       },
       fontFamily: {
+        // Inter for text, Share Tech Mono for data and HUD labels
+        sans: ['Inter', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
         mono: ['"Share Tech Mono"', 'Consolas', 'monospace'],
       },
       animation: {

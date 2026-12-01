@@ -17,20 +17,20 @@ const PRICE_MONTHLY  = import.meta.env.VITE_STRIPE_PRICE_MONTHLY || '';
 const PRICE_ANNUAL   = import.meta.env.VITE_STRIPE_PRICE_ANNUAL  || '';
 
 const COMPARE = [
-  { label: 'Live military aircraft (ADS-B)',    free: '+',           pro: '+'            },
-  { label: 'Live warship tracking',             free: '+',           pro: '+'            },
-  { label: 'Conflict events on globe',          free: '+',           pro: '+'            },
+  { label: 'Live military aircraft (ADS-B)',    free: '✓',           pro: '✓'            },
+  { label: 'Live warship tracking',             free: '✓',           pro: '✓'            },
+  { label: 'Conflict events on globe',          free: '✓',           pro: '✓'            },
   { label: 'News feed',                         free: '5 items',     pro: 'Unlimited'    },
   { label: 'Threat alerts',                     free: '3 alerts',    pro: 'Unlimited'    },
   { label: 'Tracked aircraft & ships',          free: '2 (account)', pro: 'Unlimited'    },
-  { label: 'Country & mission filters',         free: '--',          pro: '+'            },
-  { label: 'Regional activity vs 24h',          free: '--',          pro: '+'            },
-  { label: 'AI threat analysis',       free: '--',          pro: '+'            },
-  { label: 'Historical flight & ship trails',   free: '--',          pro: '+'            },
-  { label: 'Timeline replay',                   free: '--',          pro: '+'            },
-  { label: 'Live conflict cameras',             free: '--',          pro: '+'            },
-  { label: 'SITREP capture',                    free: '--',          pro: '+'            },
-  { label: 'Advanced analytics dashboard',      free: '--',          pro: '+'            },
+  { label: 'Country & mission filters',         free: '—',          pro: '✓'            },
+  { label: 'Regional activity vs 24h',          free: '—',          pro: '✓'            },
+  { label: 'AI threat analysis',       free: '—',          pro: '✓'            },
+  { label: 'Historical flight & ship trails',   free: '—',          pro: '✓'            },
+  { label: 'Timeline replay',                   free: '—',          pro: '✓'            },
+  { label: 'Live conflict cameras',             free: '—',          pro: '✓'            },
+  { label: 'SITREP capture',                    free: '—',          pro: '✓'            },
+  { label: 'Advanced analytics dashboard',      free: '—',          pro: '✓'            },
 ];
 
 export default function PromoModal({ authUser, onClose, onOpenAuth }) {
@@ -93,31 +93,32 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
         <button
           onClick={onClose}
           className="absolute top-4 right-4 z-10 w-8 h-8 flex items-center justify-center rounded-full
-                     text-white/50 hover:text-white hover:bg-white/10 transition-all text-lg"
-        >X</button>
+                     text-white/50 hover:text-white hover:bg-white/10 transition-all text-base"
+          aria-label="Close"
+        >✕</button>
 
         {/* ── HERO ── */}
-        <div className="px-8 pt-8 pb-7 text-center"
+        <div className="px-8 pt-7 pb-5 text-center"
              style={{ background: 'linear-gradient(180deg, rgba(0,255,136,0.07) 0%, transparent 100%)' }}>
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-5
-                          bg-hud-green/10 border border-hud-green/30 text-hud-green text-[11px] font-mono tracking-widest uppercase">
+                          bg-hud-green/10 border border-hud-green/30 text-hud-green text-[11px] font-sans tracking-widest uppercase">
             <span className="w-2 h-2 rounded-full bg-hud-green animate-pulse" />
             LiveWar3D
           </div>
-          <h2 className="text-white text-2xl md:text-3xl font-mono font-bold tracking-wide mb-3">
+          <h2 className="text-white text-2xl md:text-3xl font-sans font-bold tracking-wide mb-3">
             Real-Time Military Intelligence
           </h2>
-          <p className="text-white/55 text-sm font-mono max-w-xl mx-auto leading-relaxed">
-            Track live military aircraft, warships, AI threat analysis and global conflict events -- all in one 3D globe.
+          <p className="text-white/55 text-sm font-sans max-w-xl mx-auto leading-relaxed">
+            Track live military aircraft, warships, AI threat analysis and global conflict events — all on one 3D globe.
           </p>
 
           {/* ── Billing toggle — pill style ── */}
-          <div className="flex justify-center mt-7">
+          <div className="flex justify-center mt-5">
             <div className="relative flex rounded-xl p-1 gap-1"
                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
               <button
                 onClick={() => setAnnual(false)}
-                className={`relative px-6 py-2 rounded-lg text-sm font-mono font-bold transition-all duration-200 ${
+                className={`relative px-6 py-2 rounded-lg text-sm font-sans font-bold transition-all duration-200 ${
                   !annual
                     ? 'text-white shadow-sm'
                     : 'text-white/40 hover:text-white/70'
@@ -128,7 +129,7 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
               </button>
               <button
                 onClick={() => setAnnual(true)}
-                className={`relative flex items-center gap-2.5 px-6 py-2 rounded-lg text-sm font-mono font-bold transition-all duration-200 ${
+                className={`relative flex items-center gap-2.5 px-6 py-2 rounded-lg text-sm font-sans font-bold transition-all duration-200 ${
                   annual
                     ? 'text-white shadow-sm'
                     : 'text-white/40 hover:text-white/70'
@@ -136,7 +137,7 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
                 style={annual ? { background: 'rgba(0,255,136,0.18)', border: '1px solid rgba(0,255,136,0.35)' } : {}}
               >
                 Annual
-                <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded-md tracking-wider"
+                <span className="text-[11px] font-sans font-black px-2 py-0.5 rounded-md tracking-wider"
                       style={{ background: 'rgba(255,170,0,0.25)', color: '#ffbb00', border: '1px solid rgba(255,170,0,0.4)' }}>
                   -{saving}%
                 </span>
@@ -152,22 +153,22 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
           <div className="rounded-2xl p-6 flex flex-col"
                style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.12)' }}>
             <div className="mb-5">
-              <div className="text-white/50 text-[11px] font-mono tracking-[0.3em] uppercase mb-3">Free plan</div>
+              <div className="text-white/50 text-[11px] font-sans tracking-[0.3em] uppercase mb-3">Free plan</div>
               <div className="flex items-end gap-1.5 mb-1">
                 <span className="text-white text-5xl font-mono font-black">$0</span>
               </div>
-              <div className="text-white/40 text-xs font-mono">No credit card required - forever</div>
+              <div className="text-white/40 text-xs font-sans">No credit card required — free forever</div>
             </div>
 
-            <div className="space-y-2.5 flex-1 mb-6">
+            <div className="space-y-2 flex-1 mb-5">
               {COMPARE.map((f, i) => {
-                const available = f.free !== '--';
+                const available = f.free !== '—';
                 return (
                   <div key={i} className="flex items-center justify-between gap-3">
-                    <span className={`text-xs font-mono ${available ? 'text-white/70' : 'text-white/30'}`}>
+                    <span className={`text-xs font-sans ${available ? 'text-white/70' : 'text-white/30'}`}>
                       {f.label}
                     </span>
-                    <span className={`text-xs font-mono font-bold shrink-0 ${
+                    <span className={`text-xs font-sans font-bold shrink-0 ${
                       available ? 'text-white/70' : 'text-white/20'
                     }`}>
                       {f.free}
@@ -177,7 +178,7 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
               })}
             </div>
 
-            <div className="py-3 rounded-xl text-center text-xs font-mono font-bold tracking-widest uppercase text-white/30"
+            <div className="py-3 rounded-xl text-center text-xs font-sans font-bold tracking-widest uppercase text-white/30"
                  style={{ border: '1px solid rgba(255,255,255,0.1)' }}>
               Current plan
             </div>
@@ -192,30 +193,30 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
                }}>
             {/* Badge */}
             <div className="absolute -top-4 left-1/2 -translate-x-1/2">
-              <span className="px-5 py-1.5 rounded-full text-[11px] font-mono font-black tracking-widest uppercase shadow-lg"
+              <span className="px-5 py-1.5 rounded-full text-[11px] font-sans font-black tracking-widest uppercase shadow-lg"
                     style={{ background: '#00ff88', color: '#050810' }}>
                 MOST POPULAR
               </span>
             </div>
 
             <div className="mb-5 mt-2">
-              <div className="text-hud-green text-[11px] font-mono tracking-[0.3em] uppercase mb-3">Pro plan</div>
+              <div className="text-hud-green text-[11px] font-sans tracking-[0.3em] uppercase mb-3">Pro plan</div>
               <div className="flex items-end gap-2 mb-1">
                 <span className="text-white text-5xl font-mono font-black">${price.toFixed(2)}</span>
-                <span className="text-white/50 text-sm font-mono mb-2">/month</span>
+                <span className="text-white/50 text-sm font-sans mb-2">/month</span>
               </div>
-              <div className="text-white/50 text-xs font-mono">
+              <div className="text-white/50 text-xs font-sans">
                 {annual
-                  ? `Billed $${annualTotal}/year - you save $${(monthlyPrice * 12 - parseFloat(annualTotal)).toFixed(2)}`
+                  ? `Billed $${annualTotal}/year · you save $${(monthlyPrice * 12 - parseFloat(annualTotal)).toFixed(2)}`
                   : 'Billed monthly - cancel anytime'}
               </div>
             </div>
 
-            <div className="space-y-2.5 flex-1 mb-6">
+            <div className="space-y-2 flex-1 mb-5">
               {COMPARE.map((f, i) => (
                 <div key={i} className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-mono text-white/80">{f.label}</span>
-                  <span className="text-xs font-mono font-bold shrink-0 text-hud-green">{f.pro}</span>
+                  <span className="text-xs font-sans text-white/80">{f.label}</span>
+                  <span className="text-xs font-sans font-bold shrink-0 text-hud-green">{f.pro}</span>
                 </div>
               ))}
             </div>
@@ -223,7 +224,7 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
             <button
               onClick={handleUpgrade}
               disabled={loading}
-              className="w-full py-4 rounded-xl text-sm font-mono font-black tracking-wider uppercase
+              className="w-full py-3.5 rounded-xl text-[15px] font-sans font-bold
                          transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
               style={{
                 background: loading ? 'rgba(0,255,136,0.15)' : 'rgba(0,255,136,0.2)',
@@ -241,10 +242,10 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
               }}
             >
               {loading ? 'Redirecting to checkout...' :
-               authUser ? `Get Pro${annual ? ' - Best Value' : ''} >>` :
-               'Create account & upgrade >>'}
+               authUser ? `Get Pro${annual ? ' — best value' : ''} →` :
+               'Create account & upgrade →'}
             </button>
-            {error && <p className="text-red-400 text-[11px] font-mono mt-3 text-center">{error}</p>}
+            {error && <p className="text-red-400 text-[11px] font-sans mt-3 text-center">{error}</p>}
           </div>
 
         </div>
@@ -252,8 +253,8 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
         {/* ── TRUST ── */}
         <div className="px-7 pb-6 border-t pt-4" style={{ borderColor: 'rgba(255,255,255,0.07)' }}>
           <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-1.5">
-            {['[S] Secure payment via Stripe', '[+] Cancel anytime', '[+] No hidden fees', '[+] Real data only'].map((t, i) => (
-              <span key={i} className="text-white/35 text-[11px] font-mono">{t}</span>
+            {['🔒 Secure payment via Stripe', '✓ Cancel anytime', '✓ No hidden fees', '✓ Real data only'].map((t, i) => (
+              <span key={i} className="text-white/35 text-[11px] font-sans">{t}</span>
             ))}
           </div>
         </div>

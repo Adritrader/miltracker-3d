@@ -40,11 +40,11 @@ const RegionActivity = ({ regions = [], isPro = false, onOpenPricing }) => {
         className="mt-1.5 pt-1 border-t border-hud-border/40 w-full text-left group"
         title="Pro feature — military air activity per region vs. 24h ago"
       >
-        <div className="hud-label text-[9px] opacity-70 mb-0.5 flex justify-between">
+        <div className="hud-label text-[10px] opacity-70 mb-0.5 flex justify-between">
           <span>MIL AIR ACTIVITY VS 24H</span>
           <span className="text-hud-amber/70">🔒 PRO</span>
         </div>
-        <div className="text-[10px] font-mono text-hud-text/60 group-hover:text-hud-green transition-colors">
+        <div className="text-[11px] font-mono text-hud-text/60 group-hover:text-hud-green transition-colors">
           {rows.length} regions changed in the last 24h — upgrade to see where
         </div>
       </button>
@@ -53,14 +53,14 @@ const RegionActivity = ({ regions = [], isPro = false, onOpenPricing }) => {
 
   return (
     <div className="mt-1.5 pt-1 border-t border-hud-border/40">
-      <div className="hud-label text-[9px] opacity-70 mb-0.5"
+      <div className="hud-label text-[10px] opacity-70 mb-0.5"
         title="Military-flagged aircraft airborne in each region, compared with the same hour yesterday">
         MIL AIR ACTIVITY VS 24H
       </div>
       {rows.map(r => {
         const up = r.changePct > 0;
         return (
-          <div key={r.id} className="flex justify-between text-[10px] font-mono"
+          <div key={r.id} className="flex justify-between text-[11px] font-mono"
             title={`${r.now} aircraft now · ${r.dayAgo} at this hour yesterday`}>
             <span className="text-hud-text">{r.label}</span>
             <span className="text-white font-bold">

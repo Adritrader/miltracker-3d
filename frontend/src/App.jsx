@@ -685,17 +685,8 @@ function App() {
           />
           </Suspense>
         )}
-        {/* Upgrade nudge for free users in bottom-right toolbar */}
-        {!isPro && (
-          <button
-            onClick={handleOpenPricing}
-            className="px-3 py-1.5 rounded border border-hud-green/50 bg-hud-green/10
-                       text-hud-green text-[10px] font-mono font-bold tracking-wider
-                       hover:bg-hud-green/20 transition-colors duration-150"
-          >
-            ⚡ Upgrade to Pro
-          </button>
-        )}
+        {/* (The floating "Upgrade to Pro" button was removed: the header has
+            PRICING and the left panel/drawer has the Pro entry point.) */}
       </div>
 
       {/* Monetag ad script — free users only */}
@@ -897,30 +888,8 @@ function App() {
         </Suspense>
       )}
 
-      {/* Site footer — legal links for Google AdSense compliance */}
-      <div
-        className="fixed bottom-0 right-0 z-[20] pointer-events-auto"
-        style={{ padding: '4px 10px', background: 'rgba(5,8,16,0.7)' }}
-      >
-        <div className="flex gap-3">
-          {[
-            { href: '/about.html',   label: 'About'   },
-            { href: '/privacy.html', label: 'Privacy' },
-            { href: '/terms.html',   label: 'Terms'   },
-          ].map(({ href, label }) => (
-            <a
-              key={href}
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-mono text-[9px] transition-opacity hover:opacity-100"
-              style={{ color: '#4a5568', opacity: 0.7, textDecoration: 'none' }}
-            >
-              {label}
-            </a>
-          ))}
-        </div>
-      </div>
+      {/* Legal / About links live in the bottom status bar (CoordinateHUD);
+          the separate fixed footer here sat hidden underneath it. */}
 
     </div>
   );

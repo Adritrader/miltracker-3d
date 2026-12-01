@@ -89,6 +89,31 @@ Las tres requieren tocar paneles externos, así que no las puedo hacer yo.
 
 ---
 
+## 1.b Interfaz — orden y modernización (2026-12-01)
+
+Revisado con capturas reales (Chrome sin interfaz, escritorio 1440×900 y móvil 390×844) antes y después de cada cambio.
+
+### Hecho
+
+- [x] 🟠 **Panel izquierdo**: de 6 tarjetas apiladas (que se salían de la pantalla) a una sola con cifras grandes (aviones · barcos *en vivo* · alertas), estado de la fuente, y secciones plegables "Layers" (abierta) y "Filters" (cerrada; indica si hay filtros activos), que recuerdan su estado. Fuera el reloj "T+" y la animación de radar. Interruptores accesibles (`role="switch"`).
+- [x] 🟠 **Tipografía**: Inter para textos; Share Tech Mono solo para cifras y lecturas técnicas. Ningún texto por debajo de 10 px (antes ~220 usos de 7–10 px).
+- [x] 🟠 **Panel de alertas**: tarjetas legibles (severidad como etiqueta, fuente, titular en texto normal, "Show on map" / "Read source", credibilidad con el detalle en el tooltip), pestañas tipo segmento.
+- [x] 🔴 **El análisis de IA no se mostraba en ningún sitio**: la vista existía pero ninguna pestaña la usaba, aunque es una función Pro anunciada. Nueva pestaña **"AI brief"** (Pro).
+- [x] 🟠 **Duplicados fuera**: contadores repetidos en la barra inferior (escritorio), botón flotante "Upgrade to Pro" (ya está "Go Pro" arriba), pie legal duplicado escondido bajo la barra, marca de agua de fuentes.
+- [x] 🟠 **Móvil**: el botón de menú ya no tapa "Log in"; Legend y mapa base son iconos compactos; menú lateral con buscar, entrar y enlaces legales (antes no había enlaces legales visibles en móvil).
+- [x] 🟢 Estilo común: paneles translúcidos con borde suave y esquinas redondeadas (`.hud-panel`, `.ui-chip`, `.hud-btn`), sin las esquinas verdes decorativas; la trama de "scanlines" ya no cubre modales ni fotos.
+- [x] 🟢 Ficha de entidad: cabecera clara (tipo + nombre), botones en una fila ("Fly to", "Track", "Share", "Satellite PRO", "Trail PRO").
+- [x] 🟢 Modal de precios y banner de cookies: sin mayúsculas gritadas, ✓/— en vez de "+"/"--", botón de cierre real, el botón de compra cabe en 900 px.
+- [x] 🟢 Globo: iconos de bases a ~14 px con el zoom por defecto (antes ~30 px tapaban aviones y zonas); las zonas solo muestran "N REPORTS · 72H" si hay informes; las zonas grandes cuentan noticias de nivel país (Ucrania ya no sale con 0).
+- [x] 🟢 Datos: fechas de publicación en el futuro (feeds que ponen hora local como UTC) se sustituyen por la hora de llegada — salían como "just now" durante horas.
+
+### Pendiente / siguientes pasos
+
+- [ ] 🟢 Barra inferior (CURSOR, VIEW ALT, RESET, SHARE, KT, ZULU) y cinta "INTEL FEED" siguen en estilo HUD monoespaciado; funcionan, pero se pueden simplificar.
+- [ ] 🟢 Resto de modales (login, cuenta, legal, newsletter, historial Pro) heredan el nuevo panel pero mantienen textos en mono.
+- [ ] 🟢 Contraste: algunos grises secundarios (`#4a5568`) siguen por debajo de AA.
+- [ ] 🟢 Accesibilidad de modales: `role="dialog"`, foco atrapado, cerrar con Escape en todos.
+
 ## 2. IA con Ollama
 
 ### 2.1 Situación

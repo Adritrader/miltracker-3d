@@ -260,11 +260,13 @@ const MilitaryBasesLayer = ({ viewer, visible, onSelect }) => {
         position: Cesium.Cartesian3.fromDegrees(base.lon, base.lat, 100),
         billboard: {
           image: icon,
-          width:  32,
-          height: 32,
+          width:  26,
+          height: 26,
           verticalOrigin:  Cesium.VerticalOrigin.CENTER,
           horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
-          scaleByDistance: new Cesium.NearFarScalar(5e4, 1.3, 2e7, 0.4),
+          // Small at the default 8 000 km view (~14 px) so ~150 bases do not bury the
+          // aircraft and zones; full size once zoomed in on a region
+          scaleByDistance: new Cesium.NearFarScalar(5e4, 1.25, 1e7, 0.45),
           distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3.0e7),
           disableDepthTestDistance: 2e6,
         },

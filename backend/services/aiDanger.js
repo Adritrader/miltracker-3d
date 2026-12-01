@@ -428,13 +428,16 @@ export function analyzeLocalDanger(aircraft, ships, news = []) {
   // reports inside it over the last 72 h, so the map shows current evidence
   // instead of a fixed label. Alerts come exclusively from news (alertsFromNews).
   const since = Date.now() - ZONE_WINDOW_MS;
-  // Only reports pinned to a specific place: a country-level match sits on the
-  // country centroid ("Israel" lands inside the 80 km Gaza zone)
   const recent = (news || []).filter(n =>
-    n.lat != null && n.lon != null && n.geoPrecision === 'place'
+    n.lat != null && n.lon != null && n.geoPrecision
     && Date.parse(n.publishedAt || n.firstSeenAt || 0) >= since);
   const dangerZones = CONFLICT_ZONES.map(z => {
-    const inside = recent.filter(n => distKm(z.lat, z.lon, n.lat, n.lon) <= z.radius);
+    // A country-level match sits on the country centroid: it counts for zones that
+    // cover a whole country (Ukraine 600 km, Iran 700 km) but not for small ones
+    // ("Israel" would otherwise land inside the 80 km Gaza zone)
+    const inside = recent.filter(n =>
+      (n.geoPrecision === 'place' || z.radius >= 300)
+      && distKm(z.lat, z.lon, n.lat, n.lon) <= z.radius);
     const last = inside.reduce((m, n) => Math.max(m, Date.parse(n.publishedAt || n.firstSeenAt || 0) || 0), 0);
     return { ...z, recentReports: inside.length, lastReportAt: last ? new Date(last).toISOString() : null };
   });

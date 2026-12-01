@@ -97,7 +97,7 @@ export default function PricingModal({ onClose, authUser, onOpenAuth }) {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-hud-border/30">
           <div>
-            <div className="text-hud-green text-[9px] font-mono tracking-[0.25em] uppercase mb-1">LiveWar3D</div>
+            <div className="text-hud-green text-[10px] font-mono tracking-[0.25em] uppercase mb-1">LiveWar3D</div>
             <h2 className="text-white text-lg font-mono font-bold tracking-wide">Upgrade to Pro</h2>
             <p className="text-hud-text/60 text-xs font-mono mt-0.5">
               Unlock unlimited tracking, AI analysis, and full data access.
@@ -128,7 +128,7 @@ export default function PricingModal({ onClose, authUser, onOpenAuth }) {
                 : 'border-hud-border/40 text-hud-text/50 hover:text-hud-text'}`}
           >
             Annual
-            <span className="text-[9px] px-1 py-0.5 rounded bg-hud-amber/20 text-hud-amber font-bold">
+            <span className="text-[10px] px-1 py-0.5 rounded bg-hud-amber/20 text-hud-amber font-bold">
               -{saving}%
             </span>
           </button>
@@ -139,9 +139,9 @@ export default function PricingModal({ onClose, authUser, onOpenAuth }) {
 
           {/* FREE */}
           <div className="rounded-lg border border-hud-border/30 p-4 flex flex-col">
-            <div className="text-[9px] font-mono tracking-widest text-hud-text/40 uppercase mb-1">Free</div>
+            <div className="text-[10px] font-mono tracking-widest text-hud-text/40 uppercase mb-1">Free</div>
             <div className="text-white text-2xl font-mono font-bold mb-0.5">$0</div>
-            <div className="text-hud-text/40 text-[10px] font-mono mb-4">forever</div>
+            <div className="text-hud-text/40 text-[11px] font-mono mb-4">forever</div>
             <ul className="space-y-1.5 flex-1">
               {FREE_FEATURES.map((f, i) => (
                 <li key={i} className={`text-[11px] font-mono flex items-center gap-1.5 ${!f.included ? 'text-hud-text/30' : 'text-hud-text/70'}`}>
@@ -161,8 +161,8 @@ export default function PricingModal({ onClose, authUser, onOpenAuth }) {
           <div className="rounded-lg border border-hud-green/50 p-4 flex flex-col"
                style={{ background: 'rgba(0,255,136,0.03)' }}>
             <div className="flex items-center gap-2 mb-1">
-              <div className="text-[9px] font-mono tracking-widest text-hud-green uppercase">Pro</div>
-              <span className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-hud-green/15 text-hud-green font-bold tracking-wider uppercase">
+              <div className="text-[10px] font-mono tracking-widest text-hud-green uppercase">Pro</div>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-hud-green/15 text-hud-green font-bold tracking-wider uppercase">
                 Recommended
               </span>
             </div>
@@ -170,9 +170,9 @@ export default function PricingModal({ onClose, authUser, onOpenAuth }) {
               <span className="text-white text-2xl font-mono font-bold">
                 ${annual ? annualMonthly : monthlyPrice}
               </span>
-              <span className="text-hud-text/40 text-[10px] font-mono mb-1">/mo</span>
+              <span className="text-hud-text/40 text-[11px] font-mono mb-1">/mo</span>
             </div>
-            <div className="text-hud-text/40 text-[10px] font-mono mb-4">
+            <div className="text-hud-text/40 text-[11px] font-mono mb-4">
               {annual ? `Billed as $${annualTotal}/yr` : 'Billed monthly'}
             </div>
             <ul className="space-y-1.5 flex-1">
@@ -194,7 +194,7 @@ export default function PricingModal({ onClose, authUser, onOpenAuth }) {
                 {loading ? 'Redirecting...' : authUser ? 'Upgrade to Pro >>' : 'Sign in to Upgrade >>'}
               </button>
               {error && (
-                <p className="text-red-400 text-[10px] font-mono mt-2 text-center">{error}</p>
+                <p className="text-red-400 text-[11px] font-mono mt-2 text-center">{error}</p>
               )}
             </div>
           </div>
@@ -203,7 +203,7 @@ export default function PricingModal({ onClose, authUser, onOpenAuth }) {
 
         {/* Footer */}
         <div className="px-6 pb-5 text-center">
-          <p className="text-hud-text/30 text-[10px] font-mono">
+          <p className="text-hud-text/30 text-[11px] font-mono">
             Secure payment via Stripe &nbsp;&bull;&nbsp; Cancel anytime &nbsp;&bull;&nbsp; No hidden fees
           </p>
         </div>

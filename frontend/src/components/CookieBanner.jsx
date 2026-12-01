@@ -55,8 +55,8 @@ const CookieBanner = ({ onOpenLegal }) => {
         <div className="flex items-start gap-3 flex-1 min-w-0">
           <span className="text-lg shrink-0 mt-0.5" style={{ color: '#00ff88' }}>⬡</span>
           <div className="min-w-0">
-            <p className="font-mono text-xs" style={{ color: '#c0cfe0', lineHeight: '1.6' }}>
-              <span className="font-bold" style={{ color: '#00ff88' }}>LIVEWAR3D</span>
+            <p className="font-sans text-[12.5px]" style={{ color: '#c0cfe0', lineHeight: '1.6' }}>
+              <span className="font-semibold" style={{ color: '#00ff88' }}>LiveWar3D</span>
               {' '}uses essential cookies to operate this service, and optional analytics cookies to improve it.
               {' '}
               <button
@@ -78,7 +78,7 @@ const CookieBanner = ({ onOpenLegal }) => {
                 <button
                   key={key}
                   onClick={() => onOpenLegal(key)}
-                  className="font-mono text-xs underline transition-colors hover:opacity-100"
+                  className="font-sans text-[12.5px] underline transition-colors hover:opacity-100"
                   style={{ color: '#00e5ff', opacity: 0.7 }}
                 >
                   {label}
@@ -92,25 +92,25 @@ const CookieBanner = ({ onOpenLegal }) => {
         <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
           <button
             onClick={() => accept(false)}
-            className="flex-1 sm:flex-none font-mono text-xs px-4 py-1.5 rounded border transition-all hover:opacity-80"
+            className="flex-1 sm:flex-none font-sans text-[13px] font-medium px-4 py-2 rounded-lg border transition-all hover:opacity-80"
             style={{
               color: '#c0cfe0',
               borderColor: 'rgba(192,207,224,0.25)',
               background: 'transparent',
             }}
           >
-            ESSENTIAL ONLY
+            Essential only
           </button>
           <button
             onClick={() => accept(true)}
-            className="flex-1 sm:flex-none font-mono text-xs px-4 py-1.5 rounded font-bold transition-all hover:opacity-90"
+            className="flex-1 sm:flex-none font-sans text-[13px] px-4 py-2 rounded-lg font-semibold transition-all hover:opacity-90"
             style={{
               background: '#00ff88',
               color: '#050810',
               border: 'none',
             }}
           >
-            ACCEPT ALL
+            Accept all
           </button>
         </div>
       </div>
@@ -139,10 +139,10 @@ const CookieBanner = ({ onOpenLegal }) => {
                 className="rounded p-2.5"
                 style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${color}22` }}
               >
-                <div className="font-mono text-xs font-bold mb-1" style={{ color }}>
+                <div className="font-sans text-[12.5px] font-bold mb-1" style={{ color }}>
                   {title}
                 </div>
-                <p className="font-mono text-xs" style={{ color: '#8a9bb0', lineHeight: '1.5' }}>
+                <p className="font-sans text-[12.5px]" style={{ color: '#8a9bb0', lineHeight: '1.5' }}>
                   {desc}
                 </p>
               </div>

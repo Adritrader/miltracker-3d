@@ -1,7 +1,7 @@
 /**
  * FilterPanel – HUD overlay controls in top-left corner
- * Mobile: hamburger button → slide-in drawer
- * Desktop: collapsible HUD panel
+ * Mobile: menu button → slide-in drawer
+ * Desktop: one card — status always visible, Layers / Filters sections fold
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -9,57 +9,19 @@ import { timeAgo } from '../utils/geoUtils.js';
 import { AIRCRAFT_ROLES } from '../utils/militaryFilter.js';
 import RegionActivity, { useRegionActivity } from './RegionActivity.jsx';
 
-function useMissionClock() {
-  const startRef = useRef(Date.now());
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setElapsed(Math.floor((Date.now() - startRef.current) / 1000)), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const h  = String(Math.floor(elapsed / 3600)).padStart(2, '0');
-  const m  = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
-  const s  = String(elapsed % 60).padStart(2, '0');
-  return `${h}:${m}:${s}`;
-}
-
 const COLOR_MAP = {
   'hud-green': { bg: 'rgba(0,255,136,0.2)', border: '#00ff88', dot: '#00ff88', text: 'text-hud-green' },
   'hud-blue':  { bg: 'rgba(0,170,255,0.2)', border: '#00aaff', dot: '#00aaff', text: 'text-hud-blue'  },
   'hud-amber': { bg: 'rgba(255,170,0,0.2)', border: '#ffaa00', dot: '#ffaa00', text: 'text-hud-amber'  },
 };
 
-const Toggle = ({ label, checked, onChange, color = 'hud-green' }) => {
-  const c = COLOR_MAP[color] || COLOR_MAP['hud-green'];
-  return (
-    <label
-      className="flex items-center gap-2 cursor-pointer group select-none"
-      onClick={(e) => { e.preventDefault(); onChange(!checked); }}
-    >
-      <div
-        className={`w-9 h-5 rounded-full border transition-colors duration-200 flex items-center px-0.5 cursor-pointer
-          ${checked ? 'bg-opacity-30 border-opacity-80' : 'bg-transparent border-hud-border'}`}
-        style={checked ? { background: c.bg, borderColor: c.border } : {}}
-      >
-        <div
-          className="w-4 h-4 rounded-full transition-all duration-200"
-          style={{
-            background: checked ? c.dot : '#334',
-            transform: checked ? 'translateX(16px)' : 'translateX(0)',
-          }}
-        />
-      </div>
-      <span className={`hud-label text-xs ${checked ? c.text : 'text-hud-text'}`}>{label}</span>
-    </label>
-  );
-};
-
 const SOURCE_BADGE = {
   'adsb.lol':       { label: 'adsb.lol',       color: '#00ff88' },
   'adsb.fi':        { label: 'adsb.fi',        color: '#00ff88' },
   'airplanes.live': { label: 'airplanes.live', color: '#00ff88' },
-  cached:           { label: 'CACHED (REAL)',          color: '#ffb347' },
-  empty:            { label: 'NO DATA YET',            color: '#ff4444' },
-  loading:          { label: 'CONNECTING...',          color: '#aaa' },
+  cached:           { label: 'Cached data (real)',     color: '#ffb347' },
+  empty:            { label: 'No data yet',            color: '#ff4444' },
+  loading:          { label: 'Connecting…',            color: '#aaa' },
 };
 
 /* ────────────────────────────────────────────────────────── */
@@ -120,17 +82,19 @@ export const MapLegend = ({ isMobile = false }) => {
   if (!open) return (
     <button
       onClick={() => setOpen(true)}
-      className="bg-hud-panel border border-hud-border text-hud-green text-[10px] font-mono font-bold
-                 px-2.5 py-1.5 rounded hover:border-hud-green transition-colors select-none pointer-events-auto"
+      className={`ui-chip pointer-events-auto ${isMobile ? 'px-2.5' : ''}`}
+      aria-label="Map legend"
+      title="Map legend"
     >
-      ◈ LEGEND
+      <span className="text-hud-green" aria-hidden="true">◈</span>
+      {!isMobile && <span>Legend</span>}
     </button>
   );
 
   const Tab = ({ id, label }) => (
     <button
       onClick={() => setTab(id)}
-      className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold transition-colors
+      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-colors
         ${tab === id ? 'bg-hud-green/20 text-hud-green border border-hud-green/40' : 'text-hud-text hover:text-white border border-transparent'}`}
     >
       {label}
@@ -138,7 +102,7 @@ export const MapLegend = ({ isMobile = false }) => {
   );
 
   const panelContent = (
-    <div className="bg-hud-panel border border-hud-border rounded p-2.5 shadow-lg pointer-events-auto"
+    <div className="hud-panel p-2.5 pointer-events-auto"
          style={{ width: isMobile ? 'calc(100vw - 32px)' : 290, maxWidth: 340, maxHeight: isMobile ? '75vh' : '70vh', overflowY: 'auto' }}>
       <div className="flex items-center justify-between mb-1.5">
         <span className="hud-title text-xs">MAP LEGEND</span>
@@ -157,8 +121,8 @@ export const MapLegend = ({ isMobile = false }) => {
         <div className="space-y-2">
           {/* Entities */}
           <div>
-            <div className="hud-label text-[10px] mb-1 opacity-70">ENTITIES</div>
-            <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[10px] font-mono">
+            <div className="hud-label text-[11px] mb-1 opacity-70">ENTITIES</div>
+            <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[11px] font-mono">
               <span className="text-white">✈ Aircraft</span>
               <span className="text-white">⬡ Mil Base</span>
               <span className="text-white">🚁 Helicopter</span>
@@ -174,8 +138,8 @@ export const MapLegend = ({ isMobile = false }) => {
 
           {/* Aircraft role colours */}
           <div>
-            <div className="hud-label text-[10px] mb-1 opacity-70">AIRCRAFT ROLE</div>
-            <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[10px] font-mono">
+            <div className="hud-label text-[11px] mb-1 opacity-70">AIRCRAFT ROLE</div>
+            <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[11px] font-mono">
               {Object.entries(AIRCRAFT_ROLES).map(([key, r]) => (
                 <span key={key} style={{ color: r.color }}>✈ {r.label}</span>
               ))}
@@ -184,14 +148,14 @@ export const MapLegend = ({ isMobile = false }) => {
 
           {/* Trail altitude gradient */}
           <div>
-            <div className="hud-label text-[10px] mb-1 opacity-70">AIRCRAFT TRAIL – ALTITUDE</div>
+            <div className="hud-label text-[11px] mb-1 opacity-70">AIRCRAFT TRAIL – ALTITUDE</div>
             <div className="h-3 rounded" style={{ background: 'linear-gradient(to right, #00ffff 0%, #00ff00 25%, #ffff00 50%, #ff8000 75%, #ff0000 100%)' }} />
-            <div className="flex justify-between text-[9px] font-mono mt-0.5">
+            <div className="flex justify-between text-[10px] font-mono mt-0.5">
               {ALT_STOPS.map(s => (
                 <span key={s.alt} style={{ color: s.color }}>{s.alt}</span>
               ))}
             </div>
-            <div className="text-[8px] font-mono text-hud-text opacity-60 mt-0.5 text-center">
+            <div className="text-[10px] font-mono text-hud-text opacity-60 mt-0.5 text-center">
               metres · trail fades older segments
             </div>
           </div>
@@ -199,8 +163,8 @@ export const MapLegend = ({ isMobile = false }) => {
           {/* Severity + Credibility side by side  */}
           <div className="flex gap-3">
             <div className="flex-1">
-              <div className="hud-label text-[10px] mb-1 opacity-70">SEVERITY</div>
-              <div className="flex flex-col gap-0.5 text-[10px] font-mono font-bold">
+              <div className="hud-label text-[11px] mb-1 opacity-70">SEVERITY</div>
+              <div className="flex flex-col gap-0.5 text-[11px] font-mono font-bold">
                 <span style={{color:'#ff2222'}}>● CRITICAL</span>
                 <span style={{color:'#ff6600'}}>● HIGH</span>
                 <span style={{color:'#ffaa00'}}>● MEDIUM</span>
@@ -208,8 +172,8 @@ export const MapLegend = ({ isMobile = false }) => {
               </div>
             </div>
             <div className="flex-1">
-              <div className="hud-label text-[10px] mb-1 opacity-70">CREDIBILITY</div>
-              <div className="flex flex-col gap-0.5 text-[10px] font-mono font-bold">
+              <div className="hud-label text-[11px] mb-1 opacity-70">CREDIBILITY</div>
+              <div className="flex flex-col gap-0.5 text-[11px] font-mono font-bold">
                 <span style={{ color: '#00ff88' }}>≥70 % HIGH</span>
                 <span style={{ color: '#ffaa00' }}>≥45 % MED</span>
                 <span style={{ color: '#ff6666' }}>&lt;45 % LOW</span>
@@ -218,9 +182,9 @@ export const MapLegend = ({ isMobile = false }) => {
           </div>
 
           {/* Alliances + special */}
-          <div className="flex gap-3 text-[10px] font-mono">
+          <div className="flex gap-3 text-[11px] font-mono">
             <div className="flex-1">
-              <div className="hud-label text-[10px] mb-1 opacity-70">ALLIANCES</div>
+              <div className="hud-label text-[11px] mb-1 opacity-70">ALLIANCES</div>
               <div className="flex flex-col gap-0.5">
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#4488ff] inline-block" /> NATO</span>
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#ff4444] inline-block" /> ADVERSARY</span>
@@ -228,7 +192,7 @@ export const MapLegend = ({ isMobile = false }) => {
               </div>
             </div>
             <div className="flex-1">
-              <div className="hud-label text-[10px] mb-1 opacity-70">SPECIAL</div>
+              <div className="hud-label text-[11px] mb-1 opacity-70">SPECIAL</div>
               <div className="flex flex-col gap-0.5">
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#FFD700] inline-block" /> Tracked</span>
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-white inline-block" /> Default</span>
@@ -238,8 +202,8 @@ export const MapLegend = ({ isMobile = false }) => {
 
           {/* Base types */}
           <div>
-            <div className="hud-label text-[10px] mb-1 opacity-70">MILITARY BASE TYPES</div>
-            <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[10px] font-mono">
+            <div className="hud-label text-[11px] mb-1 opacity-70">MILITARY BASE TYPES</div>
+            <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[11px] font-mono">
               {BASE_TYPES.map(b => (
                 <span key={b.code} style={{ color: b.color }}>[{b.code}] {b.label}</span>
               ))}
@@ -248,22 +212,22 @@ export const MapLegend = ({ isMobile = false }) => {
 
           {/* Danger zone rings */}
           <div>
-            <div className="hud-label text-[10px] mb-1 opacity-70">DANGER ZONE PERIMETER</div>
-            <div className="flex gap-2 text-[10px] font-mono font-bold">
+            <div className="hud-label text-[11px] mb-1 opacity-70">DANGER ZONE PERIMETER</div>
+            <div className="flex gap-2 text-[11px] font-mono font-bold">
               <span style={{color:'#ff2222'}}>━ CRIT</span>
               <span style={{color:'#ff6600'}}>━ HIGH</span>
               <span style={{color:'#ffaa00'}}>━ MED</span>
               <span style={{color:'#00ff88'}}>━ LOW</span>
             </div>
-            <div className="text-[8px] font-mono text-hud-text opacity-60 mt-0.5">
+            <div className="text-[10px] font-mono text-hud-text opacity-60 mt-0.5">
               glow polyline · crosshair center pin
             </div>
           </div>
 
           {/* News categories */}
           <div>
-            <div className="hud-label text-[10px] mb-1 opacity-70">NEWS PIN COLOURS</div>
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] font-mono">
+            <div className="hud-label text-[11px] mb-1 opacity-70">NEWS PIN COLOURS</div>
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-mono">
               {NEWS_CATEGORIES.map(n => (
                 <span key={n.label} style={{ color: n.color }}>● {n.label}</span>
               ))}
@@ -275,25 +239,25 @@ export const MapLegend = ({ isMobile = false }) => {
       {/* ─── EVENTS TAB ─── */}
       {tab === 'events' && (
         <div className="space-y-2">
-          <div className="hud-label text-[10px] mb-1 opacity-70">CONFLICT EVENT TYPES</div>
-          <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[10px] font-mono font-bold">
+          <div className="hud-label text-[11px] mb-1 opacity-70">CONFLICT EVENT TYPES</div>
+          <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[11px] font-mono font-bold">
             {EVENT_COLORS.map(e => (
               <span key={e.label} style={{ color: e.color }}>◆ {e.label}</span>
             ))}
           </div>
-          <div className="text-[8px] font-mono text-hud-text opacity-60 mt-1">
+          <div className="text-[10px] font-mono text-hud-text opacity-60 mt-1">
             Each event has a severity ring (CRIT / HIGH / MED / LOW) and unique SVG symbol.
             Cluster badges show event count when zoomed out.
           </div>
 
           {/* FIRMS detail */}
           <div>
-            <div className="hud-label text-[10px] mb-1 opacity-70">NASA FIRMS HOTSPOTS</div>
-            <div className="flex gap-3 text-[10px] font-mono">
+            <div className="hud-label text-[11px] mb-1 opacity-70">NASA FIRMS HOTSPOTS</div>
+            <div className="flex gap-3 text-[11px] font-mono">
               <span style={{color:'#ff6600'}}>🔥 Single</span>
               <span style={{color:'#ff4400'}}>⊙ Cluster</span>
             </div>
-            <div className="text-[8px] font-mono text-hud-text opacity-60 mt-0.5">
+            <div className="text-[10px] font-mono text-hud-text opacity-60 mt-0.5">
               thermal anomalies via MODIS / VIIRS satellite
             </div>
           </div>
@@ -303,8 +267,8 @@ export const MapLegend = ({ isMobile = false }) => {
       {/* ─── COUNTRIES TAB ─── */}
       {tab === 'countries' && (
         <div className="space-y-2">
-          <div className="hud-label text-[10px] mb-1 opacity-70">AIRCRAFT / SHIP COLOURS BY COUNTRY</div>
-          <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[10px] font-mono font-bold">
+          <div className="hud-label text-[11px] mb-1 opacity-70">AIRCRAFT / SHIP COLOURS BY COUNTRY</div>
+          <div className="grid grid-cols-2 gap-y-0.5 gap-x-2 text-[11px] font-mono font-bold">
             {COUNTRY_COLORS.map(c => (
               <span key={c.label} className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ backgroundColor: c.color }} />
@@ -312,7 +276,7 @@ export const MapLegend = ({ isMobile = false }) => {
               </span>
             ))}
           </div>
-          <div className="text-[8px] font-mono text-hud-text opacity-60 mt-1">
+          <div className="text-[10px] font-mono text-hud-text opacity-60 mt-1">
             Icons use white by default — country colour applies when hex/MMSI is matched.
             Tracked entities override to gold (#FFD700).
           </div>
@@ -336,175 +300,251 @@ export const MapLegend = ({ isMobile = false }) => {
 };
 
 /* ────────────────────────────────────────────────────────── */
-/* Shared inner panel content (used by desktop + drawer)     */
+/* Building blocks                                            */
 /* ────────────────────────────────────────────────────────── */
-const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, aircraftSource, isPro = false, authUser = null, onOpenPricing, onLoginClick }) => (
-  <>
-    {/* Layer toggles */}
-    <div className="hud-panel px-3 py-2 space-y-2">
-      <div className="hud-title mb-1">LAYERS</div>
-      <Toggle label="AIRCRAFT"     checked={filters.showAircraft}      onChange={v => set('showAircraft', v)} />
-      <Toggle label="WARSHIPS"     checked={filters.showShips}         onChange={v => set('showShips', v)} />
-      <Toggle label="CONFLICT EVTS"checked={filters.showConflicts}     onChange={v => set('showConflicts', v)} />
-      <Toggle label="FIRMS HEAT"   checked={filters.showFIRMS ?? true} onChange={v => set('showFIRMS', v)} color="hud-amber" />
-      {/* NEWS EVENTS — Pro only on globe */}
-      <div className="flex items-center justify-between gap-1">
-        <Toggle
-          label="NEWS EVENTS"
-          checked={filters.showNews && isPro}
-          onChange={v => { if (!isPro) { onOpenPricing?.(); return; } set('showNews', v); }}
-          color="hud-amber"
-        />
-        {!isPro && (
-          <span className="text-[8px] font-mono text-hud-amber/60 shrink-0">🔒 PRO</span>
-        )}
-      </div>
-      <Toggle label="DANGER ZONES" checked={filters.showDanger}        onChange={v => set('showDanger', v)} />
-      <Toggle label="MIL BASES"    checked={filters.showBases}         onChange={v => set('showBases', v)} color="hud-amber" />
-      {/* LIVE CAMS — Pro only */}
-      <div className="flex items-center justify-between gap-1">
-        <Toggle
-          label="LIVE CAMS"
-          checked={filters.showCameras && isPro}
-          onChange={v => { if (!isPro) { onOpenPricing?.(); return; } set('showCameras', v); }}
-          color="hud-blue"
-        />
-        {!isPro && (
-          <span className="text-[8px] font-mono text-hud-blue/60 shrink-0">🔒 PRO</span>
-        )}
-      </div>
-      <Toggle label="ON GROUND"    checked={filters.showOnGround}      onChange={v => set('showOnGround', v)} />
-      <div className="border-t border-hud-border/50 pt-2 mt-1">
-        <Toggle label="SPACE VIEW" checked={spaceView} onChange={onSpaceViewChange} color="hud-blue" />
-        <div className="text-hud-text text-xs mt-0.5 pl-11 opacity-60">Real atmosphere + lighting</div>
-      </div>
-    </div>
-
-    {/* Alliance filter */}
-    <div className="hud-panel px-3 py-2">
-      <div className="hud-title mb-2">ALLIANCE / BLOC</div>
-      <div className="grid grid-cols-2 gap-1">
-        {[
-          { value: 'ALL',             label: '🌐 ALL',         color: '#00ff88' },
-          { value: 'NATO',            label: '🔵 NATO',        color: '#4488ff' },
-          { value: 'Axis of Concern', label: '🔴 ADVERSARIES', color: '#ff4444' },
-          { value: 'Other',           label: '⬜ OTHERS',      color: '#ffaa00' },
-        ].map(opt => (
-          <button
-            key={opt.value}
-            onClick={() => set('alliance', opt.value)}
-            className={`text-xs font-mono px-2 py-1 rounded border transition-all duration-150 ${
-              filters.alliance === opt.value
-                ? 'border-current font-bold'
-                : 'border-hud-border text-hud-text hover:border-hud-border/80'
-            }`}
-            style={filters.alliance === opt.value ? { color: opt.color, borderColor: opt.color, background: `${opt.color}18` } : {}}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
-    </div>
-
-    {/* Country filter */}
-    <div className="hud-panel px-3 py-2">
-      <div className="hud-title mb-2 flex items-center justify-between">
-        <span>COUNTRY FILTER</span>
-        {!isPro && <span className="text-[8px] font-mono text-hud-amber/60">🔒 PRO</span>}
-      </div>
-      <select
-        value={isPro ? filters.country : 'ALL'}
-        onMouseDown={e => { if (!isPro) { e.preventDefault(); onOpenPricing?.(); } }}
-        onKeyDown={e => { if (!isPro && e.key !== 'Tab') { e.preventDefault(); onOpenPricing?.(); } }}
-        onChange={e => { if (isPro) set('country', e.target.value); }}
-        className="w-full bg-hud-bg border border-hud-border text-hud-green font-mono text-xs
-                   px-2 py-1 rounded outline-none focus:border-hud-green cursor-pointer"
-      >
-        <option value="ALL">🌐 ALL COUNTRIES</option>
-        <option value="United States">🇺🇸 United States</option>
-        <option value="Russia">🇷🇺 Russia</option>
-        <option value="China">🇨🇳 China</option>
-        <option value="United Kingdom">🇬🇧 United Kingdom</option>
-        <option value="France">🇫🇷 France</option>
-        <option value="Germany">🇩🇪 Germany</option>
-        <option value="Israel">🇮🇱 Israel</option>
-        <option value="Turkey">🇹🇷 Turkey</option>
-        <option value="Ukraine">🇺🇦 Ukraine</option>
-      </select>
-    </div>
-
-    {/* Mission type filter */}
-    <div className="hud-panel px-3 py-2">
-      <div className="hud-title mb-2 flex items-center justify-between">
-        <span>MISSION TYPE</span>
-        {!isPro && <span className="text-[8px] font-mono text-hud-amber/60">🔒 PRO</span>}
-      </div>
-      <select
-        value={isPro ? (filters.missionType || 'ALL') : 'ALL'}
-        onMouseDown={e => { if (!isPro) { e.preventDefault(); onOpenPricing?.(); } }}
-        onKeyDown={e => { if (!isPro && e.key !== 'Tab') { e.preventDefault(); onOpenPricing?.(); } }}
-        onChange={e => { if (isPro) set('missionType', e.target.value); }}
-        className="w-full bg-hud-bg border border-hud-border text-hud-green font-mono text-xs
-                   px-2 py-1 rounded outline-none focus:border-hud-green cursor-pointer"
-      >
-        <option value="ALL">&#9654; ALL MISSIONS</option>
-        <option value="FIGHTER">&#9651; FIGHTER</option>
-        <option value="BOMBER">&#11044; BOMBER</option>
-        <option value="ISR">&#9670; ISR / RECON</option>
-        <option value="TANKER">&#9632; TANKER</option>
-        <option value="TRANSPORT">&#9660; TRANSPORT</option>
-        <option value="PATROL">&#9650; PATROL</option>
-        <option value="HELICOPTER">&#9904; HELICOPTER</option>
-      </select>
-    </div>
-
-    {/* Radar animation */}
-    <div className="hud-panel px-3 py-2 flex items-center gap-3">
-      <div className="relative w-8 h-8 shrink-0">
-        <div className="absolute inset-0 rounded-full border border-hud-green opacity-30" />
-        <div className="absolute inset-1 rounded-full border border-hud-green opacity-20" />
-        <div
-          className="absolute bottom-1/2 left-1/2 w-0.5 h-1/2 bg-hud-green radar-sweep opacity-80"
-          style={{ transformOrigin: '50% 100%', transform: 'translateX(-50%)' }}
-        />
-        <div className="absolute top-1/2 left-1/2 w-1.5 h-1.5 bg-hud-green rounded-full -translate-x-1/2 -translate-y-1/2" />
-      </div>
-      <div>
-        <div className="hud-title text-xs">ACTIVE SCAN</div>
-        <div className="text-hud-text text-xs">30s refresh</div>
-      </div>
-    </div>
-
-    {/* Upgrade banner for non-Pro users */}
-    {!isPro && (
-      <div
-        className="hud-panel px-3 py-2.5 border border-hud-green/30 bg-hud-green/5 cursor-pointer
-                   hover:border-hud-green/60 hover:bg-hud-green/10 transition-all duration-150"
-        onClick={onOpenPricing}
-      >
-        <div className="text-hud-green text-[10px] font-mono font-bold uppercase tracking-widest mb-1">
-          ⚡ Upgrade to Pro
-        </div>
-        <div className="text-hud-text/70 text-[9px] font-mono leading-snug">
-          Unlock news globe pins, live cameras, AI intel, country &amp; mission filters, unlimited tracking, history trails, SITREP, timeline replay &amp; more.
-        </div>
-        {!authUser && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onLoginClick?.(); }}
-            className="mt-2 w-full text-center text-[9px] font-mono text-hud-amber border border-hud-amber/30
-                       py-1 rounded hover:bg-hud-amber/10 transition-colors"
-          >
-            ⊙ Login / Register
-          </button>
-        )}
-      </div>
-    )}
-  </>
+const Chevron = ({ open }) => (
+  <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"
+       className={`transition-transform duration-150 ${open ? 'rotate-180' : ''}`}>
+    <path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
 );
+
+const ProTag = () => (
+  <span className="ml-auto shrink-0 text-[11px] font-sans font-semibold text-hud-amber/90 border border-hud-amber/30 rounded px-1 leading-4">
+    PRO
+  </span>
+);
+
+/** Collapsible section; open/closed is remembered per browser. */
+const Section = ({ id, title, defaultOpen = true, aside = null, children }) => {
+  const key = `lw3d_section_${id}`;
+  const [open, setOpen] = useState(() => {
+    try { const v = localStorage.getItem(key); return v == null ? defaultOpen : v === '1'; } catch { return defaultOpen; }
+  });
+  useEffect(() => { try { localStorage.setItem(key, open ? '1' : '0'); } catch { /* storage blocked */ } }, [key, open]);
+  return (
+    <div className="border-t border-white/[0.06]">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        className="w-full flex items-center gap-2 px-3 py-2 text-[11px] font-sans font-semibold uppercase tracking-[0.08em]
+                   text-slate-400 hover:text-slate-200 transition-colors"
+      >
+        <span>{title}</span>
+        {aside && <span className="normal-case tracking-normal font-normal text-slate-500">{aside}</span>}
+        <span className="ml-auto"><Chevron open={open} /></span>
+      </button>
+      {open && <div className="px-2 pb-2.5">{children}</div>}
+    </div>
+  );
+};
+
+const Toggle = ({ label, checked, onChange, color = 'hud-green', locked = false, hint = null }) => {
+  const c = COLOR_MAP[color] || COLOR_MAP['hud-green'];
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="w-full flex items-center gap-2.5 px-1.5 py-[5px] rounded-md text-left select-none
+                 hover:bg-white/[0.04] transition-colors"
+    >
+      <span
+        className="relative w-8 h-[18px] rounded-full border shrink-0 transition-colors duration-200"
+        style={checked ? { background: c.bg, borderColor: c.border } : { borderColor: '#2a3646', background: 'rgba(255,255,255,0.02)' }}
+      >
+        <span
+          className="absolute top-[2px] left-[2px] w-3 h-3 rounded-full transition-transform duration-200"
+          style={{ background: checked ? c.dot : '#3d4a5c', transform: checked ? 'translateX(14px)' : 'none' }}
+        />
+      </span>
+      <span className={`font-sans text-[12.5px] leading-tight ${checked ? 'text-slate-100' : 'text-slate-400'}`}>
+        {label}
+        {hint && <span className="block text-[10.5px] text-slate-500">{hint}</span>}
+      </span>
+      {locked && <ProTag />}
+    </button>
+  );
+};
+
+const Stat = ({ value, label, color, title }) => (
+  <div className="flex-1 min-w-0 rounded-lg bg-white/[0.03] border border-white/[0.05] px-2 py-1.5" title={title}>
+    <div className="font-mono text-[18px] leading-none font-bold" style={{ color }}>{value}</div>
+    <div className="font-sans text-[10.5px] text-slate-400 mt-1 truncate">{label}</div>
+  </div>
+);
+
+/* ────────────────────────────────────────────────────────── */
+/* Status block (desktop card + mobile drawer)                */
+/* ────────────────────────────────────────────────────────── */
+const StatusBlock = ({ aircraftCount, shipCount, liveShipCount, newsCount, conflictCount, alertCount, lastUpdate, aircraftSource, regionActivity, isPro, onOpenPricing }) => {
+  const badge = SOURCE_BADGE[aircraftSource] || SOURCE_BADGE.loading;
+  const live = liveShipCount ?? shipCount;
+  return (
+    <div className="px-3 pb-2.5">
+      <div className="flex gap-1.5">
+        <Stat value={aircraftCount} label="aircraft" color="#38bdf8" title="Military aircraft broadcasting ADS-B" />
+        <Stat
+          value={live}
+          label={live < shipCount ? 'live ships' : 'ships'}
+          color="#38bdf8"
+          title={`${live} ships with live AIS · ${shipCount - live} more shown at their last known position (home port)`}
+        />
+        <Stat value={alertCount} label="alerts" color="#f87171" title="Threat alerts from the last 72 h of news" />
+      </div>
+      <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap mt-2 font-sans text-[11px] text-slate-400">
+        <span><span className="text-hud-amber font-semibold">{newsCount}</span> news on map</span>
+        <span className="text-slate-600">·</span>
+        <span><span className="text-orange-400 font-semibold">{conflictCount}</span> events</span>
+      </div>
+      <div className="flex items-center gap-1.5 mt-1 font-sans text-[11px]">
+        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: badge.color }} />
+        <span style={{ color: badge.color }}>{badge.label}</span>
+        {lastUpdate?.aircraft && <span className="text-slate-500 ml-auto">updated {timeAgo(lastUpdate.aircraft)}</span>}
+      </div>
+      <RegionActivity regions={regionActivity} isPro={isPro} onOpenPricing={onOpenPricing} />
+    </div>
+  );
+};
+
+/* ────────────────────────────────────────────────────────── */
+/* Controls (shared by desktop card + mobile drawer)          */
+/* ────────────────────────────────────────────────────────── */
+const ALLIANCES = [
+  { value: 'ALL',             label: 'All',         color: '#00ff88' },
+  { value: 'NATO',            label: 'NATO',        color: '#4488ff' },
+  { value: 'Axis of Concern', label: 'Adversaries', color: '#ff4444' },
+  { value: 'Other',           label: 'Others',      color: '#ffaa00' },
+];
+
+const SELECT_CLS = `w-full bg-[#0a0f18] border border-white/[0.08] text-slate-200 font-sans text-[12px]
+                    px-2 py-1.5 rounded-md outline-none focus:border-hud-green/60 cursor-pointer`;
+
+const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, isPro = false, authUser = null, onOpenPricing, onLoginClick }) => {
+  const filtersActive = filters.alliance !== 'ALL' || (isPro && (filters.country !== 'ALL' || (filters.missionType || 'ALL') !== 'ALL'));
+  const proOnly = (fn) => (v) => { if (!isPro) { onOpenPricing?.(); return; } fn(v); };
+  return (
+    <>
+      <Section id="layers" title="Layers" defaultOpen>
+        <Toggle label="Aircraft"        checked={filters.showAircraft}      onChange={v => set('showAircraft', v)} />
+        <Toggle label="Warships"        checked={filters.showShips}         onChange={v => set('showShips', v)} />
+        <Toggle label="Conflict events" checked={filters.showConflicts}     onChange={v => set('showConflicts', v)} />
+        <Toggle label="Danger zones"    checked={filters.showDanger}        onChange={v => set('showDanger', v)} />
+        <Toggle label="Fires (NASA FIRMS)" checked={filters.showFIRMS ?? true} onChange={v => set('showFIRMS', v)} color="hud-amber" />
+        <Toggle label="Military bases"  checked={filters.showBases}         onChange={v => set('showBases', v)} color="hud-amber" />
+        <Toggle label="News on globe"   checked={filters.showNews && isPro}  onChange={proOnly(v => set('showNews', v))} color="hud-amber" locked={!isPro} />
+        <Toggle label="Live cameras"    checked={filters.showCameras && isPro} onChange={proOnly(v => set('showCameras', v))} color="hud-blue" locked={!isPro} />
+        <Toggle label="Aircraft on ground" checked={filters.showOnGround}   onChange={v => set('showOnGround', v)} />
+        <div className="mt-1 pt-1 border-t border-white/[0.05]">
+          <Toggle label="Space view" hint="Real atmosphere and lighting" checked={spaceView} onChange={onSpaceViewChange} color="hud-blue" />
+        </div>
+      </Section>
+
+      <Section id="filters" title="Filters" defaultOpen={false} aside={filtersActive ? '● active' : null}>
+        <div className="px-1.5 space-y-2.5">
+          <div>
+            <div className="font-sans text-[11px] text-slate-500 mb-1">Alliance / bloc</div>
+            <div className="grid grid-cols-2 gap-1">
+              {ALLIANCES.map(opt => {
+                const on = filters.alliance === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => set('alliance', opt.value)}
+                    className={`flex items-center gap-1.5 font-sans text-[12px] px-2 py-1 rounded-md border transition-colors ${
+                      on ? 'font-semibold' : 'border-white/[0.07] text-slate-400 hover:text-slate-200 hover:border-white/20'}`}
+                    style={on ? { color: opt.color, borderColor: `${opt.color}99`, background: `${opt.color}14` } : undefined}
+                  >
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: opt.color }} />
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <label className="block">
+            <span className="flex items-center font-sans text-[11px] text-slate-500 mb-1">Country{!isPro && <ProTag />}</span>
+            <select
+              value={isPro ? filters.country : 'ALL'}
+              onMouseDown={e => { if (!isPro) { e.preventDefault(); onOpenPricing?.(); } }}
+              onKeyDown={e => { if (!isPro && e.key !== 'Tab') { e.preventDefault(); onOpenPricing?.(); } }}
+              onChange={e => { if (isPro) set('country', e.target.value); }}
+              className={SELECT_CLS}
+            >
+              <option value="ALL">All countries</option>
+              <option value="United States">🇺🇸 United States</option>
+              <option value="Russia">🇷🇺 Russia</option>
+              <option value="China">🇨🇳 China</option>
+              <option value="United Kingdom">🇬🇧 United Kingdom</option>
+              <option value="France">🇫🇷 France</option>
+              <option value="Germany">🇩🇪 Germany</option>
+              <option value="Israel">🇮🇱 Israel</option>
+              <option value="Turkey">🇹🇷 Turkey</option>
+              <option value="Ukraine">🇺🇦 Ukraine</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="flex items-center font-sans text-[11px] text-slate-500 mb-1">Mission type{!isPro && <ProTag />}</span>
+            <select
+              value={isPro ? (filters.missionType || 'ALL') : 'ALL'}
+              onMouseDown={e => { if (!isPro) { e.preventDefault(); onOpenPricing?.(); } }}
+              onKeyDown={e => { if (!isPro && e.key !== 'Tab') { e.preventDefault(); onOpenPricing?.(); } }}
+              onChange={e => { if (isPro) set('missionType', e.target.value); }}
+              className={SELECT_CLS}
+            >
+              <option value="ALL">All missions</option>
+              <option value="FIGHTER">Fighter</option>
+              <option value="BOMBER">Bomber</option>
+              <option value="ISR">ISR / reconnaissance</option>
+              <option value="TANKER">Tanker</option>
+              <option value="TRANSPORT">Transport</option>
+              <option value="PATROL">Maritime patrol</option>
+              <option value="HELICOPTER">Helicopter</option>
+            </select>
+          </label>
+        </div>
+      </Section>
+
+      {!isPro && (
+        <div className="border-t border-white/[0.06] px-3 py-2.5">
+          <button
+            type="button"
+            onClick={onOpenPricing}
+            className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left
+                       bg-hud-green/[0.07] border border-hud-green/25 hover:bg-hud-green/[0.12] hover:border-hud-green/50 transition-colors"
+          >
+            <span className="font-sans text-[12px] text-slate-200 leading-snug">
+              <span className="text-hud-green font-semibold">Pro</span> — news pins, cameras, AI intel, history &amp; replay
+            </span>
+            <span className="text-hud-green text-sm" aria-hidden="true">→</span>
+          </button>
+          {!authUser && (
+            <button
+              type="button"
+              onClick={onLoginClick}
+              className="mt-1.5 w-full font-sans text-[11.5px] text-slate-400 hover:text-hud-amber transition-colors"
+            >
+              Log in or create a free account
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+};
 
 /* ────────────────────────────────────────────────────────── */
 /* Main FilterPanel                                           */
 /* ────────────────────────────────────────────────────────── */
+const CARD_CLS = 'rounded-xl border border-white/[0.08] shadow-2xl shadow-black/50';
+const CARD_BG  = { background: 'rgba(8,12,20,0.86)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' };
+
 const FilterPanel = ({
   filters, onFilterChange,
   aircraftCount, shipCount, liveShipCount = null, newsCount, conflictCount = 0, alertCount,
@@ -514,193 +554,137 @@ const FilterPanel = ({
   isPro = false, authUser = null, onOpenPricing,
 }) => {
   const set = (key, value) => onFilterChange({ ...filters, [key]: value });
-  const missionTime = useMissionClock();
   const regionActivity = useRegionActivity();
-  const [panelOpen,  setPanelOpen]  = useState(true);
+  const [panelOpen, setPanelOpen] = useState(() => {
+    try { return localStorage.getItem('lw3d_panel_open') !== '0'; } catch { return true; }
+  });
+  useEffect(() => { try { localStorage.setItem('lw3d_panel_open', panelOpen ? '1' : '0'); } catch { /* ignore */ } }, [panelOpen]);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Close drawer when switching to desktop
   useEffect(() => { if (!isMobile) setDrawerOpen(false); }, [isMobile]);
 
-  /* ── Status grid shared between mobile drawer header and desktop panel ── */
-  const StatusGrid = () => (
-    <>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs font-mono mt-1">
-        <span className="text-hud-text">▲ <span className="text-hud-blue font-bold">{aircraftCount}</span> aircraft</span>
-        <span className="text-hud-text" title="Live AIS positions vs. last known homeport/deployment positions">
-          ▬ <span className="text-hud-blue font-bold">{shipCount}</span> ships
-          {liveShipCount != null && liveShipCount < shipCount && (
-            <span className="text-hud-text/70"> ({liveShipCount} live)</span>
-          )}
-        </span>
-        <span className="text-hud-text">■ <span className="text-hud-amber font-bold">{newsCount}</span> news</span>
-        <span className="text-hud-text">⚠ <span className="text-red-400 font-bold">{alertCount}</span> alerts</span>
-        <span className="text-hud-text">◆ <span className="text-orange-400 font-bold">{conflictCount}</span> events</span>
-      </div>
-      <div className="flex items-center justify-between mt-1">
-        {lastUpdate?.aircraft && (
-          <div className="text-hud-text text-xs">{timeAgo(lastUpdate.aircraft)}</div>
-        )}
-        <div className="text-hud-text text-xs font-mono ml-auto">
-          <span className="hud-label">T+ </span>
-          <span className="text-hud-amber">{missionTime}</span>
-        </div>
-      </div>
-      {(() => {
-        const badge = SOURCE_BADGE[aircraftSource] || SOURCE_BADGE.loading;
-        return (
-          <div className="flex items-center gap-1 mt-1">
-            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: badge.color }} />
-            <span className="font-mono text-xs" style={{ color: badge.color }}>{badge.label}</span>
-          </div>
-        );
-      })()}
-      <RegionActivity regions={regionActivity} isPro={isPro} onOpenPricing={onOpenPricing} />
-    </>
+  const statusProps = { aircraftCount, shipCount, liveShipCount, newsCount, conflictCount, alertCount, lastUpdate, aircraftSource, regionActivity, isPro, onOpenPricing };
+  const bodyProps = { filters, set, spaceView, onSpaceViewChange, isPro, authUser, onOpenPricing, onLoginClick };
+
+  const LiveBadge = () => (
+    <span className={`flex items-center gap-1.5 font-sans text-[11px] font-semibold ${connected ? 'text-hud-green' : 'text-red-400'}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${connected ? 'bg-hud-green animate-pulse' : 'bg-red-500'}`} />
+      {connected ? 'Live' : 'Offline'}
+    </span>
   );
 
   /* ══════════════════════════════════════════════════════════
-     MOBILE — hamburger button + slide-in drawer
+     MOBILE — menu button + slide-in drawer
   ══════════════════════════════════════════════════════════ */
   if (isMobile) {
     return (
       <>
-        {/* Hamburger pill button */}
+        {/* Menu button (alerts have their own button on the right) */}
         <button
           onClick={() => setDrawerOpen(true)}
-          className="fixed left-4 z-50 bg-hud-panel flex items-center gap-2 px-3 py-2 rounded-lg
-                     border border-hud-border active:scale-95 transition-transform duration-100 select-none"
-          style={{ top: 11 }}
+          className={`fixed left-3 z-50 flex items-center gap-2 h-10 px-3 active:scale-95 transition-transform duration-100 select-none ${CARD_CLS}`}
+          style={{ top: 10, ...CARD_BG }}
           aria-label="Open menu"
         >
-          {/* Hamburger icon */}
-          <div className="flex flex-col gap-[4px]">
+          <span className="flex flex-col gap-[4px]" aria-hidden="true">
             <span className="block w-4 h-[2px] bg-hud-green rounded" />
             <span className="block w-4 h-[2px] bg-hud-green rounded" />
             <span className="block w-4 h-[2px] bg-hud-green rounded" />
-          </div>
-          {/* Status dot */}
+          </span>
           <span className={`w-2 h-2 rounded-full ${connected ? 'bg-hud-green' : 'bg-red-500'}`} />
-          {/* Alert badge */}
-          {alertCount > 0 && (
-            <span className="bg-red-500 text-white text-[10px] font-bold font-mono rounded-full min-w-[16px] h-4
-                             flex items-center justify-center px-1 leading-none">
-              {alertCount > 99 ? '99+' : alertCount}
-            </span>
-          )}
         </button>
 
         {/* Backdrop */}
         {drawerOpen && (
-          <div
-            className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-[1px]"
-            onClick={() => setDrawerOpen(false)}
-          />
+          <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-[1px]" onClick={() => setDrawerOpen(false)} />
         )}
 
         {/* Slide-in drawer */}
         <div
-          className="fixed top-0 left-0 bottom-0 z-[70] w-72 flex flex-col
-                     transition-transform duration-300 ease-in-out"
+          className="fixed top-0 left-0 bottom-0 z-[70] w-[19rem] max-w-[86vw] flex flex-col transition-transform duration-300 ease-in-out"
           style={{
-            background: 'rgba(5,10,18,0.97)',
-            borderRight: '1px solid rgba(0,255,136,0.18)',
+            background: 'rgba(6,10,17,0.97)',
+            borderRight: '1px solid rgba(255,255,255,0.08)',
             transform: drawerOpen ? 'translateX(0)' : 'translateX(-100%)',
           }}
+          aria-hidden={!drawerOpen}
         >
-          {/* Drawer header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-hud-border/40 shrink-0">
-            <span className="hud-title text-glitch text-sm">LIVEWAR3D</span>
-            <div className="flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full ${connected ? 'bg-hud-green' : 'bg-red-500'}`} />
-              <span className="hud-label text-xs">{connected ? 'LIVE' : 'OFFLINE'}</span>
+          <div className="flex items-center justify-between px-3 py-3 shrink-0">
+            <span className="font-mono text-[15px] font-bold tracking-[0.12em] text-hud-green">LIVEWAR3D</span>
+            <div className="flex items-center gap-3">
+              <LiveBadge />
               <button
                 onClick={() => setDrawerOpen(false)}
-                className="text-hud-text hover:text-hud-green text-lg leading-none ml-2 transition-colors duration-150"
+                className="w-8 h-8 flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06]"
                 aria-label="Close menu"
               >✕</button>
             </div>
           </div>
 
-          {/* Drawer status summary */}
-          <div className="px-4 pt-2 pb-1 border-b border-hud-border/30 shrink-0">
-            <StatusGrid />
-          </div>
+          <StatusBlock {...statusProps} />
 
-          {/* Search entities button */}
-          <div className="px-4 pt-2 shrink-0">
+          <div className="px-3 pb-2.5 grid grid-cols-2 gap-1.5 shrink-0">
             <button
               onClick={() => { setDrawerOpen(false); onSearchOpen?.(); }}
-              className="w-full hud-btn text-xs px-3 py-2 flex items-center justify-center gap-2 rounded
-                         border border-hud-border hover:border-hud-green transition-colors duration-150"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] py-2 font-sans text-[12.5px] text-slate-200 hover:border-hud-green/50"
             >
-              <span>⌕</span>
-              <span className="hud-label tracking-wider">SEARCH ENTITIES</span>
+              <span aria-hidden="true">⌕</span> Search
             </button>
-            <button
-              onClick={() => { setDrawerOpen(false); onLoginClick?.(); }}
-              className="w-full mt-1 hud-btn text-xs px-3 py-2 flex items-center justify-center gap-2 rounded
-                         border border-hud-border hover:border-hud-amber transition-colors duration-150"
-            >
-              <span className="text-hud-amber">⊙</span>
-              <span className="hud-label tracking-wider text-hud-amber">LOGIN / REGISTER</span>
-            </button>
+            {!authUser && (
+              <button
+                onClick={() => { setDrawerOpen(false); onLoginClick?.(); }}
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] py-2 font-sans text-[12.5px] text-hud-amber hover:border-hud-amber/50"
+              >
+                Log in
+              </button>
+            )}
           </div>
 
-          {/* Scrollable controls */}
-          <div className="flex-1 overflow-y-auto px-2 py-2 space-y-2">
-            <PanelBody
-              filters={filters}
-              set={set}
-              spaceView={spaceView}
-              onSpaceViewChange={onSpaceViewChange}
-              aircraftSource={aircraftSource}
-              isPro={isPro}
-              authUser={authUser}
-              onOpenPricing={onOpenPricing}
-              onLoginClick={onLoginClick}
-            />
+          <div className="flex-1 overflow-y-auto pb-2">
+            <PanelBody {...bodyProps} />
           </div>
+
+          <nav className="shrink-0 flex items-center justify-center gap-4 px-3 py-2.5 border-t border-white/[0.06] font-sans text-[11.5px]">
+            <a href="/briefings/" className="text-slate-400 hover:text-hud-green">Briefings</a>
+            <a href="/about.html" className="text-slate-500 hover:text-slate-300">About</a>
+            <a href="/privacy.html" className="text-slate-500 hover:text-slate-300">Privacy</a>
+            <a href="/terms.html" className="text-slate-500 hover:text-slate-300">Terms</a>
+          </nav>
         </div>
       </>
     );
   }
 
   /* ══════════════════════════════════════════════════════════
-     DESKTOP — original collapsible HUD panel
+     DESKTOP — one card: status always visible, sections fold
   ══════════════════════════════════════════════════════════ */
   return (
-    <div className="fixed top-4 left-4 z-50 space-y-2 w-56">
-      {/* Status bar */}
-      <div className="hud-panel px-3 py-2">
-        <div
-          className="flex items-center justify-between mb-1 cursor-pointer select-none"
-          onClick={() => setPanelOpen(p => !p)}
-        >
-          <span className="hud-title text-glitch">LIVEWAR3D</span>
-          <div className="flex items-center gap-1">
-            <span className={`w-2 h-2 rounded-full ${connected ? 'bg-hud-green' : 'bg-red-500'}`} />
-            <span className="hud-label text-xs">{connected ? 'LIVE' : 'OFFLINE'}</span>
-            <span className="text-hud-text text-xs ml-1">{panelOpen ? '▴' : '▾'}</span>
-          </div>
+    <div
+      className={`fixed top-4 left-4 z-50 w-[15.5rem] flex flex-col overflow-hidden ${CARD_CLS}`}
+      style={{ ...CARD_BG, maxHeight: 'calc(100vh - 96px)' }}
+    >
+      <div className="flex items-center justify-between px-3 pt-2.5 pb-2 shrink-0">
+        <span className="font-mono text-[14px] font-bold tracking-[0.12em] text-hud-green">LIVEWAR3D</span>
+        <div className="flex items-center gap-2">
+          <LiveBadge />
+          <button
+            type="button"
+            onClick={() => setPanelOpen(p => !p)}
+            aria-expanded={panelOpen}
+            aria-label={panelOpen ? 'Collapse panel' : 'Expand panel'}
+            className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06]"
+          >
+            <Chevron open={panelOpen} />
+          </button>
         </div>
-        <StatusGrid />
       </div>
 
-      {/* Collapsible body */}
+      <div className="shrink-0"><StatusBlock {...statusProps} /></div>
+
       {panelOpen && (
-        <div className="space-y-2">
-          <PanelBody
-            filters={filters}
-            set={set}
-            spaceView={spaceView}
-            onSpaceViewChange={onSpaceViewChange}
-            aircraftSource={aircraftSource}
-            isPro={isPro}
-            authUser={authUser}
-            onOpenPricing={onOpenPricing}
-            onLoginClick={onLoginClick}
-          />
+        <div className="overflow-y-auto min-h-0">
+          <PanelBody {...bodyProps} />
         </div>
       )}
     </div>
