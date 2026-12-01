@@ -3,7 +3,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
-import { Viewer, Scene, Globe, Camera } from 'resium';
+import { Viewer } from 'resium';
 import * as Cesium from 'cesium';
 
 // IMPORTANT: Set your Cesium Ion token here or via VITE_CESIUM_ION_TOKEN env var
@@ -21,8 +21,11 @@ if (ION_TOKEN) {
 // without this, every hot-reload in dev creates new objects → Viewer recreated.
 if (!window._milCreditContainer) window._milCreditContainer = document.createElement('div');
 if (!window._milContextOptions)  window._milContextOptions  = {};
-// Always ensure preserveDrawingBuffer=true so canvas.toDataURL() works for SITREP capture
-Object.assign(window._milContextOptions, { requestWebgl2: true, preserveDrawingBuffer: true });
+// preserveDrawingBuffer stays off (it forces a buffer copy every frame, which
+// hurts mobile GPUs). SITREP screenshots and video read the canvas inside
+// scene.postRender, while the frame is still in the drawing buffer — any new
+// canvas reader must do the same or it will get a blank image.
+Object.assign(window._milContextOptions, { requestWebgl2: true, preserveDrawingBuffer: false });
 if (!window._milTerrainProvider) window._milTerrainProvider = new Cesium.EllipsoidTerrainProvider();
 const CREDIT_CONTAINER = window._milCreditContainer;
 const CONTEXT_OPTIONS  = window._milContextOptions;
@@ -39,26 +42,8 @@ function buildImageryProvider(basemap) {
         credit: new Cesium.Credit('\u00a9 Esri, Maxar, Earthstar Geographics, USDA FSA, USGS, Aerogrid, IGN, IGP, and the GIS User Community'),
       });
 
-    case 'sentinel':
-      // Sentinel-2 S2Cloudless 2020 — EOX IT Services, cloud-free annual mosaic.
-      // TileMatrixSet changed from 'GoogleMapsCompatible' to 'g' in the 2020 layer.
-      return new Cesium.UrlTemplateImageryProvider({
-        url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020/default/g/{z}/{y}/{x}.jpg',
-        minimumLevel: 0, maximumLevel: 14,
-        credit: new Cesium.Credit('Sentinel-2 cloudless \u00a9 EOX IT Services GmbH \u2014 Copernicus Sentinel data 2020 \u00a9 ESA'),
-      });
-
-    case 'gibs': {
-      // NASA GIBS MODIS Terra — daily true-color imagery at ~250m resolution.
-      // 1–2 day lag. Shows real smoke plumes, fires, dust storms, military activity signatures.
-      // Free, no API key needed. Uses NASA Earthdata WMTS.
-      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-      return new Cesium.UrlTemplateImageryProvider({
-        url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${today}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`,
-        minimumLevel: 0, maximumLevel: 9,
-        credit: new Cesium.Credit('NASA GIBS \u2014 MODIS/Terra CorrectedReflectance/TrueColor'),
-      });
-    }
+    // 'sentinel' and 'gibs' were removed from the UI (App maps old saved values
+    // to 'dark'); NASA imagery lives in SentinelPortalModal instead.
     case 'relief':
       return new Cesium.UrlTemplateImageryProvider({
         url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
@@ -142,8 +127,11 @@ const Globe3D = ({ onViewerReady, onEntityClick, spaceView = false, basemap = 'd
 
     // ── HiDPI / Retina sharpness ──────────────────────────────────────────
     // By default Cesium renders at 1 CSS-pixel per device pixel, which looks
-    // blurry on mobile Retina / 3x screens. Cap at 2× for performance.
-    viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
+    // blurry on mobile Retina / 3x screens. Cap at 2× on desktop and 1.5× on
+    // phones/tablets: a 3× phone at 2× still renders ~4× the pixels of 1×, which
+    // costs battery and frame rate for a difference that is hard to see.
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches || window.screen.width < 768;
+    viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
 
     // ── Continuous rendering for smooth entity position interpolation ─────
     // Disabled requestRenderMode so CallbackProperty-driven entities animate
@@ -438,21 +426,6 @@ const Globe3D = ({ onViewerReady, onEntityClick, spaceView = false, basemap = 'd
       viewerRef.current = null;
     };
   }, []);
-
-  // D3: GIBS uses a date-stamped URL. If the page stays open past midnight the
-  // imagery becomes stale. Check every hour and rebuild if the date changed.
-  useEffect(() => {
-    if (basemap !== 'gibs') return;
-    let lastDate = new Date().toISOString().split('T')[0];
-    const id = setInterval(() => {
-      const today = new Date().toISOString().split('T')[0];
-      if (today !== lastDate) {
-        lastDate = today;
-        applyBasemap('gibs');
-      }
-    }, 60 * 60 * 1000); // check every hour
-    return () => clearInterval(id);
-  }, [basemap, applyBasemap]);
 
   // ── Space View (realistic lighting + atmosphere) reactive to prop ────────
   useEffect(() => {

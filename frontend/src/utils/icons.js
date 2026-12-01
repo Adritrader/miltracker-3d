@@ -164,7 +164,7 @@ export function getAltitudeColor(altM = 0) {
   if (t < 0.25)      { const s = t / 0.25;       r = 0;             g = 255;           b = 255 * (1 - s); }  // cyan → green
   else if (t < 0.5)  { const s = (t - 0.25) / 0.25; r = 255 * s;   g = 255;           b = 0; }              // green → yellow
   else if (t < 0.75) { const s = (t - 0.5) / 0.25;  r = 255;       g = 255 * (1 - s); b = 0; }              // yellow → orange/red
-  else               { const s = (t - 0.75) / 0.25;  r = 255;      g = 0;             b = 0; }              // red
+  else               { r = 255; g = 0; b = 0; }                                                          // red
   const hex = (v) => Math.round(v).toString(16).padStart(2, '0');
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 }

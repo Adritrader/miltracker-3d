@@ -995,4 +995,4 @@ La integración de GIBS y EOX Sentinel-2 en el MapLayerSwitcher es viable en < 1
 ---
 
 *Documento actualizado el 6 de marzo de 2026.*  
-*Para estado técnico detallado, bugs conocidos y backlog ver `ROADMAP.md`, `STATUS.md` y `AUDIT.md`.*
+*Para estado técnico detallado, bugs conocidos y backlog ver `CHECKLIST.md`, `PLAN_MEJORAS.md` y, como histórico, `docs/archive/`.*

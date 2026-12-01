@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useCallback, useState } from 'react';
 import * as Cesium from 'cesium';
-import { isValidCoord, timeAgo } from '../utils/geoUtils.js';
+import { isValidCoord } from '../utils/geoUtils.js';
 
 // Professional military-style event type config — no emojis, pure geometry
 const EVENT_STYLE = {

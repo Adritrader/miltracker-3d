@@ -174,13 +174,25 @@
 }
 .animate-slide-left { animation: slideInLeft 0.25s ease-out; }
 
+/* ─── Touch & zoom ──────────────────────────────────────────────────────── */
+/* The page may be pinch-zoomed (accessibility), but gestures on the globe
+   belong to Cesium on every touch device, tablets included. */
+.cesium-widget canvas {
+  touch-action: none !important;
+}
+/* No double-tap zoom on controls (avoids accidental zooms; pinch still works). */
+button, a, label, input, select, textarea, [role="button"] {
+  touch-action: manipulation;
+}
+/* iOS zooms into any focused field under 16px; keep fields at 16px on touch. */
+@media (pointer: coarse) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* ─── Mobile adaptations ────────────────────────────────────────────────── */
 @media (max-width: 767px) {
-  /* Let CesiumJS canvas capture all touch events natively */
-  .cesium-widget canvas {
-    touch-action: none !important;
-  }
-
   /* Prevent tap highlight flash on HUD buttons */
   button, label {
     -webkit-tap-highlight-color: transparent;

@@ -158,7 +158,7 @@ export default function FIRMSLayer({ viewer, firms = [], visible = true, onSelec
         }
       });
     };
-    const unsub = viewer.camera.changed.addEventListener(handler);
+    viewer.camera.changed.addEventListener(handler);
     return () => {
       cancelAnimationFrame(rafRef.current);
       try { viewer.camera.changed.removeEventListener(handler); } catch (_) {}

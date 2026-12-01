@@ -7,7 +7,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import * as Cesium from 'cesium';
 import {
-  formatAltitude, formatSpeed, metersToFeet, msToKnots,
   headingToCompass, timeAgo
 } from '../utils/geoUtils.js';
 import { COUNTRY_FLAGS, icaoToCountry, getAircraftTypeName, resolveCountry, resolveAirport, getAircraftRole, AIRCRAFT_ROLES } from '../utils/militaryFilter.js';
@@ -17,6 +16,7 @@ import {
 } from '../utils/mediaLookup.js';
 import { useWikiSummary } from '../utils/wikiSummary.js';
 import FlightProfile from './FlightProfile.jsx';
+import { authFetch } from '../utils/authFetch.js';
 import { getShipWikiTitle } from '../utils/shipWiki.js';
 
 import { BACKEND } from '../utils/config.js';
@@ -133,7 +133,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
       if (entity.registration && RE_REG.test(entity.registration)) params.set('registration', entity.registration);
       if (entity.aircraftType && RE_TYPE.test(entity.aircraftType)) params.set('type', entity.aircraftType);
       if (entity.country)      params.set('country', String(entity.country).slice(0, 50));
-      fetch(`${BACKEND}/api/aircraft/intel?${params}`)
+      authFetch(`${BACKEND}/api/aircraft/intel?${params}`)
         .then(r => r.json())
         .then(data => {
           if (data && data.confidence && data.confidence !== 'UNAVAILABLE' && data.confidence !== 'NOT_CACHED' && data.confidence !== 'FAILED') {

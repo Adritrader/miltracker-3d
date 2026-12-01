@@ -211,7 +211,6 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
     };
     viewer.scene.postRender.addEventListener(copyFrame);
 
-    const canvas = wmCanvas;
     const stream = wmCanvas.captureStream(30);
     const _cleanup = () => { try { viewer.scene.postRender.removeEventListener(copyFrame); } catch(_) {} };
 

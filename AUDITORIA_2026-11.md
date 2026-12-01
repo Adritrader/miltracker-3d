@@ -58,7 +58,7 @@
 
 ### Pendiente
 
-- [ ] 🔴 **El plan Pro solo se comprueba en el navegador.** Noticias completas, cámaras, historial, analíticas y el timeline llegan a todos por socket o por `/api/*` sin autenticación; el frontend solo los oculta. Cualquiera con las DevTools o `curl` tiene Pro gratis. Para cerrarlo: `requireAuth` + comprobación de plan en `/api/history/*`, `/api/analytics/*`, `/api/cameras` y `/api/aircraft/intel`, y recortar en el servidor lo que se emite a sockets sin plan.
+- [~] 🔴 **El plan Pro solo se comprueba en el navegador.** Noticias completas, cámaras, historial, analíticas y el timeline llegan a todos por socket o por `/api/*` sin autenticación; el frontend solo los oculta. Cualquiera con las DevTools o `curl` tiene Pro gratis. Para cerrarlo: `requireAuth` + comprobación de plan en `/api/history/*`, `/api/analytics/*`, `/api/cameras` y `/api/aircraft/intel`, y recortar en el servidor lo que se emite a sockets sin plan. **En parte (2026-12-01):** el REST ya exige token y plan (`services/access.js`): `/api/history/*` (salvo la estela de 6 h), `/api/analytics/*`, `/api/cameras` y `/api/aircraft/intel`; la intel de IA ya no viaja por socket. Falta recortar por plan lo que emite el socket (noticias completas, timeline).
 - [ ] 🔴 **`VITE_ADMIN_EMAILS` se publica dentro del bundle** (`useSubscription.js`): cualquiera puede leer los emails de administrador. Mover la marca de admin a una columna de `profiles`.
 - [ ] 🟠 **Los anuncios de Monetag se cargan sin consentimiento.** Para visitantes de la UE hace falta consentimiento previo. No lo he tocado porque afecta a ingresos: decide si condicionarlo al banner.
 - [ ] 🟠 **El reCAPTCHA no protege el registro.** El navegador pregunta al backend si el token vale y luego llama a Supabase por su cuenta; un bot se salta el primer paso. Supabase Auth tiene captcha nativo (Turnstile/hCaptcha) que sí se valida en servidor.
@@ -79,7 +79,7 @@
 
 ### Pendiente
 
-- [ ] 🔴 **Estelas: una entidad Cesium por segmento.** Hasta 39 segmentos por avión; con 500 aviones son ~19.000 entidades de polilínea. Usar una sola polilínea por avión (o una `PolylineCollection`) reduciría mucho la carga en móvil.
+- [x] 🔴 **Estelas: una entidad Cesium por segmento.** Hasta 39 segmentos por avión; con 500 aviones son ~19.000 entidades de polilínea. Usar una sola polilínea por avión (o una `PolylineCollection`) reduciría mucho la carga en móvil. **Hecho (2026-12-01):** todas las estelas son una sola `Primitive` con color por vértice; además ya no se congelan al llegar a 40 puntos. Ver PLAN_MEJORAS §5.
 - [ ] 🟠 **Render continuo a 60 fps** (`requestRenderMode = false`) aunque nada cambie: batería y calor en móvil. Alternativa: `requestRenderMode = true` y pedir frame solo durante los 10 s de interpolación.
 - [ ] 🟠 **`preserveDrawingBuffer: true` siempre activo** solo para la captura SITREP (función Pro). Penaliza a todos; se puede capturar en `postRender` sin esa opción.
 - [ ] 🟠 **`resolutionScale` hasta 2× en móvil**: cuadruplica los píxeles. Probar 1,5 en pantallas pequeñas.
@@ -101,13 +101,13 @@
 
 ### Pendiente
 
-- [ ] 🔴 **Sin tests ni ESLint** (ya anotado). El CI nuevo detecta errores de sintaxis y de build, pero no una variable indefinida como la que rompió la capa de aviones en octubre. Añadir ESLint con `no-undef` al CI es el siguiente paso de menor coste.
-- [ ] 🟠 **Los `ErrorBoundary` silenciosos esconden las capas rotas.** Así pasó desapercibido el fallo de octubre. Mostrar un aviso discreto ("capa de aviones no disponible") y enviar el error a GA o Sentry.
+- [x] 🔴 **Sin tests ni ESLint** (ya anotado). El CI nuevo detecta errores de sintaxis y de build, pero no una variable indefinida como la que rompió la capa de aviones en octubre. Añadir ESLint con `no-undef` al CI es el siguiente paso de menor coste. **Hecho (2026-12-01):** ESLint con `no-undef` en el CI (0 errores, 0 avisos) y 23 tests de backend.
+- [x] 🟠 **Los `ErrorBoundary` silenciosos esconden las capas rotas.** Así pasó desapercibido el fallo de octubre. Mostrar un aviso discreto ("capa de aviones no disponible") y enviar el error a GA o Sentry. **Hecho (2026-12-01):** aviso con "Reload" y evento `exception` en GA4.
 - [x] 🟠 **`VITE_BACKEND_URL || 'http://localhost:3001'` repetido en 13 archivos.** Centralizar en `utils/config.js`. **Hecho:** `frontend/src/utils/config.js`.
-- [ ] 🟠 **Las analíticas devuelven `[]` cuando falla la base de datos**, mientras `/api/history/*` responde 503. El panel no distingue "sin datos" de "error".
+- [x] 🟠 **Las analíticas devuelven `[]` cuando falla la base de datos**, mientras `/api/history/*` responde 503. El panel no distingue "sin datos" de "error". **Hecho (2026-12-01):** responden 503 con `code`, como `/api/history/*`.
 - [x] 🟠 **`past_due` degrada a gratis al instante.** Stripe reintenta el cobro varios días; lo habitual es mantener Pro durante ese periodo. **Hecho:** Pro se mantiene en `past_due` (backend y frontend).
-- [ ] 🟢 **Código muerto**: `PricingModal.jsx` (213 líneas), `isInOpZone` en `server.js`, el handler `request_data` del servidor (ya sin emisor), basemaps `sentinel`/`gibs` en `Globe3D.jsx`, 5 imports sin usar en `EntityPopup.jsx`, `backend/tweet-test.mjs`, `scripts/archive/`.
-- [ ] 🟢 **9 archivos `.md` en la raíz, 5 de ellos obsoletos** según el propio CHECKLIST.md (`STATUS`, `AUDIT`, `AUDIT_v2`, `REVIEW2`, `ROADMAP`). Mover a `docs/archive/`. El README sigue titulado "MILTRACKER 3D".
+- [x] 🟢 **Código muerto**: `PricingModal.jsx` (213 líneas), `isInOpZone` en `server.js`, el handler `request_data` del servidor (ya sin emisor), basemaps `sentinel`/`gibs` en `Globe3D.jsx`, 5 imports sin usar en `EntityPopup.jsx`, `backend/tweet-test.mjs`, `scripts/archive/`. **Hecho (2026-12-01):** eliminado todo lo listado, más `useCesiumEntities.js` e imports sin usar.
+- [x] 🟢 **9 archivos `.md` en la raíz, 5 de ellos obsoletos** según el propio CHECKLIST.md (`STATUS`, `AUDIT`, `AUDIT_v2`, `REVIEW2`, `ROADMAP`). Mover a `docs/archive/`. El README sigue titulado "MILTRACKER 3D". **Hecho (2026-12-01):** movidos a `docs/archive/`; README retitulado.
 - [x] 🟢 **Versión incoherente**: `/api/status` dice `2.1.0`, `backend/package.json` dice `1.0.0`. **Hecho:** `backend/package.json` pasa a `2.1.0`.
 - [x] 🟢 **Comentarios con codificación rota** (`â€”`) en `PromoModal.jsx`. **Hecho.**
 
@@ -128,7 +128,7 @@
 - [ ] 🔴 **Texto demasiado pequeño**: 257 usos de `text-[8px]`, `[9px]` o `[10px]`. En móvil es ilegible. Mínimo recomendable: 11–12 px.
 - [ ] 🟠 **Contraste insuficiente** en textos secundarios: `#4a5568` sobre `#050810` da ~2,4:1 (el mínimo AA es 4,5:1). Afecta al pie legal y a varias etiquetas.
 - [ ] 🟠 **Accesibilidad de teclado y lector de pantalla**: 10 `aria-label` para 117 botones (muchos son solo un icono o una "X"), ningún modal con `role="dialog"`/`aria-modal` ni foco atrapado.
-- [ ] 🟠 **`user-scalable=no, maximum-scale=1`** impide hacer zoom a personas con baja visión. El canvas ya tiene `touch-action: none`, así que se puede quitar sin afectar a los gestos del globo (probar en iOS).
+- [x] 🟠 **`user-scalable=no, maximum-scale=1`** impide hacer zoom a personas con baja visión. El canvas ya tiene `touch-action: none`, así que se puede quitar sin afectar a los gestos del globo (probar en iOS). **Hecho (2026-12-01):** quitado; campos a 16 px en táctil. Falta probar en iOS.
 - [x] 🟠 **La tabla de precios dice "Limited" para aviones y barcos en el plan gratuito, pero no existe ningún límite.** El `<noscript>` y el FAQ dicen "full access". Unificar el mensaje. **Hecho:** la tabla del modal de precios dice ahora acceso completo en ambos planes.
 - [ ] 🟠 **Precios escritos a mano en el frontend** (9,99 $/mes; anual 6,66 × 12 = 79,92 $) mientras el comentario de `stripeService.js` habla de ~95,88 $/año. Confirmar contra los precios reales de Stripe.
 - [ ] 🟢 **Las líneas de escaneo (`.scan-overlay`, z-998) cubren también modales y fotos.** Limitarlas al globo.
@@ -158,7 +158,7 @@
 
 - [ ] 🟠 **Enlace "Ajustes de cookies"** en el pie. Hoy la política dice que para retirar el consentimiento hay que borrar `localStorage` desde las DevTools.
 - [ ] 🟠 **Enlace directo a una entidad** (`?aircraft=ae1234`, `?ship=…`). Ya existe `?fly=`; esto permitiría compartir "mira este avión" y daría URLs indexables.
-- [ ] 🟠 **Indicador de antigüedad de los datos** visible ("aviones: hace 40 s") y aviso claro cuando la fuente está caída, en vez de solo el estado del socket.
+- [x] 🟠 **Indicador de antigüedad de los datos** visible ("aviones: hace 40 s") y aviso claro cuando la fuente está caída, en vez de solo el estado del socket. **Hecho (2026-12-01):** en el panel izquierdo, con avisos a 3 y 10 min y estado offline.
 - [ ] 🟠 **Alertas por email o Telegram** para vuelos notables o zonas seguidas: es el argumento más fuerte para Pro y ya existe la detección (`NotableFlights`).
 - [ ] 🟢 **Botón "norte arriba" y vista inicial** (ya pendiente en CHECKLIST.md §3).
 - [ ] 🟢 **Ayuda de primer uso**: tres pistas sobre qué significan colores e iconos, en lugar del modal de precios como primer contacto.

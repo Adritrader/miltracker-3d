@@ -1,4 +1,4 @@
-# MILTRACKER 3D
+# LiveWar3D (miltracker-3d)
 
 **Real-time military aircraft, warship, and conflict event tracking on a 3D globe.**
 

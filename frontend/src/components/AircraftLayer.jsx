@@ -91,13 +91,64 @@ function getCachedIcon(heading, color, role = 'other') {
 // Trails of aircraft not seen in the feed for this long are dropped from memory
 const TRAIL_FORGET_MS = 30 * 60 * 1000;
 
+// ── Trails ───────────────────────────────────────────────────────────────────
+// All trails live in ONE Cesium.Primitive: one PolylineGeometry per aircraft,
+// coloured per vertex (altitude colour, fading towards the tail). The previous
+// version created one entity per segment — up to 39 per aircraft, ~19 000 with
+// 500 aircraft — and stopped extending a trail once it reached MAX_TRAIL_POINTS.
+const _trailColorCache = new Map();
+function trailColor(altM) {
+  const css = getAltitudeColor(altM);
+  let c = _trailColorCache.get(css);
+  if (!c) { c = Cesium.Color.fromCssColorString(css); _trailColorCache.set(css, c); }
+  return c;
+}
+
+function buildTrailPrimitive(trails, range) {
+  const ddc = new Cesium.DistanceDisplayConditionGeometryInstanceAttribute(0, range);
+  const instances = [];
+  for (const pts of trails) {
+    const n = pts.length;
+    if (n < 2) continue;
+    const positions = new Array(n);
+    const colors = new Array(n);
+    for (let i = 0; i < n; i++) {
+      positions[i] = pts[i].pos;
+      colors[i] = trailColor(pts[i].altM).withAlpha(0.3 + 0.6 * (i / (n - 1)));
+    }
+    instances.push(new Cesium.GeometryInstance({
+      geometry: new Cesium.PolylineGeometry({
+        positions, colors, colorsPerVertex: true, width: 2,
+        arcType: Cesium.ArcType.NONE, // straight segments between fixes (was followSurface: false)
+      }),
+      attributes: { distanceDisplayCondition: ddc },
+    }));
+  }
+  if (instances.length === 0) return null;
+  return new Cesium.Primitive({
+    geometryInstances: instances,
+    appearance: new Cesium.PolylineColorAppearance({ translucent: true }),
+    asynchronous: true,
+    allowPicking: false,
+  });
+}
+
+function removePrimitive(viewer, prim) {
+  if (!prim) return;
+  try {
+    if (viewer && !viewer.isDestroyed() && viewer.scene.primitives.contains(prim)) viewer.scene.primitives.remove(prim);
+    else if (!prim.isDestroyed()) prim.destroy();
+  } catch (_) { /* viewer already torn down */ }
+}
+
 const AircraftLayer = ({ viewer, aircraft, visible, onSelect, isMobile = false, trackedList = null, replayMode = false, historyTrack = {}, speedUnit = 'kt', altUnit = 'ft' }) => {
   const entityMapRef    = useRef(new Map()); // icao24 → billboard entity
-  const trailEntityRef  = useRef(new Map()); // icao24 → polyline entity[]
+  const trailPrimRef    = useRef(null);  // Cesium.Primitive with every trail (one draw call)
+  const trailPendingRef = useRef(null);  // next trail primitive, swapped in once ready
   const trailPointsRef  = useRef(new Map());         // icao24 → {pos,altM}[] (loaded async from IDB)
   const trailSeenRef    = useRef(new Map());         // icao24 → last time it was in the feed (ms)
-  const trailSegCountRef = useRef(new Map()); // icao24 → number of trail segments already rendered
   const trajCacheRef    = useRef(new Map()); // icao24 → {len, result} trajectory analysis cache
+  const trailRangeRef   = useRef(null);      // TRAIL_RANGE the current trail primitive was built with
   const prevIdsRef      = useRef(new Set());
   const dsCache         = useRef({}); // name → CustomDataSource (O(1) lookup)
   const saveTimerRef    = useRef(null); // debounce IDB writes
@@ -164,7 +215,9 @@ const AircraftLayer = ({ viewer, aircraft, visible, onSelect, isMobile = false, 
   useEffect(() => {
     return () => {
       if (!viewer || viewer.isDestroyed()) return;
-      const names = ['aircraft', 'aircraft-trails', 'aircraft-replay-trails'];
+      removePrimitive(viewer, trailPendingRef.current); trailPendingRef.current = null;
+      removePrimitive(viewer, trailPrimRef.current);    trailPrimRef.current = null;
+      const names = ['aircraft', 'aircraft-replay-trails'];
       for (const name of names) {
         const ds = dsCache.current[name];
         if (ds) {
@@ -227,17 +280,15 @@ const AircraftLayer = ({ viewer, aircraft, visible, onSelect, isMobile = false, 
   useEffect(() => {
     if (!viewer) return;
     const acDS    = getDS('aircraft');
-    const trailDS = getDS('aircraft-trails');
-    if (!acDS || !trailDS) return;
+    if (!acDS) return;
 
     // Always sync datasource visibility first
-    acDS.show    = visible;
-    trailDS.show = visible;
+    acDS.show = visible;
     if (!visible) {
       acDS.entities.removeAll();
-      trailDS.entities.removeAll();
       entityMapRef.current.clear();
-      trailEntityRef.current.clear();
+      removePrimitive(viewer, trailPendingRef.current); trailPendingRef.current = null;
+      removePrimitive(viewer, trailPrimRef.current);    trailPrimRef.current = null;
       prevIdsRef.current = new Set();
       return;
     }
@@ -245,21 +296,19 @@ const AircraftLayer = ({ viewer, aircraft, visible, onSelect, isMobile = false, 
     const currentIds = new Set(aircraft.map(a => a.id));
 
     acDS.entities.suspendEvents();
-    trailDS.entities.suspendEvents();
+    let trailsDirty = !trailPrimRef.current && !trailPendingRef.current;
+    const trailSets = [];
     try {
 
       // ── Remove entities for aircraft that disappeared ─────────────────────
       for (const id of prevIdsRef.current) {
         if (!currentIds.has(id)) {
           // Remove immediately when aircraft leaves ADS-B feed
-          const acEnt    = entityMapRef.current.get(id);
-          const trailSegs = trailEntityRef.current.get(id);
-          if (acEnt)    acDS.entities.remove(acEnt);
-          if (trailSegs) for (const seg of trailSegs) trailDS.entities.remove(seg);
+          const acEnt = entityMapRef.current.get(id);
+          if (acEnt) acDS.entities.remove(acEnt);
           entityMapRef.current.delete(id);
-          trailEntityRef.current.delete(id);
-          trailSegCountRef.current.delete(id);
           trajCacheRef.current.delete(id);
+          trailsDirty = true; // its trail is no longer drawn
         }
       }
       prevIdsRef.current = currentIds;
@@ -268,7 +317,6 @@ const AircraftLayer = ({ viewer, aircraft, visible, onSelect, isMobile = false, 
       // Cesium treats these as immutable data objects — the same instance can safely be
       // shared across all entities created/updated in this cycle, cutting ~1 200+ GC
       // allocations per 30-s poll when tracking 400 aircraft.
-      const ddcTrail  = new Cesium.DistanceDisplayCondition(0, TRAIL_RANGE);
       const ddcEntity = new Cesium.DistanceDisplayCondition(0, MAX_RANGE);
       const ddcLabel  = new Cesium.DistanceDisplayCondition(0, LABEL_RANGE);
       const nfsEntity = new Cesium.NearFarScalar(5e4, 1.2, MAX_RANGE, 0.4);
@@ -301,46 +349,8 @@ const AircraftLayer = ({ viewer, aircraft, visible, onSelect, isMobile = false, 
           if (pts.length > MAX_TRAIL_POINTS) pts.splice(0, pts.length - MAX_TRAIL_POINTS);
         }
 
-        // ── Polyline trail (per-segment altitude gradient, incremental) ─
-        if (TRAIL_RANGE > 0 && pts.length >= 2) {
-          const segs = trailEntityRef.current.get(ac.id) || [];
-          const renderedCount = trailSegCountRef.current.get(ac.id) || 0;
-
-          // Trim excess segments if trail was pruned (cap overflow)
-          const maxSegs = pts.length - 1;
-          while (segs.length > maxSegs) {
-            trailDS.entities.remove(segs.shift());
-          }
-
-          // Only add new segments that haven't been rendered yet
-          const startIdx = Math.max(0, segs.length);
-          for (let i = startIdx; i < maxSegs; i++) {
-            const avgAlt = (pts[i].altM + pts[i + 1].altM) / 2;
-            const segColor = Cesium.Color.fromCssColorString(getAltitudeColor(avgAlt));
-            const alpha = 0.3 + 0.6 * (i / maxSegs);
-            const seg = trailDS.entities.add({
-              id: `trail-${ac.id}-${Date.now()}-${i}`,
-              polyline: {
-                positions: [pts[i].pos, pts[i + 1].pos],
-                width: 2,
-                material: segColor.withAlpha(alpha),
-                clampToGround: false,
-                followSurface: false,
-                distanceDisplayCondition: ddcTrail,
-              },
-            });
-            segs.push(seg);
-          }
-
-          trailEntityRef.current.set(ac.id, segs);
-          trailSegCountRef.current.set(ac.id, segs.length);
-        } else if (TRAIL_RANGE === 0 && trailEntityRef.current.has(ac.id)) {
-          // mobile: remove existing trails
-          const oldSegs = trailEntityRef.current.get(ac.id);
-          if (oldSegs) for (const seg of oldSegs) trailDS.entities.remove(seg);
-          trailEntityRef.current.delete(ac.id);
-          trailSegCountRef.current.delete(ac.id);
-        }
+        if (moved) trailsDirty = true;
+        if (pts.length >= 2) trailSets.push(pts);
 
         // ── Trajectory analysis (cached — recompute only when trail grows) ─
         const trajCache = trajCacheRef.current.get(ac.id);
@@ -438,7 +448,6 @@ const AircraftLayer = ({ viewer, aircraft, visible, onSelect, isMobile = false, 
       }
     } finally {
       acDS.entities.resumeEvents();
-      trailDS.entities.resumeEvents();
       // Forget trails of aircraft gone from the feed for TRAIL_FORGET_MS, so
       // the map (and the IndexedDB rewrite every 15 s) doesn't grow without
       // bound over a long session. Short gaps keep their trail.
@@ -452,6 +461,35 @@ const AircraftLayer = ({ viewer, aircraft, visible, onSelect, isMobile = false, 
       // Persist ALL trails to IndexedDB (unlimited storage, debounced 5 s)
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => idbSaveTrails('aircraft', trailPointsRef.current), 15_000);
+    }
+
+    // ── Trails: rebuild the single primitive only when a trail changed ─────
+    // The old primitive stays on screen until the new one (built in a worker)
+    // is ready, so trails never flicker.
+    if (trailsDirty || trailRangeRef.current !== TRAIL_RANGE) {
+      trailRangeRef.current = TRAIL_RANGE;
+      removePrimitive(viewer, trailPendingRef.current);
+      trailPendingRef.current = null;
+      const next = buildTrailPrimitive(trailSets, TRAIL_RANGE);
+      if (!next) {
+        removePrimitive(viewer, trailPrimRef.current);
+        trailPrimRef.current = null;
+      } else {
+        viewer.scene.primitives.add(next);
+        trailPendingRef.current = next;
+        const swap = () => {
+          if (viewer.isDestroyed() || trailPendingRef.current !== next) {
+            viewer.isDestroyed() || viewer.scene.postRender.removeEventListener(swap);
+            return;
+          }
+          if (!next.ready) return;
+          viewer.scene.postRender.removeEventListener(swap);
+          removePrimitive(viewer, trailPrimRef.current);
+          trailPrimRef.current = next;
+          trailPendingRef.current = null;
+        };
+        viewer.scene.postRender.addEventListener(swap);
+      }
     }
   }, [viewer, aircraft, visible, trackedList, speedUnit, altUnit, isMobile, getDS]);
 

@@ -1,3 +1,6 @@
+// Must be the first import: services read process.env when their module loads
+// (supabaseStore, stripeService…), before the rest of this file runs.
+import 'dotenv/config';
 import express from 'express';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
@@ -5,7 +8,6 @@ import cors from 'cors';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
-import dotenv from 'dotenv';
 import { fetchAircraft } from './services/opensky.js';
 import { fetchShips } from './services/vesselFinder.js';
 import { fetchGDELTNews, fetchNewsAPI, fetchRSSFeeds, geocodeNewsItem, getFeedHealth } from './services/newsService.js';
@@ -23,19 +25,23 @@ import { maybeTweetAlert, tweetNow } from './services/twitterService.js';
 import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
 import { identifyAircraft, enrichBatchWithIntel, getCachedIntel, getIntelCacheStats } from './services/aiAircraftIntel.js';
 import { getAircraftPhoto } from './services/aircraftPhotos.js';
+import { requirePro, attachViewer, isAdminEmail } from './services/access.js';
 import { recordRegionActivity, getRegionActivity } from './services/regionActivity.js';
 import { isStripeEnabled, createCheckoutSession, createPortalSession, constructWebhookEvent, planFromSubscription } from './services/stripeService.js';
 
-dotenv.config();
 
 const ALLOWED_ORIGINS = (origin, cb) => {
   // Allow localhost (dev), Vercel deployments, and any domain set via env var
+  // Own domains only. It used to accept ANY *.vercel.app / *.railway.app /
+  // *.onrender.com origin, so anyone could host a clone of the site on top of
+  // this backend. Preview deployments of this Vercel project look like
+  // miltracker-3d-<hash>-adritraders-projects.vercel.app; add others through
+  // ALLOWED_ORIGIN (comma-separated).
   const allowed = [
     /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
-    /^https:\/\/.*\.vercel\.app$/,
-    /^https:\/\/.*\.railway\.app$/,
-    /^https:\/\/.*\.onrender\.com$/,
     /^https:\/\/(www\.)?livewar3d\.com$/,
+    /^https:\/\/miltracker-3d(-[a-z0-9-]+)?-adritraders-projects\.vercel\.app$/,
+    /^https:\/\/miltracker-3d\.vercel\.app$/,
   ];
   if (!origin) return cb(null, true); // server-to-server / curl
   // Support comma-separated list of extra allowed origins in env var
@@ -328,7 +334,8 @@ app.get('/api/news',     (req, res) => res.json(cache.news));
 app.get('/api/alerts',   (req, res) => res.json(cache.alerts));
 app.get('/api/hotspots', (req, res) => res.json(cache.hotspots));
 app.get('/api/conflicts',(req, res) => res.json(cache.conflicts));
-app.get('/api/cameras',  (req, res) => res.json(getCameras()));
+// Pro only (checked on the server — it used to be hidden only in the browser)
+app.get('/api/cameras', requirePro, (req, res) => res.json(getCameras()));
 
 // ─── AI Aircraft Intel endpoint ──────────────────────────────────────────────
 // On-demand identification: /api/aircraft/intel?callsign=CONDR31&icao24=ae1234&type=B2
@@ -339,7 +346,7 @@ const RE_REG      = /^[A-Z0-9-]{2,12}$/i;
 const RE_TYPE     = /^[A-Z0-9/-]{2,10}$/i;
 const RE_COUNTRY  = /^[A-Za-z ]{2,50}$/;
 
-app.get('/api/aircraft/intel', async (req, res) => {
+app.get('/api/aircraft/intel', requirePro, async (req, res) => {
   let { callsign, icao24, registration, type: aircraftType, country } = req.query;
   if (!callsign && !icao24 && !registration) {
     return res.status(400).json({ error: 'Provide at least one of: callsign, icao24, registration' });
@@ -378,7 +385,7 @@ app.get('/api/aircraft/photo/:icao24', async (req, res) => {
 });
 
 // Cached intel lookup (no API call): /api/aircraft/intel/cached/:id
-app.get('/api/aircraft/intel/cached/:id', (req, res) => {
+app.get('/api/aircraft/intel/cached/:id', requirePro, (req, res) => {
   const intel = getCachedIntel(req.params.id);
   res.json(intel || { confidence: 'NOT_CACHED' });
 });
@@ -407,7 +414,7 @@ function sendHistoryError(res, err, message) {
 }
 
 // Entity trail — e.g. /api/history/trail/a4b7c2?hours=24
-app.get('/api/history/trail/:entityId', async (req, res) => {
+app.get('/api/history/trail/:entityId', attachViewer, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   // B-C5: validate entityId to prevent injection via Supabase RPC
   const entityId = req.params.entityId;
@@ -415,7 +422,8 @@ app.get('/api/history/trail/:entityId', async (req, res) => {
     return res.status(400).json({ error: 'Invalid entityId' });
   }
   try {
-    const hours = Math.min(Math.max(parseInt(req.query.hours) || 24, 1), 336); // max 14 days
+    // Free: the 6 h flight profile on the aircraft card; Pro: up to 14 days
+    const hours = Math.min(Math.max(parseInt(req.query.hours) || 24, 1), req.isPro ? 336 : 6);
     const data = await getEntityTrail(req.params.entityId, hours);
     res.json(data);
   } catch (err) {
@@ -425,7 +433,7 @@ app.get('/api/history/trail/:entityId', async (req, res) => {
 });
 
 // Recent alerts — e.g. /api/history/alerts?hours=48&severity=critical
-app.get('/api/history/alerts', async (req, res) => {
+app.get('/api/history/alerts', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const hours = Math.min(Math.max(parseInt(req.query.hours) || 48, 1), 336);
@@ -440,7 +448,7 @@ app.get('/api/history/alerts', async (req, res) => {
 });
 
 // Daily stats — e.g. /api/history/stats?days=14
-app.get('/api/history/stats', async (req, res) => {
+app.get('/api/history/stats', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const days = Math.min(Math.max(parseInt(req.query.days) || 14, 1), 90);
@@ -453,7 +461,7 @@ app.get('/api/history/stats', async (req, res) => {
 });
 
 // Active entities — e.g. /api/history/entities?type=aircraft&hours=24
-app.get('/api/history/entities', async (req, res) => {
+app.get('/api/history/entities', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const type = ['aircraft','ship'].includes(req.query.type) ? req.query.type : 'aircraft';
@@ -467,7 +475,7 @@ app.get('/api/history/entities', async (req, res) => {
 });
 
 // Conflict events — e.g. /api/history/conflicts?hours=48&source=NASA%20FIRMS
-app.get('/api/history/conflicts', async (req, res) => {
+app.get('/api/history/conflicts', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const hours = Math.min(Math.max(parseInt(req.query.hours) || 48, 1), 336);
@@ -481,7 +489,7 @@ app.get('/api/history/conflicts', async (req, res) => {
 });
 
 // News archive — e.g. /api/history/news?hours=48&source=BBC%20World
-app.get('/api/history/news', async (req, res) => {
+app.get('/api/history/news', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const hours = Math.min(Math.max(parseInt(req.query.hours) || 48, 1), 336);
@@ -495,7 +503,7 @@ app.get('/api/history/news', async (req, res) => {
 });
 
 // AI Insights — e.g. /api/history/insights?limit=10
-app.get('/api/history/insights', async (req, res) => {
+app.get('/api/history/insights', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100);
@@ -512,40 +520,40 @@ app.get('/api/history/insights', async (req, res) => {
 const parseHours = (val, def, max = 336) => Math.min(Math.max(parseInt(val) || def, 1), max);
 
 // A) Fleet composition — /api/analytics/fleet?hours=24
-app.get('/api/analytics/fleet', async (req, res) => {
+app.get('/api/analytics/fleet', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const data = await analyticsFleetComposition(parseHours(req.query.hours, 24));
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] fleet error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] fleet error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
 // B) Aircraft types — /api/analytics/aircraft-types?hours=24
-app.get('/api/analytics/aircraft-types', async (req, res) => {
+app.get('/api/analytics/aircraft-types', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const data = await analyticsAircraftTypes(parseHours(req.query.hours, 24));
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] aircraft-types error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] aircraft-types error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
 // C) Hourly activity — /api/analytics/hourly-activity?hours=48
-app.get('/api/analytics/hourly-activity', async (req, res) => {
+app.get('/api/analytics/hourly-activity', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const data = await analyticsHourlyActivity(parseHours(req.query.hours, 48));
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] hourly-activity error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] hourly-activity error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
 // D) Top entities — /api/analytics/top-entities?hours=24&limit=50
-app.get('/api/analytics/top-entities', async (req, res) => {
+app.get('/api/analytics/top-entities', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const hours = parseHours(req.query.hours, 24);
@@ -553,73 +561,73 @@ app.get('/api/analytics/top-entities', async (req, res) => {
     const data = await analyticsTopEntities(hours, limit);
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] top-entities error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] top-entities error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
 // E) Altitude distribution — /api/analytics/altitude?hours=24
-app.get('/api/analytics/altitude', async (req, res) => {
+app.get('/api/analytics/altitude', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const data = await analyticsAltitudeDistribution(parseHours(req.query.hours, 24));
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] altitude error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] altitude error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
 // F) Speed distribution — /api/analytics/speed?hours=24
-app.get('/api/analytics/speed', async (req, res) => {
+app.get('/api/analytics/speed', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const data = await analyticsSpeedDistribution(parseHours(req.query.hours, 24));
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] speed error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] speed error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
 // G) Conflicts by zone — /api/analytics/conflicts-by-zone?hours=72
-app.get('/api/analytics/conflicts-by-zone', async (req, res) => {
+app.get('/api/analytics/conflicts-by-zone', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const data = await analyticsConflictsByZone(parseHours(req.query.hours, 72));
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] conflicts-by-zone error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] conflicts-by-zone error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
 // H) Conflicts by type — /api/analytics/conflicts-by-type?hours=72
-app.get('/api/analytics/conflicts-by-type', async (req, res) => {
+app.get('/api/analytics/conflicts-by-type', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const data = await analyticsConflictsByType(parseHours(req.query.hours, 72));
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] conflicts-by-type error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] conflicts-by-type error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
 // I) News by source — /api/analytics/news-by-source?hours=72
-app.get('/api/analytics/news-by-source', async (req, res) => {
+app.get('/api/analytics/news-by-source', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const data = await analyticsNewsBySource(parseHours(req.query.hours, 72));
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] news-by-source error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] news-by-source error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
 // J) Alerts by severity — /api/analytics/alerts-by-severity?hours=72
-app.get('/api/analytics/alerts-by-severity', async (req, res) => {
+app.get('/api/analytics/alerts-by-severity', requirePro, async (req, res) => {
   if (!supabaseEnabled()) return res.json([]);
   try {
     const data = await analyticsAlertsBySeverity(parseHours(req.query.hours, 72));
     res.json(data);
   } catch (err) {
-    console.error('[Analytics] alerts-by-severity error:', err.message); res.json([]); // graceful degradation
+    console.error('[Analytics] alerts-by-severity error:', err.message); sendHistoryError(res, err, 'Failed to load analytics');
   }
 });
 
@@ -702,11 +710,7 @@ async function requireAuth(req, res, next) {
   next();
 }
 
-// Admins (permanent Pro) are configured on the server only. The list used to be a
-// VITE_ variable, which published the admin emails inside the frontend bundle.
-const isAdminEmail = (email) => !!email && (process.env.ADMIN_EMAILS || '')
-  .split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
-  .includes(String(email).toLowerCase());
+// isAdminEmail (permanent Pro, server-side ADMIN_EMAILS) lives in services/access.js
 
 app.get('/api/profile', requireAuth, async (req, res) => {
   const isAdmin = isAdminEmail(req.user.email);
@@ -785,9 +789,10 @@ async function pollAircraft() {
     const carrierCount = aircraft.filter(a => a.carrierOps).length;
     if (carrierCount > 0) console.log(`[Carrier] ${carrierCount} aircraft tagged with carrier ops`);
 
-    // Attach cached AI intel; up to 5 unknown aircraft per poll are identified in
-    // the background (never awaited here — positions must not wait for a model)
-    aircraft = enrichBatchWithIntel(aircraft, 5);
+    // Identify up to 5 unknown aircraft per poll in the background (never awaited:
+    // positions must not wait for a model). The result is NOT attached to the
+    // broadcast — it is a Pro feature, served on demand by /api/aircraft/intel.
+    enrichBatchWithIntel(aircraft, 5);
 
     cache.aircraft = aircraft;
     cache.lastAircraftUpdate = new Date().toISOString();
@@ -1070,7 +1075,6 @@ io.on('connection', (socket) => {
   console.log(`[Socket] Client connected: ${socket.id} (${ip})`);
 
   // Per-socket rate limiting for client-initiated events
-  let lastRequestData    = 0;
   let lastRequestHistory = 0;
 
   // Inform client of server capabilities
@@ -1084,24 +1088,6 @@ io.on('connection', (socket) => {
   socket.emit('danger_update',   { dangerZones: cache.dangerZones, alerts: cache.alerts, hotspots: cache.hotspots });
   // Serve persisted AI insight immediately — no need to wait for next Gemini poll
   if (cachedAiInsight) socket.emit('ai_insight', cachedAiInsight);
-
-  socket.on('request_data', (payload = {}) => {
-    const now = Date.now();
-    if (now - lastRequestData < 5000) return; // 5 s cooldown — prevents flood
-    lastRequestData = now;
-    // A6: client can pass { since: { aircraft: ISOstring, ships: ISOstring, ... } }
-    // so only stale slices are re-sent, reducing reconnect bandwidth.
-    const since = (typeof payload === 'object' && payload !== null) ? (payload.since || {}) : {};
-    const newer = (cacheTs, sinceTs) => !sinceTs || !cacheTs || new Date(cacheTs) > new Date(sinceTs);
-    if (newer(cache.lastAircraftUpdate, since.aircraft))
-      socket.emit('aircraft_update', { aircraft: cache.aircraft, timestamp: cache.lastAircraftUpdate });
-    if (newer(cache.lastShipUpdate, since.ships))
-      socket.emit('ship_update',     { ships: cache.ships,       timestamp: cache.lastShipUpdate });
-    if (newer(cache.lastNewsUpdate, since.news))
-      socket.emit('news_update',     { news: cache.news,         timestamp: cache.lastNewsUpdate });
-    if (newer(cache.lastConflictUpdate, since.conflicts))
-      socket.emit('conflict_update', { conflicts: cache.conflicts, timestamp: cache.lastConflictUpdate });
-  });
 
   // Timeline history: client requests full snapshot buffer
   socket.on('request_history', () => {

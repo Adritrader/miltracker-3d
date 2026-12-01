@@ -228,7 +228,6 @@ export function analyseTrajectory(trailPoints, aircraftType = '', isHelo = false
   const altStart = altitudes[0];
   const altEnd = altitudes[n - 1];
   const altChange = altEnd - altStart;
-  const altRange = Math.max(...altitudes) - Math.min(...altitudes);
   const altMean = altitudes.reduce((a, b) => a + b, 0) / n;
   const altVariance = altitudes.reduce((s, a) => s + (a - altMean) ** 2, 0) / n;
   const altStdDev = Math.sqrt(altVariance);

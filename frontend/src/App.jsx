@@ -15,6 +15,7 @@ import MilitaryBasesLayer from './components/MilitaryBasesLayer.jsx';
 import NotableFlights from './components/NotableFlights.jsx';
 import { useWatchZones, WatchZonesSection, WatchToasts } from './components/WatchZones.jsx';
 import { BACKEND } from './utils/config.js';
+import { authFetch } from './utils/authFetch.js';
 import EntityPopup from './components/EntityPopup.jsx';
 import FilterPanel from './components/FilterPanel.jsx';
 import { MapLegend } from './components/FilterPanel.jsx';
@@ -30,7 +31,6 @@ import FIRMSLayer from './components/FIRMSLayer.jsx';
 import CameraLayer from './components/CameraLayer.jsx';
 import CookieBanner from './components/CookieBanner.jsx';
 import { GoogleReCaptchaProvider } from 'react-google-recaptcha-v3';
-import UserMenu from './components/UserMenu.jsx';
 import PromoModal, { PromoModalTrigger } from './components/PromoModal.jsx';
 import AdBanner from './components/AdBanner.jsx';
 import { supabase } from './utils/supabaseClient.js';
@@ -192,14 +192,17 @@ function App() {
     try { localStorage.setItem('milt_tracked', JSON.stringify([...trackedList])); } catch { /* ignore */ }
   }, [trackedList]);
 
-  // Fetch conflict-zone cameras from backend once on mount
+  // Conflict-zone cameras are a Pro feature, checked by the backend: fetch them
+  // with the access token once the plan is known (and again if it changes)
   useEffect(() => {
-    const url = BACKEND + '/api/cameras';
-    fetch(url)
-      .then(r => r.ok ? r.json() : [])
-      .then(data => { if (Array.isArray(data)) setCameras(data); })
+    if (!isPro) { setCameras([]); return; }
+    let alive = true;
+    authFetch(BACKEND + '/api/cameras')
+      .then(r => (r.ok ? r.json() : []))
+      .then(data => { if (alive && Array.isArray(data)) setCameras(data); })
       .catch(() => {});
-  }, []);
+    return () => { alive = false; };
+  }, [isPro]);
 
   // ─ Keyboard shortcuts ──────────────────────────────────────────────────────
   const {
@@ -306,6 +309,18 @@ function App() {
     () => filteredShips.filter(s => !s.isBaseline).length,
     [filteredShips]
   );
+
+  // Newest aircraft position the backend actually received. Cached lists keep
+  // their old lastSeen, so this shows how stale the picture is when the ADS-B
+  // feeds are down (the socket timestamp only says when the server last polled).
+  const aircraftFreshAt = useMemo(() => {
+    let newest = 0;
+    for (const a of aircraft) {
+      const t = Date.parse(a.lastSeen);
+      if (t > newest) newest = t;
+    }
+    return newest || null;
+  }, [aircraft]);
   const filteredNews = useMemo(
     () => filterNews(news, filters),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -607,6 +622,7 @@ function App() {
           connected={connected}
           lastUpdate={lastUpdate}
           aircraftSource={aircraftSource}
+          aircraftFreshAt={aircraftFreshAt}
           spaceView={spaceView}
           onSpaceViewChange={setSpaceView}
           isMobile={isMobile}

@@ -128,7 +128,9 @@ Revisado con capturas reales (Chrome sin interfaz, escritorio 1440×900 y móvil
 ### Pendiente
 
 - [ ] 🟢 La ficha de entidad mantiene la tabla de datos en mono a propósito (lectura tipo HUD).
-- [ ] 🟢 `user-scalable=no` en el viewport impide hacer zoom a personas con baja visión. Quitarlo exige subir los `<input>` a 16 px para que iOS no haga zoom al enfocarlos.
+- [x] 🟢 **Zoom permitido**: quitado `user-scalable=no, maximum-scale=1`. El globo sigue recibiendo los gestos (`touch-action: none` en el canvas, ahora también en tablets), los controles no hacen zoom con doble toque (`touch-action: manipulation`) y los campos miden 16 px en pantallas táctiles para que iOS no amplíe al enfocarlos. 👤 Probar en un iPhone.
+- [x] 🟠 **Antigüedad de los datos** en el panel izquierdo: "adsb.lol · 15s ago" en verde; ámbar a partir de 3 min ("Aircraft data delayed"); rojo a partir de 10 min ("Aircraft feed delayed — last positions 12m ago") con una explicación; "Offline — reconnecting" si se cae el socket. Se calcula con la posición más reciente realmente recibida (`lastSeen`), no con la hora del último sondeo, y sigue contando aunque no lleguen datos (antes se quedaba congelado justo cuando la fuente caía).
+- [x] 🟢 Un fallo de capa ya no la hace desaparecer en silencio: aviso con botón "Reload" (§4).
 - [ ] 🟠👤 **El CI de GitHub no llega a ejecutarse** desde el 2026-12-01 (los trabajos fallan sin ejecutar ningún paso): suele ser límite de gasto/facturación de GitHub Actions o Actions desactivado. Revisar en GitHub → Settings → Billing / Actions.
 
 ## 2. IA con Ollama
@@ -201,7 +203,7 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 - [ ] 🟢 Más fuentes para África (Sahel, Somalia) y Myanmar: las probadas (Sudan Tribune 403, Garowe Online 404) no sirven.
 - [ ] 🟠 **131 de 142 barcos son posiciones de puerto base** y la mayoría de MMSI del catálogo son inventados. El contador principal debería ser "11 en vivo"; los demás, capa opcional "Home ports". 👤 Registrar `AISSTREAM_KEY` (gratis).
 - [ ] 🟠 Las asignaciones callsign → ala embarcada → portaaviones de `carrierAirWing.js` son de 2025-2026 y cambian con cada despliegue: revisar o mostrar "unidad probable".
-- [ ] 🟠 Solo una fuente de aviones aporta datos a la vez (hoy `adsb.fi` o `adsb.lol`). Mostrar en la UI la antigüedad de los datos.
+- [~] 🟠 Solo una fuente de aviones aporta datos a la vez (hoy `adsb.fi` o `adsb.lol`). La antigüedad de los datos ya se muestra en la UI (§1.b); falta combinar fuentes.
 - [ ] 🟢 "Credibilidad" de alertas: +10 por "aviones militares a < 150 km" cuenta transportes en ruta; ponderar por rol o quitar.
 - [ ] 🟢 Revisar cada trimestre los textos fijos de las páginas de conflicto ("mid-2026", "fourth year"…).
 
@@ -214,10 +216,12 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 - [x] 🟢 Código muerto eliminado: `isInOpZone`/`OPERATIONAL_ZONES` en `server.js`, `MILITARY_QUERIES` y `fetchGDELTGeoEvents` en `newsService.js`, `batchedFetch` en `conflictService.js`, reglas de rango hex en `carrierAirWing.js`.
 - [x] 🟠 **ESLint en el CI** (solo reglas de errores: `no-undef`, `jsx-no-undef`, `rules-of-hooks`…): 0 errores, 18 avisos menores (variables sin usar). `cd frontend && npm run lint`.
 - [x] 🟢 Tests: 19 (lector RSS con XML roto/Atom/HTML, unicidad de IDs, recuento de zonas, además de los anteriores).
-- [ ] 🟠 Los `ErrorBoundary` silenciosos esconden capas rotas: aviso discreto + error a GA/Sentry.
-- [ ] 🟢 Analíticas devuelven `[]` si falla la base de datos (no se distingue "sin datos" de "error").
-- [ ] 🟢 Más código muerto: `PricingModal.jsx`, handler `request_data`, `backend/tweet-test.mjs`, `scripts/archive/`.
-- [ ] 🟢 `supabaseStore.js` y `stripeService.js` leen `process.env` al importarse, antes de `dotenv.config()`: en local con `.env` quedan desactivados (en Railway funciona porque las variables vienen del entorno).
+- [x] 🟠 **Los `ErrorBoundary` silenciosos escondían capas rotas.** Ahora una capa que falla muestra un aviso discreto ("Aircraft could not be displayed · Reload") y el error se envía a GA4 como evento `exception` — `ErrorBoundary.jsx`.
+- [x] 🟢 Las analíticas devuelven 503 con `code` si falla la base de datos (antes `[]`), igual que `/api/history/*`; el panel ya distingue "sin datos" de "error".
+- [x] 🟢 Más código muerto: `PricingModal.jsx`, handler `request_data` del servidor, `backend/tweet-test.mjs` (publicaba un tuit real al ejecutarlo), `scripts/archive/`, `hooks/useCesiumEntities.js` (sin uso), basemaps `sentinel`/`gibs` y su temporizador, imports sin usar. **ESLint: 0 errores y 0 avisos.**
+- [x] 🟢 Documentos obsoletos (`STATUS`, `AUDIT`, `AUDIT_v2`, `REVIEW2`, `ROADMAP`) movidos a `docs/archive/`; README retitulado "LiveWar3D".
+- [x] 🟢 **`dotenv` se cargaba después de los servicios** (`supabaseStore.js`, `stripeService.js` leen `process.env` al importarse): en local con `.env` quedaban desactivados. `import 'dotenv/config'` es ahora la primera línea de `server.js`.
+- [x] 🔴 **Estelas congeladas**: al llegar a 40 puntos, la estela dejaba de añadir segmentos y de borrar los viejos (el recuento no cambiaba), así que se quedaba fija mientras el avión seguía. Corregido con el cambio de §5.
 
 ---
 
@@ -225,11 +229,11 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 
 (De la auditoría de noviembre; siguen abiertos, por impacto en móvil.)
 
-- [ ] 🔴 Estelas: una entidad Cesium por segmento (~19 000 con 500 aviones) → una polilínea por avión.
-- [ ] 🟠 `requestRenderMode = false` (60 fps aunque nada cambie).
-- [ ] 🟠 `preserveDrawingBuffer: true` siempre, solo para SITREP.
-- [ ] 🟠 `resolutionScale` 2× en móvil → probar 1,5.
-- [ ] 🟠👤 Assets con hash servidos con `max-age=14400` → Cache Rule de Cloudflare para `/assets/*` (1 año, `immutable`).
+- [x] 🔴 **Estelas: una entidad Cesium por segmento** (~19 000 con 500 aviones). Ahora todas las estelas son **una sola `Primitive`** (una polilínea por avión con color por vértice: degradado de altitud + desvanecimiento), una única llamada de dibujo. Se reconstruye en un worker solo cuando algún avión se ha movido, y la anterior sigue en pantalla hasta que la nueva está lista (sin parpadeo). Comprobado en local con datos reales — `AircraftLayer.jsx`.
+- [ ] 🟠 `requestRenderMode = false` (60 fps aunque nada cambie). Necesario hoy para el movimiento suave de los iconos; se podría activar `requestRenderMode` y pedir render solo durante la interpolación.
+- [x] 🟠 `preserveDrawingBuffer` desactivado: la captura y el vídeo SITREP leen el canvas dentro de `postRender`, que no lo necesita.
+- [x] 🟠 `resolutionScale` máximo 1,5× en pantallas táctiles (2× en escritorio).
+- [x] 🟠 Assets con hash (`/assets/*`): `Cache-Control: public, max-age=31536000, immutable` en `vercel.json`. 👤 Si Cloudflare tiene "Browser Cache TTL" fijado, ponerlo en "Respect existing headers".
 - [ ] 🟢 `history_data` de varios MB en un solo mensaje.
 
 ---
@@ -238,9 +242,9 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 
 - [~] 🔴 Claves de Supabase (§0): protección del build hecha; rotación pendiente (👤).
 - [x] 🔴 **Email de administrador en el bundle** (`VITE_ADMIN_EMAILS`). La marca de admin la decide ahora el backend (`ADMIN_EMAILS`) y llega como `isAdmin` en `/api/profile`, también si la tabla `profiles` falla. 👤 Ver §0.
-- [ ] 🔴 **Pro solo se comprueba en el navegador** (historial, analíticas, cámaras, intel de IA llegan a todos por socket/REST).
+- [x] 🔴 **Pro solo se comprobaba en el navegador.** Ahora lo comprueba el backend (`services/access.js`): el navegador envía el token de Supabase (`utils/authFetch.js`) y el servidor valida usuario y plan (caché de 1–5 min). Protegidos: cámaras, intel de IA de aviones, historial (salvo la estela de 6 h de la ficha, que sigue siendo gratis) y las 10 analíticas. La intel de IA ya no viaja en el broadcast de aviones. Sin token → 401 `AUTH_REQUIRED`; sin Pro → 403 `PRO_REQUIRED`. 4 tests nuevos (23 en total). 👤 Con la tabla `profiles` sin crear (§0), solo los `ADMIN_EMAILS` de Railway pasan la comprobación.
 - [ ] 🟠 Monetag sin consentimiento (UE).
-- [ ] 🟠 CORS acepta cualquier `*.vercel.app` / `*.railway.app` / `*.onrender.com`.
+- [x] 🟠 **CORS** aceptaba cualquier `*.vercel.app` / `*.railway.app` / `*.onrender.com`. Ahora: `livewar3d.com` (con y sin `www`), las previews de este proyecto en Vercel y `localhost`.
 - [ ] 🟠 reCAPTCHA no protege el registro (usar el captcha nativo de Supabase Auth).
 
 ---
@@ -270,8 +274,8 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 ## 8. Cómo comprobar los cambios
 
 ```bash
-cd backend && npm test                                   # 19 tests
-cd frontend && npm run lint                              # ESLint (0 errores)
+cd backend && npm test                                   # 23 tests
+cd frontend && npm run lint                              # ESLint (0 errores, 0 avisos)
 cd frontend && npm run build                             # compila (falla si la clave de Supabase es secreta)
 node scripts/generate-briefings.mjs --dry-run            # briefing con Ollama, sin escribir
 ```
@@ -280,6 +284,8 @@ Tras desplegar:
 - `curl https://<backend>/api/status` → `ai.providers`, `database: "ok"` (tras el SQL).
 - Logs de Railway: `[GDELT-NEWS] Got N raw articles`, `[Alerts] … AI-reviewed:N`, ausencia de `[GDELT] 429`.
 - En la app: un avión cualquiera ya no muestra "CARRIER" salvo que realmente haya un portaaviones con AIS cerca.
+- Pro en servidor: `curl https://<backend>/api/cameras` → 401 `AUTH_REQUIRED`; `/api/history/trail/<id>` → 200 (gratis, 6 h). Con la cuenta admin, el panel de historial y las cámaras deben seguir funcionando (requiere `ADMIN_EMAILS` en Railway).
+- `curl -I https://livewar3d.com/assets/<archivo>.js` → `cache-control: public, max-age=31536000, immutable`.
 
 ---
 
@@ -289,6 +295,7 @@ Tras desplegar:
 
 | Fecha | Cambio | Archivos |
 |-------|--------|----------|
+| 2026-12-01 | Auditoría (3.ª tanda): Pro comprobado en el servidor, CORS cerrado, `dotenv` primero, estelas en una sola Primitive (y ya no se congelan), indicador de antigüedad de datos, avisos de capa rota + GA, zoom permitido, `preserveDrawingBuffer` off, 1,5× en móvil, caché inmutable de `/assets`, código muerto y docs archivados | `backend/services/access.js`, `backend/server.js`, `backend/test/access.test.mjs`, `frontend/src/utils/authFetch.js`, `AircraftLayer.jsx`, `FilterPanel.jsx`, `ErrorBoundary.jsx`, `Globe3D.jsx`, `index.css`, `index.html`, `vercel.json`, `docs/archive/` |
 | 2026-12-01 | Fuentes de noticias: RSS directo, feeds revisados, Asia-Pacífico, IDs por hash | `newsService.js`, `rssParser.js`, `textUtils.js`, `gdeltClient.js`, `server.js` |
 | 2026-12-01 | Enlaces directos `?aircraft=`/`?ship=` y botón SHARE; ESLint en CI | `frontend/src/App.jsx`, `EntityPopup.jsx`, `frontend/eslint.config.js`, `ci.yml` |
 | 2026-12-01 | Zonas: nombres neutros + recuento de noticias 72 h; re-geolocalización al arrancar | `aiDanger.js`, `newsService.js`, `server.js`, `DangerZoneLayer.jsx` |

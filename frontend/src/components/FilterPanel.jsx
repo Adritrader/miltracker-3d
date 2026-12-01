@@ -4,7 +4,7 @@
  * Desktop: one card — status always visible, Layers / Filters sections fold
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { timeAgo } from '../utils/geoUtils.js';
 import { AIRCRAFT_ROLES } from '../utils/militaryFilter.js';
 import RegionActivity, { useRegionActivity } from './RegionActivity.jsx';
@@ -379,8 +379,46 @@ const Stat = ({ value, label, color, title }) => (
 /* ────────────────────────────────────────────────────────── */
 /* Status block (desktop card + mobile drawer)                */
 /* ────────────────────────────────────────────────────────── */
-const StatusBlock = ({ aircraftCount, shipCount, liveShipCount, newsCount, conflictCount, alertCount, lastUpdate, aircraftSource, regionActivity, isPro, onOpenPricing }) => {
-  const badge = SOURCE_BADGE[aircraftSource] || SOURCE_BADGE.loading;
+// Re-render every `ms` so "x ago" keeps counting even when no data arrives —
+// that is precisely when it matters (a frozen "updated 40s ago" hid outages).
+function useNow(ms) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return now;
+}
+
+const STALE_WARN_MS = 3 * 60_000;   // amber: a few polls missed
+const STALE_DOWN_MS = 10 * 60_000;  // red: the aircraft feed is down
+
+// How old the newest aircraft position is, and what to tell the user about it.
+function freshnessOf({ connected, aircraftFreshAt, lastUpdate, aircraftSource, now }) {
+  const at = aircraftFreshAt || (lastUpdate?.aircraft ? Date.parse(lastUpdate.aircraft) : null);
+  const age = at ? Math.max(0, now - at) : null;
+  const ago = at ? timeAgo(at) : null;
+  if (!connected) {
+    return { color: '#f87171', label: 'Offline — reconnecting', detail: ago ? `data from ${ago}` : null };
+  }
+  if (age == null) {
+    const badge = SOURCE_BADGE[aircraftSource] || SOURCE_BADGE.loading;
+    return { color: badge.color, label: badge.label, detail: null };
+  }
+  if (age > STALE_DOWN_MS) {
+    return { color: '#f87171', label: 'Aircraft feed delayed', detail: `last positions ${ago}`,
+             hint: 'The ADS-B sources are not responding. Aircraft stay at their last known position until they come back.' };
+  }
+  if (age > STALE_WARN_MS) {
+    return { color: '#ffb347', label: 'Aircraft data delayed', detail: ago };
+  }
+  const badge = SOURCE_BADGE[aircraftSource];
+  return { color: '#00ff88', label: badge && aircraftSource !== 'cached' ? badge.label : 'Live data', detail: ago };
+}
+
+const StatusBlock = ({ aircraftCount, shipCount, liveShipCount, newsCount, conflictCount, alertCount, lastUpdate, aircraftSource, aircraftFreshAt, connected, regionActivity, isPro, onOpenPricing }) => {
+  const now = useNow(15_000);
+  const fresh = freshnessOf({ connected, aircraftFreshAt, lastUpdate, aircraftSource, now });
   const live = liveShipCount ?? shipCount;
   return (
     <div className="px-3 pb-2.5">
@@ -399,11 +437,12 @@ const StatusBlock = ({ aircraftCount, shipCount, liveShipCount, newsCount, confl
         <span className="text-hud-muted">·</span>
         <span><span className="text-orange-400 font-semibold">{conflictCount}</span> events</span>
       </div>
-      <div className="flex items-center gap-1.5 mt-1 font-sans text-[11px]">
-        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: badge.color }} />
-        <span style={{ color: badge.color }}>{badge.label}</span>
-        {lastUpdate?.aircraft && <span className="text-hud-muted ml-auto">updated {timeAgo(lastUpdate.aircraft)}</span>}
+      <div className="flex items-center gap-1.5 mt-1 font-sans text-[11px]" role="status" title={fresh.hint}>
+        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: fresh.color }} />
+        <span style={{ color: fresh.color }}>{fresh.label}</span>
+        {fresh.detail && <span className="text-slate-400 ml-auto">{fresh.detail}</span>}
       </div>
+      {fresh.hint && <p className="mt-1 font-sans text-[11px] leading-snug text-slate-400">{fresh.hint}</p>}
       <RegionActivity regions={regionActivity} isPro={isPro} onOpenPricing={onOpenPricing} />
     </div>
   );
@@ -554,7 +593,7 @@ const CARD_BG  = { background: 'rgba(8,12,20,0.86)', backdropFilter: 'blur(12px)
 const FilterPanel = ({
   filters, onFilterChange,
   aircraftCount, shipCount, liveShipCount = null, newsCount, conflictCount = 0, alertCount,
-  connected, lastUpdate, aircraftSource = 'loading',
+  connected, lastUpdate, aircraftSource = 'loading', aircraftFreshAt = null,
   spaceView = false, onSpaceViewChange,
   isMobile = false, onSearchOpen, onLoginClick,
   isPro = false, authUser = null, onOpenPricing, proTools = null,
@@ -570,7 +609,7 @@ const FilterPanel = ({
   // Close drawer when switching to desktop
   useEffect(() => { if (!isMobile) setDrawerOpen(false); }, [isMobile]);
 
-  const statusProps = { aircraftCount, shipCount, liveShipCount, newsCount, conflictCount, alertCount, lastUpdate, aircraftSource, regionActivity, isPro, onOpenPricing };
+  const statusProps = { aircraftCount, shipCount, liveShipCount, newsCount, conflictCount, alertCount, lastUpdate, aircraftSource, aircraftFreshAt, connected, regionActivity, isPro, onOpenPricing };
   const bodyProps = { filters, set, spaceView, onSpaceViewChange, isPro, authUser, onOpenPricing, onLoginClick, proTools };
 
   const LiveBadge = () => (

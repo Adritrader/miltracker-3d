@@ -8,11 +8,12 @@ import React, { useState, useCallback, useEffect, useMemo, memo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BarChart, Bar, AreaChart, Area, PieChart, Pie, Cell,
-  XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
+  XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from 'recharts';
 
 import { BACKEND } from '../utils/config.js';
 import { useDialog } from '../hooks/useDialog.js';
+import { authFetch } from '../utils/authFetch.js';
 
 // ── Theme colors ────────────────────────────────────────────────────────────
 const C = {
@@ -36,9 +37,10 @@ function timeAgo(ts) {
 const DB_DOWN_MSG = 'Historical database is temporarily unavailable — live data on the globe is unaffected.';
 
 async function fetchAPI(path) {
-  const r = await fetch(`${BACKEND}${path}`);
+  const r = await authFetch(`${BACKEND}${path}`);
   const d = await r.json().catch(() => null);
   if (d?.code === 'DB_UNAVAILABLE' || d?.code === 'DB_SCHEMA_MISSING') throw new Error(DB_DOWN_MSG);
+  if (d?.code === 'AUTH_REQUIRED' || d?.code === 'PRO_REQUIRED') throw new Error(d.error);
   if (!r.ok) throw new Error(d?.error || `Request failed (HTTP ${r.status})`);
   if (d?.error) throw new Error(d.error);
   return d;
