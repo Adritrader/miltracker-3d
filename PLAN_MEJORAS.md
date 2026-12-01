@@ -55,7 +55,8 @@ Las tres requieren tocar paneles externos, así que no las puedo hacer yo.
 
 - [ ] 🟠👤 **Redirigir `www` → apex** en Vercel → Domains ("Redirect to livewar3d.com", 308).
 - [ ] 🟠👤 **Programar los briefings**: Programador de tareas de Windows, cada día a las 07:00: `node scripts/generate-briefings.mjs` y después `git add frontend/public && git commit -m "Daily briefing" && git push`. (Si prefieres que no dependa de tu PC: el mismo script puede correr en GitHub Actions con `--no-ai` o con Gemini.)
-- [ ] 🟠 **Enlaces directos a entidades** (`/?aircraft=ae1234`, `/?ship=…`) para compartir en redes — lo que más tráfico social genera en webs de tracking.
+- [x] 🟠 **Enlaces directos a entidades** (`/?aircraft=ae1234`, `/?ship=…`): abren la ficha y vuelan hasta la entidad cuando llegan los datos (si ya no emite, aviso claro); la barra de direcciones sigue a la ficha abierta; botón **SHARE** en la ficha (menú nativo en móvil, portapapeles en escritorio) con evento `share` de GA4.
+- [ ] 🟢 Vista previa propia al compartir un avión (OG image/título por entidad): requiere una función en el servidor (p. ej. Vercel Function que devuelva el HTML con meta de ese avión). Hoy se comparte con la vista previa genérica.
 - [ ] 🟠 **Páginas por tipo de avión/buque** (`/aircraft/b52.html`, `/ships/uss-gerald-r-ford.html`) generadas en build con los datos que ya existen (`mediaLookup.js`, `shipWiki.js`). Long tail: "B-52 live tracker", "where is USS Gerald Ford now".
 - [ ] 🟠 **Página de Irán / Golfo Pérsico** (ya aparece en los briefings y es la zona con más noticias) y otras: Sudán, Sahel, Báltico.
 - [ ] 🟢 Versión en **español** de las páginas estáticas (`/es/…` + `hreflang`), traducida con Ollama.
@@ -120,6 +121,9 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 
 ### Hecho
 
+- [x] 🔴 **IDs que colisionaban: se perdían noticias sin avisar.** El ID de una noticia eran los 40 primeros caracteres de la URL codificada y el de una alerta los 18 primeros bytes: **todos los artículos de Breaking Defense de 2026 compartían un ID** (cada uno nuevo se descartaba como "ya guardado") y **22 alertas de Times of Israel tenían el mismo ID** (79 alertas, 44 IDs distintos), lo que rompía el archivo histórico, la deduplicación de tuits y las claves de React. Ahora: hash SHA-1 de la URL completa.
+- [x] 🟠 **Fuentes de noticias revisadas una a una en vivo** y lectura directa de RSS (antes todo pasaba por `rss2json.com`, ~8.000 llamadas/día a un tercero). Muertas o rotas sin que nadie lo supiera: Reuters (el feed ya no existe), Jerusalem Post (parado desde junio de 2025), Kyiv Independent y Stars and Stripes (404), ISW (403), Military Times, Iran International, i24 y The Defense Post (devuelven HTML). Añadidas: Yonhap, NK News, Korea Herald, Taipei Times, The Diplomat, SCMP, Inquirer, Japan Times, Naval News, Defence Blog, Long War Journal, Ukrainska Pravda, Radio Dabanga, DW, France 24, UN News. Resultado en la prueba: 128 → 222 noticias relevantes y de 0 a 13 titulares de Asia-Pacífico. Los medios generalistas necesitan un término militar (un nombre de país ya no basta). `/api/status` → `sources.rss` lista feeds caídos o parados.
+- [x] 🟠 **Zonas de conflicto con etiquetas fijas**: "Kuwait / US Base (Under Attack)" y "Cyprus (RAF Akrotiri Attacked)" (de marzo) pasan a nombres neutros, y cada zona muestra en el globo **cuántas noticias geolocalizadas tiene en 72 h** (solo las situadas en un lugar concreto, no en el centro de un país). Las noticias guardadas se re-geolocalizan al arrancar.
 - [x] 🔴 **138 de 174 aviones aparecían como "operando desde un portaaviones"** (56 "desde el USS George Washington", 49 "desde el USS Kearsarge"…). Tres fallos en [carrierAirWing.js](backend/services/carrierAirWing.js): el rango hex `AE0000–AFFFFF` es **todo** el bloque militar de EE. UU. (no solo la Navy) y se enlazaba al portaaviones más cercano a cualquier distancia; la regla de proximidad usaba "≤ 3000 ft **o** en vuelo"; y los portaaviones usados eran las posiciones de **puerto base**, no reales. Ahora: solo portaaviones con AIS en vivo, avión en vuelo y bajo, tipo embarcable, y callsigns de escuadrón con formato exacto. Con los datos de hoy: 0 etiquetados (no hay portaaviones con AIS en vivo).
 - [x] 🔴 **Noticias sindicadas duplicadas**: la misma nota de AP aparecía **10+ veces** como alertas críticas distintas. Deduplicación por historia (título normalizado, sin sufijos de agencia o "and other Mideast news"), también contra lo ya almacenado. En la prueba: 100 noticias → 68 alertas antes, 46 después.
 - [x] 🔴 **Geocodificadores con errores de bulto** (4 copias: `newsService.js`, `aiDanger.js`, `conflictService.js` y `newsGeocoder.js` del frontend): buscaban subcadenas, así que "women" → **Omán**, "Nigeria" → **Níger**, "bin Laden"/"maiden" → **Adén**, y lo genérico ganaba a lo concreto ("South China Sea" → **centro de China**, "Kherson, Ukraine" → centro de Ucrania). Ahora: palabra completa, lo más específico primero, y una coincidencia contenida en otra más larga se ignora. "NATO" ya no se pinta en Bruselas.
@@ -134,8 +138,8 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 
 ### Pendiente
 
-- [ ] 🟠 **Cobertura de noticias de Asia-Pacífico casi nula** (0 titulares de Corea y Mar de China Meridional en 72 h). Añadir fuentes: Yonhap, NK News, Focus Taiwan / Taipei Times, The Diplomat, Philippine News Agency, The Defense Post. Antes, sustituir `rss2json.com` por lectura directa de RSS (ya está `xml2js` en dependencias): con 28 feeds cada 5 min son ~8.000 peticiones/día a un tercero con cuota.
-- [ ] 🟠 **Zonas de conflicto fijas y desactualizadas** (`CONFLICT_ZONES` en `aiDanger.js`): "Kuwait / US Base (Under Attack)" o "Cyprus (RAF Akrotiri Attacked)" son de marzo de 2026 y se muestran siempre. Calcular la severidad con la densidad de eventos de 72 h o, como mínimo, revisar a mano con fecha.
+- [ ] 🟠 **Severidad de las zonas aún fija** (critical/high/medium editorial). Con el recuento de 72 h ya disponible se puede bajar de nivel una zona sin informes durante semanas, o revisarla a mano con fecha.
+- [ ] 🟢 Más fuentes para África (Sahel, Somalia) y Myanmar: las probadas (Sudan Tribune 403, Garowe Online 404) no sirven.
 - [ ] 🟠 **131 de 142 barcos son posiciones de puerto base** y la mayoría de MMSI del catálogo son inventados. El contador principal debería ser "11 en vivo"; los demás, capa opcional "Home ports". 👤 Registrar `AISSTREAM_KEY` (gratis).
 - [ ] 🟠 Las asignaciones callsign → ala embarcada → portaaviones de `carrierAirWing.js` son de 2025-2026 y cambian con cada despliegue: revisar o mostrar "unidad probable".
 - [ ] 🟠 Solo una fuente de aviones aporta datos a la vez (hoy `adsb.fi` o `adsb.lol`). Mostrar en la UI la antigüedad de los datos.
@@ -149,7 +153,8 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 - [x] 🟠 Bloqueo del sondeo de aviones por la IA (§2.2).
 - [x] 🟠 **Primeros tests del proyecto** (había 0): `cd backend && npm test` — 14 tests (reglas de datos + IA contra un Ollama falso). Añadidos al CI junto con la comprobación de sintaxis del script de briefings.
 - [x] 🟢 Código muerto eliminado: `isInOpZone`/`OPERATIONAL_ZONES` en `server.js`, `MILITARY_QUERIES` y `fetchGDELTGeoEvents` en `newsService.js`, `batchedFetch` en `conflictService.js`, reglas de rango hex en `carrierAirWing.js`.
-- [ ] 🟠 **ESLint en el CI** (`no-undef`, `rules-of-hooks`): habría evitado el fallo de octubre.
+- [x] 🟠 **ESLint en el CI** (solo reglas de errores: `no-undef`, `jsx-no-undef`, `rules-of-hooks`…): 0 errores, 18 avisos menores (variables sin usar). `cd frontend && npm run lint`.
+- [x] 🟢 Tests: 19 (lector RSS con XML roto/Atom/HTML, unicidad de IDs, recuento de zonas, además de los anteriores).
 - [ ] 🟠 Los `ErrorBoundary` silenciosos esconden capas rotas: aviso discreto + error a GA/Sentry.
 - [ ] 🟢 Analíticas devuelven `[]` si falla la base de datos (no se distingue "sin datos" de "error").
 - [ ] 🟢 Más código muerto: `PricingModal.jsx`, handler `request_data`, `backend/tweet-test.mjs`, `scripts/archive/`.
@@ -205,7 +210,8 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 ## 8. Cómo comprobar los cambios
 
 ```bash
-cd backend && npm test                                   # 14 tests
+cd backend && npm test                                   # 19 tests
+cd frontend && npm run lint                              # ESLint (0 errores)
 cd frontend && npm run build                             # compila (falla si la clave de Supabase es secreta)
 node scripts/generate-briefings.mjs --dry-run            # briefing con Ollama, sin escribir
 ```
@@ -217,10 +223,15 @@ Tras desplegar:
 
 ---
 
-## 9. Registro de cambios (sin commitear)
+## 9. Registro de cambios
+
+> Rama `mejoras-ia-seo-datos` (subida a GitHub, **sin fusionar en `main`**: al fusionar se despliega, y el build de Vercel fallará a propósito hasta corregir la clave de §0). Para desplegar: corregir §0 → abrir PR → fusionar.
 
 | Fecha | Cambio | Archivos |
 |-------|--------|----------|
+| 2026-12-01 | Fuentes de noticias: RSS directo, feeds revisados, Asia-Pacífico, IDs por hash | `newsService.js`, `rssParser.js`, `textUtils.js`, `gdeltClient.js`, `server.js` |
+| 2026-12-01 | Enlaces directos `?aircraft=`/`?ship=` y botón SHARE; ESLint en CI | `frontend/src/App.jsx`, `EntityPopup.jsx`, `frontend/eslint.config.js`, `ci.yml` |
+| 2026-12-01 | Zonas: nombres neutros + recuento de noticias 72 h; re-geolocalización al arrancar | `aiDanger.js`, `newsService.js`, `server.js`, `DangerZoneLayer.jsx` |
 | 2026-12-01 | Documento creado tras revisar código + producción | `PLAN_MEJORAS.md` |
 | 2026-12-01 | Capa de IA multi-proveedor (Ollama → Gemini → reglas), revisión de titulares con IA, intel de aviones en segundo plano | `backend/services/llm.js`, `newsClassifier.js`, `aiDanger.js`, `aiAircraftIntel.js`, `server.js`, `.env.example` |
 | 2026-12-01 | Calidad de datos: dedup por historia, geocodificación por palabra completa, severidad, carrier ops, GDELT con cola, `daily_stats` máximo, callsign `UNKNOWN` | `textUtils.js`, `gdeltClient.js`, `newsService.js`, `conflictService.js`, `carrierAirWing.js`, `supabaseStore.js`, `diskCache.js`, `frontend/src/components/newsGeocoder.js` |
