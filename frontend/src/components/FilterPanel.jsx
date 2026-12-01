@@ -94,7 +94,7 @@ export const MapLegend = ({ isMobile = false }) => {
   const Tab = ({ id, label }) => (
     <button
       onClick={() => setTab(id)}
-      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-colors
+      className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold transition-colors
         ${tab === id ? 'bg-hud-green/20 text-hud-green border border-hud-green/40' : 'text-hud-text hover:text-white border border-transparent'}`}
     >
       {label}
@@ -150,12 +150,12 @@ export const MapLegend = ({ isMobile = false }) => {
           <div>
             <div className="hud-label text-[11px] mb-1 opacity-70">AIRCRAFT TRAIL – ALTITUDE</div>
             <div className="h-3 rounded" style={{ background: 'linear-gradient(to right, #00ffff 0%, #00ff00 25%, #ffff00 50%, #ff8000 75%, #ff0000 100%)' }} />
-            <div className="flex justify-between text-[10px] font-mono mt-0.5">
+            <div className="flex justify-between text-[11px] font-mono mt-0.5">
               {ALT_STOPS.map(s => (
                 <span key={s.alt} style={{ color: s.color }}>{s.alt}</span>
               ))}
             </div>
-            <div className="text-[10px] font-mono text-hud-text opacity-60 mt-0.5 text-center">
+            <div className="text-[11px] font-mono text-hud-text opacity-60 mt-0.5 text-center">
               metres · trail fades older segments
             </div>
           </div>
@@ -219,7 +219,7 @@ export const MapLegend = ({ isMobile = false }) => {
               <span style={{color:'#ffaa00'}}>━ MED</span>
               <span style={{color:'#00ff88'}}>━ LOW</span>
             </div>
-            <div className="text-[10px] font-mono text-hud-text opacity-60 mt-0.5">
+            <div className="text-[11px] font-mono text-hud-text opacity-60 mt-0.5">
               glow polyline · crosshair center pin
             </div>
           </div>
@@ -245,7 +245,7 @@ export const MapLegend = ({ isMobile = false }) => {
               <span key={e.label} style={{ color: e.color }}>◆ {e.label}</span>
             ))}
           </div>
-          <div className="text-[10px] font-mono text-hud-text opacity-60 mt-1">
+          <div className="text-[11px] font-mono text-hud-text opacity-60 mt-1">
             Each event has a severity ring (CRIT / HIGH / MED / LOW) and unique SVG symbol.
             Cluster badges show event count when zoomed out.
           </div>
@@ -257,7 +257,7 @@ export const MapLegend = ({ isMobile = false }) => {
               <span style={{color:'#ff6600'}}>🔥 Single</span>
               <span style={{color:'#ff4400'}}>⊙ Cluster</span>
             </div>
-            <div className="text-[10px] font-mono text-hud-text opacity-60 mt-0.5">
+            <div className="text-[11px] font-mono text-hud-text opacity-60 mt-0.5">
               thermal anomalies via MODIS / VIIRS satellite
             </div>
           </div>
@@ -276,7 +276,7 @@ export const MapLegend = ({ isMobile = false }) => {
               </span>
             ))}
           </div>
-          <div className="text-[10px] font-mono text-hud-text opacity-60 mt-1">
+          <div className="text-[11px] font-mono text-hud-text opacity-60 mt-1">
             Icons use white by default — country colour applies when hex/MMSI is matched.
             Tracked entities override to gold (#FFD700).
           </div>
@@ -362,7 +362,7 @@ const Toggle = ({ label, checked, onChange, color = 'hud-green', locked = false,
       </span>
       <span className={`font-sans text-[12.5px] leading-tight ${checked ? 'text-slate-100' : 'text-slate-400'}`}>
         {label}
-        {hint && <span className="block text-[10.5px] text-hud-muted">{hint}</span>}
+        {hint && <span className="block text-[11px] text-hud-muted">{hint}</span>}
       </span>
       {locked && <ProTag />}
     </button>
@@ -372,7 +372,7 @@ const Toggle = ({ label, checked, onChange, color = 'hud-green', locked = false,
 const Stat = ({ value, label, color, title }) => (
   <div className="flex-1 min-w-0 rounded-lg bg-white/[0.03] border border-white/[0.05] px-2 py-1.5" title={title}>
     <div className="font-mono text-[18px] leading-none font-bold" style={{ color }}>{value}</div>
-    <div className="font-sans text-[10.5px] text-slate-400 mt-1 truncate">{label}</div>
+    <div className="font-sans text-[11px] text-slate-400 mt-1 truncate">{label}</div>
   </div>
 );
 

@@ -125,7 +125,7 @@
 ### Pendiente
 
 - [x] 🔴 **Avalancha de avisos en la primera visita**: overlay de carga, banner de cookies, anuncio a los 3 s, modal de precios a los 12 s y avisos de vuelos notables. El modal de precios y el banner comparten `z-index` 300 y se pisan. Propuesta: no mostrar la promo hasta que se cierre el banner y tras una interacción real (p. ej. abrir la segunda ficha). **Hecho en parte:** la promo ya no sale a los 12 s: espera a que se conteste el banner de cookies y a que se abra y cierre la segunda ficha. Queda el anuncio de Monetag a los 3 s.
-- [ ] 🔴 **Texto demasiado pequeño**: 257 usos de `text-[8px]`, `[9px]` o `[10px]`. En móvil es ilegible. Mínimo recomendable: 11–12 px.
+- [x] 🔴 **Texto demasiado pequeño**: 257 usos de `text-[8px]`, `[9px]` o `[10px]`. En móvil es ilegible. Mínimo recomendable: 11–12 px. **Hecho (2026-12-01):** 0 usos por debajo de 11 px salvo las etiquetas "PRO" (10 px).
 - [ ] 🟠 **Contraste insuficiente** en textos secundarios: `#4a5568` sobre `#050810` da ~2,4:1 (el mínimo AA es 4,5:1). Afecta al pie legal y a varias etiquetas.
 - [ ] 🟠 **Accesibilidad de teclado y lector de pantalla**: 10 `aria-label` para 117 botones (muchos son solo un icono o una "X"), ningún modal con `role="dialog"`/`aria-modal` ni foco atrapado.
 - [x] 🟠 **`user-scalable=no, maximum-scale=1`** impide hacer zoom a personas con baja visión. El canvas ya tiene `touch-action: none`, así que se puede quitar sin afectar a los gestos del globo (probar en iOS). **Hecho (2026-12-01):** quitado; campos a 16 px en táctil. Falta probar en iOS.

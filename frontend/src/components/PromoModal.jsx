@@ -8,6 +8,7 @@
 import React, { useState, useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
 import { supabase } from '../utils/supabaseClient.js';
+import { track, rememberCheckout, PLAN_VALUES } from '../utils/track.js';
 
 import { BACKEND } from '../utils/config.js';
 const DELAY_MS   = 1500;   // short pause after the card closes
@@ -30,7 +31,9 @@ const COMPARE = [
   { label: 'Historical flight & ship trails',   free: '—',          pro: '✓'            },
   { label: 'Timeline replay',                   free: '—',          pro: '✓'            },
   { label: 'Live conflict cameras',             free: '—',          pro: '✓'            },
-  { label: 'SITREP capture',                    free: '—',          pro: '✓'            },
+  { label: 'SITREP report & capture',           free: '—',          pro: '✓'            },
+  { label: 'Watch zones with live alerts',      free: '—',          pro: '✓'            },
+  { label: 'CSV export (aircraft & ships)',     free: '—',          pro: '✓'            },
   { label: 'Advanced analytics dashboard',      free: '—',          pro: '✓'            },
 ];
 
@@ -48,8 +51,11 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
   // Escape, focus trap and focus return
   const dialogRef = useDialog(onClose);
 
+  useEffect(() => { track('open_pricing', { logged_in: !!authUser }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleUpgrade = async () => {
     if (!authUser) {
+      track('upgrade_login_required');
       onClose();
       onOpenAuth?.();
       return;
@@ -62,6 +68,12 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
       if (!token) throw new Error('Not authenticated');
       const priceId = annual ? PRICE_ANNUAL : PRICE_MONTHLY;
       if (!priceId) throw new Error('Payments not configured yet');
+      const plan = annual ? 'annual' : 'monthly';
+      track('begin_checkout', {
+        currency: 'USD', value: PLAN_VALUES[plan],
+        items: [{ item_id: `pro_${plan}`, item_name: 'LiveWar3D Pro', price: PLAN_VALUES[plan], quantity: 1 }],
+      });
+      rememberCheckout(plan);
       const res = await fetch(`${BACKEND}/api/stripe/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

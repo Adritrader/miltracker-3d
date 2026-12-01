@@ -8,6 +8,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getAircraftRole, AIRCRAFT_ROLES } from '../utils/militaryFilter.js';
+import { track } from '../utils/track.js';
 
 const STORE_KEY = 'lw3d_watch_v1';
 const LOG_KEY = 'lw3d_watch_log_v1';
@@ -103,6 +104,7 @@ const csvCell = (v) => {
 };
 function downloadCsv(name, rows) {
   if (!rows.length) return;
+  track('export_csv', { dataset: name.split('-')[1] || 'data', rows: rows.length });
   const cols = Object.keys(rows[0]);
   const text = [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
@@ -116,6 +118,7 @@ export function exportAircraftCsv(aircraft) {
     icao24: a.icao24, callsign: a.callsign, registration: a.registration, type: a.aircraftType,
     role: getAircraftRole(a.aircraftType), country: a.country, lat: a.lat, lon: a.lon,
     altitude_ft: a.altitudeFt, speed_kt: a.velocity != null ? Math.round(a.velocity) : '', heading: a.heading,
+    vertical_rate_fpm: a.vertical_rate ?? '',
     squawk: a.squawk, on_ground: a.on_ground ? 1 : 0, last_seen: a.lastSeen, source: a.source,
   })));
 }
@@ -142,7 +145,7 @@ export const WatchZonesSection = ({ watch, dangerZones = [], isPro, onOpenPricin
       >
         <div className="flex items-center font-sans text-[12.5px] text-slate-200">
           Watch zones &amp; data export
-          <span className="ml-auto text-[10px] font-semibold text-hud-amber/90 border border-hud-amber/30 rounded px-1 leading-4">PRO</span>
+          <span className="ml-auto text-[11px] font-semibold text-hud-amber/90 border border-hud-amber/30 rounded px-1 leading-4">PRO</span>
         </div>
         <div className="font-sans text-[11.5px] text-hud-muted mt-0.5 leading-snug">
           Get alerted when bombers, ISR or tankers enter the zones you pick. Export aircraft and ships to CSV.
@@ -208,7 +211,7 @@ export const WatchZonesSection = ({ watch, dangerZones = [], isPro, onOpenPricin
             );
           })}
         </div>
-        <div className="text-[10.5px] text-hud-muted mt-1">Emergency squawks (7500/7600/7700) are always reported.</div>
+        <div className="text-[11px] text-hud-muted mt-1">Emergency squawks (7500/7600/7700) are always reported.</div>
       </div>
 
       {perm !== 'unsupported' && (

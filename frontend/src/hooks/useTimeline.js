@@ -20,6 +20,7 @@
  */
 
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { getAccessToken } from '../utils/authFetch.js';
 
 // Base interval (ms) between snapshot advances when speed = 1×
 // Each snapshot is ~30s of real time.  At 1× we want 30 000 ms steps.
@@ -87,8 +88,10 @@ export function useTimeline(socketRef) {
   }, [socketRef]);
 
   // ── controls ─────────────────────────────────────────────────────────────
-  const requestHistory = useCallback(() => {
-    socketRef?.current?.emit('request_history');
+  // Pro feature: the server checks the plan with the access token
+  const requestHistory = useCallback(async () => {
+    const token = await getAccessToken();
+    socketRef?.current?.emit('request_history', { token });
   }, [socketRef]);
 
   const play = useCallback(() => {

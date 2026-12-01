@@ -14,6 +14,7 @@ import {
 import { BACKEND } from '../utils/config.js';
 import { useDialog } from '../hooks/useDialog.js';
 import { authFetch } from '../utils/authFetch.js';
+import { track } from '../utils/track.js';
 
 // ── Theme colors ────────────────────────────────────────────────────────────
 const C = {
@@ -177,8 +178,8 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
             <ResponsiveContainer width="100%" height={160}>
               <AreaChart data={hourlyChart}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis dataKey="time" tick={{ fill: '#88a0a8', fontSize: 10 }} interval="preserveStartEnd" />
-                <YAxis tick={{ fill: '#88a0a8', fontSize: 10 }} width={35} />
+                <XAxis dataKey="time" tick={{ fill: '#88a0a8', fontSize: 11 }} interval="preserveStartEnd" />
+                <YAxis tick={{ fill: '#88a0a8', fontSize: 11 }} width={35} />
                 <Tooltip content={<HudTooltip />} />
                 <Area type="monotone" dataKey="Aircraft" stroke={C.cyan} fill={C.cyan} fillOpacity={0.15} strokeWidth={2} />
                 <Area type="monotone" dataKey="Ships" stroke={C.blue} fill={C.blue} fillOpacity={0.1} strokeWidth={2} />
@@ -197,8 +198,8 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
               <ResponsiveContainer width="100%" height={180}>
                 <BarChart data={topCountries} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis type="number" tick={{ fill: '#88a0a8', fontSize: 10 }} />
-                  <YAxis type="category" dataKey="flag" tick={{ fill: '#88a0a8', fontSize: 10 }} width={40} />
+                  <XAxis type="number" tick={{ fill: '#88a0a8', fontSize: 11 }} />
+                  <YAxis type="category" dataKey="flag" tick={{ fill: '#88a0a8', fontSize: 11 }} width={40} />
                   <Tooltip content={<HudTooltip />} />
                   <Bar dataKey="count" name="Aircraft" fill={C.cyan} radius={[0,4,4,0]} />
                 </BarChart>
@@ -213,7 +214,7 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
               <ResponsiveContainer width="100%" height={180}>
                 <PieChart>
                   <Pie data={acTypePie} cx="50%" cy="50%" outerRadius={65} dataKey="value" label={({ name, percent }) => `${name} ${(percent*100).toFixed(0)}%`} labelLine={false}
-                    style={{ fontSize: 10, fontFamily: 'monospace' }}>
+                    style={{ fontSize: 11, fontFamily: 'monospace' }}>
                     {acTypePie.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
                   </Pie>
                   <Tooltip content={<HudTooltip />} />
@@ -233,8 +234,8 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={altChart}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="name" tick={{ fill: '#88a0a8', fontSize: 10 }} interval={0} angle={-15} textAnchor="end" height={40} />
-                  <YAxis tick={{ fill: '#88a0a8', fontSize: 10 }} width={35} />
+                  <XAxis dataKey="name" tick={{ fill: '#88a0a8', fontSize: 11 }} interval={0} angle={-15} textAnchor="end" height={40} />
+                  <YAxis tick={{ fill: '#88a0a8', fontSize: 11 }} width={35} />
                   <Tooltip content={<HudTooltip />} />
                   <Bar dataKey="count" name="Positions" fill={C.amber} radius={[4,4,0,0]} />
                 </BarChart>
@@ -249,7 +250,7 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
               <ResponsiveContainer width="100%" height={160}>
                 <PieChart>
                   <Pie data={alertPie} cx="50%" cy="50%" innerRadius={35} outerRadius={60} dataKey="value" paddingAngle={3}
-                    label={({ name, value }) => `${name}: ${value}`} style={{ fontSize: 10, fontFamily: 'monospace' }}>
+                    label={({ name, value }) => `${name}: ${value}`} style={{ fontSize: 11, fontFamily: 'monospace' }}>
                     {alertPie.map((entry, i) => <Cell key={i} fill={entry.color} />)}
                   </Pie>
                   <Tooltip content={<HudTooltip />} />
@@ -338,8 +339,8 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
             <ResponsiveContainer width="100%" height={140}>
               <BarChart data={data.conflictTypes.slice(0, 10)}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis dataKey="event_type" tick={{ fill: '#88a0a8', fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={40} />
-                <YAxis tick={{ fill: '#88a0a8', fontSize: 10 }} width={30} />
+                <XAxis dataKey="event_type" tick={{ fill: '#88a0a8', fontSize: 11 }} interval={0} angle={-20} textAnchor="end" height={40} />
+                <YAxis tick={{ fill: '#88a0a8', fontSize: 11 }} width={30} />
                 <Tooltip content={<HudTooltip />} />
                 <Bar dataKey="count" name="Events" fill={C.orange} radius={[4,4,0,0]} />
               </BarChart>
@@ -356,8 +357,8 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={data.newsSrc.slice(0, 10)} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis type="number" tick={{ fill: '#88a0a8', fontSize: 10 }} />
-                <YAxis type="category" dataKey="source" tick={{ fill: '#88a0a8', fontSize: 10 }} width={90} />
+                <XAxis type="number" tick={{ fill: '#88a0a8', fontSize: 11 }} />
+                <YAxis type="category" dataKey="source" tick={{ fill: '#88a0a8', fontSize: 11 }} width={90} />
                 <Tooltip content={<HudTooltip />} />
                 <Bar dataKey="count" name="Articles" fill={C.purple} radius={[0,4,4,0]} />
               </BarChart>
@@ -417,10 +418,10 @@ const AlertsTab = ({ onFlyTo }) => {
               <div className="flex-1 min-w-0">
                 <div className="text-white text-[11px] font-sans leading-snug truncate group-hover:text-[#00ff88] transition-colors">{a.title}</div>
                 <div className="flex gap-2 mt-1 items-center flex-wrap">
-                  <span className={`text-[10px] font-sans font-bold ${SEV_TXT[a.severity] || ''}`}>{(a.severity || '').toUpperCase()}</span>
-                  {a.credibility != null && <span className="text-[10px] font-sans text-slate-400">{Math.round(a.credibility)}%</span>}
-                  <span className="text-[10px] font-sans text-hud-muted">{timeAgo(a.timestamp)}</span>
-                  {a.region && <span className="text-[10px] font-sans text-[#00e5ff]/60 truncate max-w-[100px]">{a.region}</span>}
+                  <span className={`text-[11px] font-sans font-bold ${SEV_TXT[a.severity] || ''}`}>{(a.severity || '').toUpperCase()}</span>
+                  {a.credibility != null && <span className="text-[11px] font-sans text-slate-400">{Math.round(a.credibility)}%</span>}
+                  <span className="text-[11px] font-sans text-hud-muted">{timeAgo(a.timestamp)}</span>
+                  {a.region && <span className="text-[11px] font-sans text-[#00e5ff]/60 truncate max-w-[100px]">{a.region}</span>}
                 </div>
               </div>
             </div>
@@ -480,11 +481,11 @@ const EventsTab = ({ onFlyTo }) => {
               <div className="flex-1 min-w-0">
                 <div className="text-white text-[11px] font-sans leading-snug truncate group-hover:text-orange-300 transition-colors">{c.title}</div>
                 <div className="flex gap-2 mt-1 items-center flex-wrap">
-                  {c.severity && <span className={`text-[10px] font-sans font-bold ${SEV_TXT[c.severity] || ''}`}>{c.severity.toUpperCase()}</span>}
-                  {c.frp != null && <span className="text-[10px] font-sans text-red-400">{c.frp.toFixed(1)} MW</span>}
-                  {c.zone && <span className="text-[10px] font-sans text-[#00e5ff]/60 truncate max-w-[80px]">{c.zone}</span>}
-                  <span className="text-[10px] font-sans text-hud-muted">{c.source}</span>
-                  <span className="text-[10px] font-sans text-hud-muted ml-auto">{timeAgo(c.published_at)}</span>
+                  {c.severity && <span className={`text-[11px] font-sans font-bold ${SEV_TXT[c.severity] || ''}`}>{c.severity.toUpperCase()}</span>}
+                  {c.frp != null && <span className="text-[11px] font-sans text-red-400">{c.frp.toFixed(1)} MW</span>}
+                  {c.zone && <span className="text-[11px] font-sans text-[#00e5ff]/60 truncate max-w-[80px]">{c.zone}</span>}
+                  <span className="text-[11px] font-sans text-hud-muted">{c.source}</span>
+                  <span className="text-[11px] font-sans text-hud-muted ml-auto">{timeAgo(c.published_at)}</span>
                 </div>
               </div>
             </div>
@@ -534,8 +535,8 @@ const NewsTab = ({ onFlyTo }) => {
               <div className="flex-1 min-w-0">
                 <div className="text-white text-[11px] font-sans leading-snug line-clamp-2 group-hover:text-[#00e5ff] transition-colors">{n.title}</div>
                 <div className="flex gap-2 mt-1 items-center">
-                  <span className="text-[10px] font-sans text-[#00e5ff]/60 truncate max-w-[100px]">{n.source}</span>
-                  <span className="text-[10px] font-sans text-hud-muted ml-auto">{timeAgo(n.published_at)}</span>
+                  <span className="text-[11px] font-sans text-[#00e5ff]/60 truncate max-w-[100px]">{n.source}</span>
+                  <span className="text-[11px] font-sans text-hud-muted ml-auto">{timeAgo(n.published_at)}</span>
                 </div>
               </div>
             </div>
@@ -576,12 +577,12 @@ const IntelTab = () => {
             <span className="text-xs font-sans font-bold" style={{ color: THREAT_CLR[ins.threat_level] || C.text }}>
               🤖 THREAT LEVEL: {ins.threat_level || '?'}
             </span>
-            <span className="text-[10px] font-sans text-hud-muted">{timeAgo(ins.analyzed_at)}{ins.model && ` · ${ins.model}`}</span>
+            <span className="text-[11px] font-sans text-hud-muted">{timeAgo(ins.analyzed_at)}{ins.model && ` · ${ins.model}`}</span>
           </div>
           {ins.summary && <p className="text-[11px] font-sans text-white/70 leading-relaxed mb-3">{ins.summary}</p>}
           {ins.hotspots?.length > 0 && (
             <div className="mb-2">
-              <span className="text-[10px] font-sans text-slate-400 font-bold">HOTSPOTS:</span>
+              <span className="text-[11px] font-sans text-slate-400 font-bold">HOTSPOTS:</span>
               {ins.hotspots.map((h, j) => (
                 <div key={j} className="text-[11px] font-sans text-orange-300/70 ml-2 mt-0.5">📍 {h.location} — {h.reason}</div>
               ))}
@@ -589,7 +590,7 @@ const IntelTab = () => {
           )}
           {ins.recommendations?.length > 0 && (
             <div>
-              <span className="text-[10px] font-sans text-slate-400 font-bold">WATCH:</span>
+              <span className="text-[11px] font-sans text-slate-400 font-bold">WATCH:</span>
               {ins.recommendations.map((r, j) => (
                 <div key={j} className="text-[11px] font-sans text-[#00e5ff]/60 ml-2 mt-0.5">▸ {r}</div>
               ))}
@@ -672,9 +673,9 @@ const TrailTab = ({ onShowTrail, viewer, pendingTrailId, onPendingConsumed }) =>
               <ResponsiveContainer width="100%" height={140}>
                 <AreaChart data={trailChart}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="time" tick={{ fill: '#88a0a8', fontSize: 10 }} interval="preserveStartEnd" />
-                  <YAxis yAxisId="alt" tick={{ fill: '#88a0a8', fontSize: 10 }} width={40} />
-                  <YAxis yAxisId="spd" orientation="right" tick={{ fill: '#88a0a8', fontSize: 10 }} width={35} />
+                  <XAxis dataKey="time" tick={{ fill: '#88a0a8', fontSize: 11 }} interval="preserveStartEnd" />
+                  <YAxis yAxisId="alt" tick={{ fill: '#88a0a8', fontSize: 11 }} width={40} />
+                  <YAxis yAxisId="spd" orientation="right" tick={{ fill: '#88a0a8', fontSize: 11 }} width={35} />
                   <Tooltip content={<HudTooltip />} />
                   <Area yAxisId="alt" type="monotone" dataKey="Altitude" stroke={C.amber} fill={C.amber} fillOpacity={0.1} strokeWidth={2} unit="m" />
                   <Area yAxisId="spd" type="monotone" dataKey="Speed" stroke={C.cyan} fill="none" strokeWidth={1.5} strokeDasharray="4 2" unit="kn" />
@@ -685,7 +686,7 @@ const TrailTab = ({ onShowTrail, viewer, pendingTrailId, onPendingConsumed }) =>
 
           {/* Position table */}
           <div className="rounded-lg border border-white/10 bg-black/20 overflow-hidden">
-            <div className="flex gap-1 text-[10px] font-sans text-hud-muted px-2.5 py-1.5 border-b border-white/10 bg-black/30">
+            <div className="flex gap-1 text-[11px] font-sans text-hud-muted px-2.5 py-1.5 border-b border-white/10 bg-black/30">
               <span className="w-12">TIME</span>
               <span className="flex-1">POSITION</span>
               <span className="w-14 text-right">ALT</span>
@@ -694,7 +695,7 @@ const TrailTab = ({ onShowTrail, viewer, pendingTrailId, onPendingConsumed }) =>
             </div>
             <div className="max-h-[30vh] overflow-y-auto">
               {trail.slice(0, visibleCount).map((p, i) => (
-                <div key={i} className="flex gap-1 text-[10px] font-sans px-2.5 py-[3px] border-b border-white/5 hover:bg-white/3">
+                <div key={i} className="flex gap-1 text-[11px] font-sans px-2.5 py-[3px] border-b border-white/5 hover:bg-white/3">
                   <span className="text-slate-400 w-12">{new Date(p.sampled_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })}Z</span>
                   <span className="text-[#00ff88]/70 flex-1">{p.lat?.toFixed(3)}° {p.lon?.toFixed(3)}°</span>
                   <span className="text-[#ffb300]/60 w-14 text-right">{p.altitude != null ? `${Math.round(p.altitude)}m` : '—'}</span>
@@ -720,6 +721,7 @@ const TrailTab = ({ onShowTrail, viewer, pendingTrailId, onPendingConsumed }) =>
 // MAIN PANEL — centered modal with minimize to widget
 // ════════════════════════════════════════════════════════════════════════════
 const HistoryPanel = ({ viewer, onFlyTo, isMobile = false, externalTrailId = null, liveCounts = null }) => {
+  useEffect(() => { track('open_analytics'); }, []);
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(true); // true = bottom-right widget, false = full modal
   // Escape / focus trap while the full-screen dashboard is open (Escape minimises it)
@@ -814,7 +816,7 @@ const HistoryPanel = ({ viewer, onFlyTo, isMobile = false, externalTrailId = nul
           <div className="flex border-b border-white/10 overflow-x-auto scrollbar-none">
             {tabs.map(t => (
               <button key={t.id} onClick={() => setTab(t.id)}
-                className={`shrink-0 px-2.5 py-1.5 text-[10px] font-sans font-bold transition-all select-none whitespace-nowrap ${
+                className={`shrink-0 px-2.5 py-1.5 text-[11px] font-sans font-bold transition-all select-none whitespace-nowrap ${
                   tab === t.id ? 'text-[#00ff88] border-b-2 border-[#00ff88] bg-[#00ff88]/5' : 'text-slate-400 hover:text-white/60 border-b-2 border-transparent'}`}>
                 {t.icon} {t.label}
               </button>

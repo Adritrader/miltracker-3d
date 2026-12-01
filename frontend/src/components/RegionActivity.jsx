@@ -40,7 +40,7 @@ const RegionActivity = ({ regions = [], isPro = false, onOpenPricing }) => {
         className="mt-1.5 pt-1 border-t border-hud-border/40 w-full text-left group"
         title="Pro feature — military air activity per region vs. 24h ago"
       >
-        <div className="hud-label text-[10px] opacity-70 mb-0.5 flex justify-between">
+        <div className="hud-label text-[11px] opacity-70 mb-0.5 flex justify-between">
           <span>MIL AIR ACTIVITY VS 24H</span>
           <span className="text-hud-amber/70">🔒 PRO</span>
         </div>
@@ -53,7 +53,7 @@ const RegionActivity = ({ regions = [], isPro = false, onOpenPricing }) => {
 
   return (
     <div className="mt-1.5 pt-1 border-t border-hud-border/40">
-      <div className="hud-label text-[10px] opacity-70 mb-0.5"
+      <div className="hud-label text-[11px] opacity-70 mb-0.5"
         title="Military-flagged aircraft airborne in each region, compared with the same hour yesterday">
         MIL AIR ACTIVITY VS 24H
       </div>

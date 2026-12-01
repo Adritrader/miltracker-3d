@@ -71,7 +71,7 @@ const EntityImage = ({ src, alt, pending = false, credit = null }) => {
       />
       {credit && state === 'ok' && (
         <a href={credit.href} target="_blank" rel="noopener noreferrer"
-          className="absolute bottom-0.5 right-1 text-[10px] font-mono text-white/70 hover:text-white truncate max-w-[90%]">
+          className="absolute bottom-0.5 right-1 text-[11px] font-mono text-white/70 hover:text-white truncate max-w-[90%]">
           {credit.text}
         </a>
       )}
@@ -202,9 +202,11 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
     acCountryDisplay = `${resolved.emoji}\u00a0${resolved.name}`;
     acTypeName = getAircraftTypeName(entity.aircraftType || '');
     acAltFt    = entity.altitudeFt != null ? entity.altitudeFt : Math.round((entity.altitude || 0) * 3.28084);
-    const vr   = entity.vertical_rate || 0;
+    // vertical_rate is already ft/min (readsb `baro_rate`). It used to be
+    // converted again as if it were m/s, showing values ~197\u00d7 too large.
+    const vr   = Math.round(entity.vertical_rate || 0);
     acVrStr    = vr
-      ? `${vr > 0 ? '\u25b2' : '\u25bc'} ${Math.abs(Math.round(vr * 196.85)).toLocaleString()} fpm`
+      ? `${vr > 0 ? '\u25b2' : '\u25bc'} ${Math.abs(vr).toLocaleString()} fpm`
       : '\u2014';
   }
 
@@ -367,7 +369,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               {isAircraft ? '\u25b2' : isShip ? '\u25ac' : isConflict ? '\u25c6' : isFirms ? '\uD83D\uDD25' : isBase ? '\u2b21' : isAlert ? '\u26a0' : '\u25a0'}
             </span>
             <div className="min-w-0">
-              <div className="font-sans text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+              <div className="font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
                 {isAircraft ? 'Aircraft' : isShip ? 'Vessel' : isConflict ? 'Conflict event'
                  : isFirms ? 'Thermal hotspot' : isBase ? 'Military facility' : isAlert ? 'Threat alert' : 'News'}
               </div>
@@ -450,7 +452,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                   {onToggleAltUnit && (
                     <button
                       onClick={onToggleAltUnit}
-                      className="px-1 py-px rounded border border-hud-border/50 text-[10px] sm:text-[10px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
+                      className="px-1 py-px rounded border border-hud-border/50 text-[11px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
                       title="Toggle ft / m"
                     >{altUnit === 'ft' ? 'M' : 'FT'}</button>
                   )}
@@ -465,7 +467,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                   {onToggleSpeedUnit && (
                     <button
                       onClick={onToggleSpeedUnit}
-                      className="px-1 py-px rounded border border-hud-border/50 text-[10px] sm:text-[10px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
+                      className="px-1 py-px rounded border border-hud-border/50 text-[11px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
                       title="Toggle kt / km/h"
                     >{speedUnit === 'kt' ? 'KM/H' : 'KT'}</button>
                   )}
@@ -482,7 +484,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               <FlightProfile icao24={entity.icao24} altUnit={altUnit} speedUnit={speedUnit} />
               {entity.carrierOps && (
                 <div className="mt-1 rounded-lg border border-amber-400/40 bg-amber-950/40 p-1.5 space-y-0.5">
-                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-amber-300/80 tracking-widest uppercase mb-0.5">
+                  <div className="text-[11px] font-mono font-bold text-amber-300/80 tracking-widest uppercase mb-0.5">
                     {"\u2708"} Carrier Air Wing
                   </div>
                   <Row label="CARRIER"  value={entity.carrierOps.carrier}  highlight="text-amber-300" />
@@ -496,7 +498,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               {/* Trajectory Analysis */}
               {entity._trajAnalysis && entity._trajAnalysis.pattern !== 'UNKNOWN' && (
                 <div className="mt-1 rounded-lg border border-cyan-400/40 bg-cyan-950/40 p-1.5 space-y-0.5">
-                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-cyan-300/80 tracking-widest uppercase mb-0.5">
+                  <div className="text-[11px] font-mono font-bold text-cyan-300/80 tracking-widest uppercase mb-0.5">
                     {"\u25C6"} TRAJECTORY INTELLIGENCE
                   </div>
                   <Row label="PATTERN"    value={entity._trajAnalysis.pattern.replace('_', ' ')}
@@ -513,7 +515,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                   <Row label="CONFIDENCE" value={`${entity._trajAnalysis.confidence}%`}
                     highlight={entity._trajAnalysis.confidence >= 70 ? 'text-hud-green' : entity._trajAnalysis.confidence >= 45 ? 'text-hud-amber' : 'text-red-400'} />
                   {entity._trajAnalysis.metrics && (
-                    <div className="grid grid-cols-2 gap-x-2 gap-y-0 mt-0.5 text-[10px] sm:text-[10px] font-mono text-hud-text">
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-0 mt-0.5 text-[11px] font-mono text-hud-text">
                       <span>PATH: {entity._trajAnalysis.metrics.totalDistKm} km</span>
                       <span>DIRECT: {entity._trajAnalysis.metrics.directDistKm} km</span>
                       <span>ORBITS: {entity._trajAnalysis.metrics.orbits}</span>
@@ -527,16 +529,16 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               {/* AI Aircraft Intelligence */}
               {aiIntelLoading && isPro && (
                 <div className="mt-1 rounded-lg border border-purple-400/30 bg-purple-950/30 p-1.5">
-                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-purple-300/80 tracking-widest uppercase animate-pulse">
+                  <div className="text-[11px] font-mono font-bold text-purple-300/80 tracking-widest uppercase animate-pulse">
                     {"\u{1F916}"} AI IDENTIFYING…
                   </div>
                 </div>
               )}
               {aiIntel && !aiIntelLoading && isPro && (
                 <div className="mt-1 rounded-lg border border-purple-400/40 bg-purple-950/40 p-1.5 space-y-0.5">
-                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-purple-300/80 tracking-widest uppercase mb-0.5">
+                  <div className="text-[11px] font-mono font-bold text-purple-300/80 tracking-widest uppercase mb-0.5">
                     {"\u{1F916}"} AI AIRCRAFT INTEL
-                    <span className={`ml-2 text-[10px] sm:text-[10px] px-1 py-px rounded ${
+                    <span className={`ml-2 text-[11px] px-1 py-px rounded ${
                       aiIntel.confidence === 'HIGH' ? 'bg-green-900/50 text-green-400' :
                       aiIntel.confidence === 'MEDIUM' ? 'bg-amber-900/50 text-amber-400' :
                       'bg-red-900/50 text-red-400'
@@ -557,7 +559,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                   {aiIntel.role && aiIntel.role !== 'Unknown' &&
                     <Row label="ROLE" value={aiIntel.role} highlight="text-hud-blue" />}
                   {aiIntel.notes && aiIntel.notes !== 'Unknown' && (
-                    <div className="mt-0.5 text-[10px] sm:text-[10px] font-mono text-purple-200/70 leading-snug">
+                    <div className="mt-0.5 text-[11px] font-mono text-purple-200/70 leading-snug">
                       {"\u{1F4CB}"} {aiIntel.notes}
                     </div>
                   )}
@@ -570,13 +572,13 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                              hover:border-purple-400/50 transition-colors"
                   onClick={() => onOpenPricing?.()}
                 >
-                  <div className="text-[10px] sm:text-[10px] font-mono font-bold text-purple-300/60 tracking-widest uppercase mb-0.5">
+                  <div className="text-[11px] font-mono font-bold text-purple-300/60 tracking-widest uppercase mb-0.5">
                     🔒 AI AIRCRAFT INTEL — PRO
                   </div>
-                  <div className="text-[10px] font-mono text-purple-200/40 leading-snug blur-[3px] select-none">
+                  <div className="text-[11px] font-mono text-purple-200/40 leading-snug blur-[3px] select-none">
                     UNIT: 5th Ftr Wing · BASE: Langley AFB · ROLE: Air Superiority
                   </div>
-                  <div className="text-[10px] font-mono text-purple-300/50 mt-1">
+                  <div className="text-[11px] font-mono text-purple-300/50 mt-1">
                     ⚡ Tap to unlock full intelligence
                   </div>
                 </div>
@@ -598,7 +600,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                   {onToggleSpeedUnit && (
                     <button
                       onClick={onToggleSpeedUnit}
-                      className="px-1 py-px rounded border border-hud-border/50 text-[10px] sm:text-[10px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
+                      className="px-1 py-px rounded border border-hud-border/50 text-[11px] font-mono font-bold text-hud-text hover:text-hud-cyan hover:border-hud-cyan transition-colors"
                       title="Toggle kt / km/h"
                     >{speedUnit === 'kt' ? 'KM/H' : 'KT'}</button>
                   )}
@@ -677,7 +679,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                       }}
                     />
                   </div>
-                  <div className="text-orange-300/60 text-[10px] font-mono mt-0.5 text-right">
+                  <div className="text-orange-300/60 text-[11px] font-mono mt-0.5 text-right">
                     max ~300 MW typical conflict zone
                   </div>
                 </div>
@@ -768,7 +770,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                 title="Pro feature — satellite imagery"
                 onClick={() => onOpenPricing?.()}
               >
-                Satellite <span className="text-[9.5px] font-semibold text-hud-amber/80">PRO</span>
+                Satellite <span className="text-[10px] font-semibold text-hud-amber/80">PRO</span>
               </button>
             )
           )}
@@ -789,7 +791,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                 title="Pro feature — historical trajectory"
                 onClick={() => onOpenPricing?.()}
               >
-                Trail <span className="text-[9.5px] font-semibold text-hud-amber/80">PRO</span>
+                Trail <span className="text-[10px] font-semibold text-hud-amber/80">PRO</span>
               </button>
             )
           )}

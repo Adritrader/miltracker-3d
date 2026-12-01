@@ -10,6 +10,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
 import { useGoogleReCaptcha } from 'react-google-recaptcha-v3';
 import { supabase } from '../utils/supabaseClient.js';
+import { track } from '../utils/track.js';
 
 import { BACKEND } from '../utils/config.js';
 const RC_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY || '';
@@ -98,6 +99,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
     }
     setLoading(true);
     setError('');
+    track('login', { method: 'google' }); // sent before the redirect to Google
     const { error: authErr } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },
@@ -118,6 +120,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
     try {
       const { error: authErr } = await supabase.auth.signInWithPassword({ email, password });
       if (authErr) throw authErr;
+      track('login', { method: 'email' });
       setSuccess('Signed in! Welcome back.');
       setTimeout(onClose, 1200);
     } catch (err) {
@@ -197,6 +200,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
         options: { data: { newsletter_opt_in: newsletter } },
       });
       if (authErr) throw authErr;
+      track('sign_up', { method: 'email', newsletter: !!newsletter });
       setSuccess(
         'Account created! You can now sign in.' +
         (newsletter ? " You've been subscribed to the newsletter." : '')

@@ -49,7 +49,7 @@ const Sparkline = ({ label, points, value, format, color }) => {
 
   return (
     <div className="mt-0.5">
-      <div className="flex justify-between items-baseline text-[10px] sm:text-[11px] font-mono">
+      <div className="flex justify-between items-baseline text-[11px] sm:text-[11px] font-mono">
         <span className="hud-label">{label}</span>
         <span className="text-white font-bold">
           {hp ? `${format(hp[value])} · ${fmtTime(hp.t)}` : format(last[value])}
@@ -72,7 +72,7 @@ const Sparkline = ({ label, points, value, format, color }) => {
           </>
         )}
       </svg>
-      <div className="flex justify-between text-[10px] font-mono text-hud-text/70">
+      <div className="flex justify-between text-[11px] font-mono text-hud-text/70">
         <span>{fmtTime(points[0].t)}</span>
         <span>min {format(geom.lo)} · max {format(geom.hi)}</span>
         <span>{fmtTime(last.t)}</span>
@@ -118,7 +118,7 @@ const FlightProfile = ({ icao24, altUnit = 'ft', speedUnit = 'kt' }) => {
 
   return (
     <div className="mt-1 rounded-lg border border-hud-border/50 bg-black/20 p-1.5">
-      <div className="text-[10px] sm:text-[10px] font-mono font-bold text-hud-text tracking-widest uppercase">
+      <div className="text-[11px] font-mono font-bold text-hud-text tracking-widest uppercase">
         ◆ FLIGHT PROFILE · LAST {HOURS}H
       </div>
       <Sparkline label="ALTITUDE" points={points} value="alt" format={fmtAlt} color="#ffb000" />

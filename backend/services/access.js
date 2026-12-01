@@ -87,6 +87,14 @@ export async function requirePro(req, res, next) {
   next();
 }
 
+/** Plan check for socket events, where there are no HTTP headers: the client
+ *  sends its access token in the event payload. Never throws. */
+export async function viewerFromToken(token) {
+  const req = { headers: { authorization: typeof token === 'string' && token ? `Bearer ${token}` : '' } };
+  await resolve(req);
+  return { user: req.user, isPro: req.isPro };
+}
+
 /** Drop a user's cached plan (call after a Stripe webhook changes it). */
 export function forgetPlan(userId) {
   if (userId) planCache.delete(userId);

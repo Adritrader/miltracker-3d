@@ -172,7 +172,7 @@ const SearchBar = ({ aircraft = [], ships = [], conflicts = [], news = [], viewe
           >
             <span className="text-hud-muted group-hover:text-hud-green transition-colors text-base leading-none" aria-hidden="true">⌕</span>
             <span className="flex-1 text-left truncate font-normal">Search</span>
-            <kbd className="font-sans text-[10.5px] text-hud-muted border border-white/10 rounded px-1 py-px shrink-0">Ctrl K</kbd>
+            <kbd className="font-sans text-[11px] text-hud-muted border border-white/10 rounded px-1 py-px shrink-0">Ctrl K</kbd>
           </button>
           {/* Pricing button — always visible */}
           {!authUser && (

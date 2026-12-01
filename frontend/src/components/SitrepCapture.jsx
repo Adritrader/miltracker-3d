@@ -7,6 +7,7 @@
 
 import React, { useState, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { track } from '../utils/track.js';
 import * as Cesium from 'cesium';
 
 const RECORD_SEC = 10;
@@ -161,6 +162,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
 
     const onAfterRender = () => {
       try { viewer.scene.postRender.removeEventListener(onAfterRender); } catch (_) {}
+      track('sitrep_capture', { type: 'screenshot' });
       postRenRef.current = null;
       try {
         const raw  = viewer.canvas.toDataURL('image/png');
@@ -248,6 +250,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
       const url  = URL.createObjectURL(blob);
       const name = `LIVEWAR3D-SITREP-${mkTs()}.${recExt}`;
       setDlUrl(url); setDlName(name); setDlMime(recMime);
+      track('sitrep_capture', { type: 'video' });
       setMode('done'); onUiShow?.();
     };
 

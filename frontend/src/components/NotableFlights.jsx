@@ -93,7 +93,7 @@ const NotableFlights = ({ aircraft = [], onSelect, isMobile = false }) => {
               ✈ {t.summary ? `${t.summary.length} NOTABLE FLIGHTS AIRBORNE` : t.reason.toUpperCase()}
             </span>
             <span className="flex items-center gap-2 shrink-0">
-              <button onClick={toggleMute} className="text-[10px] text-hud-text hover:text-white" title="Stop notable flight notifications">
+              <button onClick={toggleMute} className="text-[11px] text-hud-text hover:text-white" title="Stop notable flight notifications">
                 MUTE
               </button>
               <button onClick={() => setToasts(prev => prev.filter(x => x.key !== t.key))}

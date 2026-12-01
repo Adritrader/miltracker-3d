@@ -111,7 +111,7 @@ const CameraModal = ({ camera, onClose }) => {
                 <span className="text-4xl">📡</span>
                 <p className="text-hud-text font-sans text-sm text-center px-4">
                   Feed temporarily unavailable<br />
-                  <span className="text-hud-text/40 text-xs">Stream may be offline or geo-restricted</span>
+                  <span className="text-hud-muted text-xs">Stream may be offline or geo-restricted</span>
                 </p>
               </div>
             ) : (

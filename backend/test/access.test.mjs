@@ -9,7 +9,7 @@ process.env.CACHE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'lw3d-test-'));
 for (const k of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']) delete process.env[k];
 process.env.ADMIN_EMAILS = 'Admin@Example.com, other@example.com';
 
-const { requirePro, attachViewer, isAdminEmail } = await import('../services/access.js');
+const { requirePro, attachViewer, isAdminEmail, viewerFromToken } = await import('../services/access.js');
 
 function mockRes() {
   return {
@@ -43,6 +43,14 @@ test('attachViewer never blocks and marks anonymous callers as not Pro', async (
   assert.equal(reached, true);
   assert.equal(req.user, null);
   assert.equal(req.isPro, false);
+});
+
+test('viewerFromToken (socket events): missing, malformed or unverifiable tokens are never Pro', async () => {
+  for (const token of [undefined, null, '', 42, { evil: true }, 'not-a-real-token']) {
+    const v = await viewerFromToken(token);
+    assert.equal(v.isPro, false);
+    assert.equal(v.user, null);
+  }
 });
 
 test('admin emails come from the server env, case-insensitive', () => {

@@ -21,11 +21,11 @@ import { fetchConflictEvents } from './services/conflictService.js';
 import { recordSnapshot, getHistory, getTimeRange, saveHistory } from './services/positionTracker.js';
 import { enrichWithCarrierOps } from './services/carrierAirWing.js';
 import { getCameras } from './services/cameraService.js';
-import { maybeTweetAlert, tweetNow } from './services/twitterService.js';
+import { maybeTweetAlert, tweetNow, tweetingStatus } from './services/twitterService.js';
 import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
 import { identifyAircraft, enrichBatchWithIntel, getCachedIntel, getIntelCacheStats } from './services/aiAircraftIntel.js';
 import { getAircraftPhoto } from './services/aircraftPhotos.js';
-import { requirePro, attachViewer, isAdminEmail } from './services/access.js';
+import { requirePro, attachViewer, isAdminEmail, viewerFromToken, forgetPlan } from './services/access.js';
 import { recordRegionActivity, getRegionActivity } from './services/regionActivity.js';
 import { isStripeEnabled, createCheckoutSession, createPortalSession, constructWebhookEvent, planFromSubscription } from './services/stripeService.js';
 
@@ -87,6 +87,7 @@ app.post('/api/stripe/webhook',
           if (sub.mode === 'subscription' && sub.subscription && userId) {
             // stripe_customer_id update happens via customer.subscription.updated below
             await upsertProfile(userId, { stripe_customer_id: sub.customer });
+            forgetPlan(userId);
           }
           break;
         }
@@ -103,6 +104,7 @@ app.post('/api/stripe/webhook',
                 stripe_subscription_id: sub.id,
                 stripe_customer_id: sub.customer,
               });
+              forgetPlan(data.id);
             }
           } else {
             const fields = planFromSubscription(sub);
@@ -111,6 +113,7 @@ app.post('/api/stripe/webhook',
               stripe_subscription_id: sub.id,
               stripe_customer_id: sub.customer,
             });
+            forgetPlan(uid);
           }
           break;
         }
@@ -122,6 +125,7 @@ app.post('/api/stripe/webhook',
               subscription_status: 'canceled',
               stripe_subscription_id: sub.id,
             });
+            forgetPlan(uid);
           } else {
             const data = { id: await findProfileIdByCustomer(sub.customer) };
             if (data?.id) {
@@ -130,6 +134,7 @@ app.post('/api/stripe/webhook',
                 subscription_status: 'canceled',
                 stripe_subscription_id: sub.id,
               });
+              forgetPlan(data.id);
             }
           }
           break;
@@ -325,6 +330,7 @@ app.get('/api/status', async (req, res) => {
     database: await checkDbHealth(),
     ai: { ...getAIStatus(), newsReview: classifierEnabled() },
     sources: { rss: getFeedHealth(), gdelt: getGdeltStatus() },
+    x: tweetingStatus(),   // 'on' only on Railway (or ALLOW_TWEETS=1)
   });
 });
 
@@ -744,7 +750,9 @@ app.post('/api/stripe/checkout', requireAuth, async (req, res) => {
       email:              req.user.email,
       priceId,
       existingCustomerId: profile.stripe_customer_id || null,
-      successUrl:         `${origin}/?checkout=success`,
+      // Stripe fills in {CHECKOUT_SESSION_ID}; the frontend uses it as the GA4
+      // purchase transaction_id so a reload never counts a sale twice
+      successUrl:         `${origin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl:          `${origin}/?checkout=cancel`,
     });
     // Pre-save customer ID so webhook has it even before checkout completes
@@ -1089,11 +1097,17 @@ io.on('connection', (socket) => {
   // Serve persisted AI insight immediately — no need to wait for next Gemini poll
   if (cachedAiInsight) socket.emit('ai_insight', cachedAiInsight);
 
-  // Timeline history: client requests full snapshot buffer
-  socket.on('request_history', () => {
+  // Timeline history (Pro): client requests the full snapshot buffer with its
+  // access token; the plan is checked here, not only in the UI.
+  socket.on('request_history', async (payload) => {
     const now = Date.now();
     if (now - lastRequestHistory < 10000) return; // 10 s cooldown
     lastRequestHistory = now;
+    const { user, isPro } = await viewerFromToken(payload?.token);
+    if (!isPro) {
+      socket.emit('history_denied', { code: user ? 'PRO_REQUIRED' : 'AUTH_REQUIRED' });
+      return;
+    }
     const snapshots = getHistory();
     const range     = getTimeRange();
     socket.emit('history_data', { snapshots, range });

@@ -87,7 +87,7 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
           <img src={avatar} alt={initials} className="w-5 h-5 rounded-full shrink-0 object-cover" />
         ) : (
           <span className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center
-                           bg-hud-green/20 text-hud-green text-[10px] font-bold leading-none">
+                           bg-hud-green/20 text-hud-green text-[11px] font-bold leading-none">
             {initials}
           </span>
         )}
@@ -95,7 +95,7 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
           {name || email.split('@')[0]}
         </span>
         {isPro && (
-          <span className="text-[10px] font-sans px-1.5 py-0.5 rounded bg-hud-green/20 text-hud-green font-bold leading-none hidden sm:block">
+          <span className="text-[11px] font-sans px-1.5 py-0.5 rounded bg-hud-green/20 text-hud-green font-bold leading-none hidden sm:block">
             PRO
           </span>
         )}

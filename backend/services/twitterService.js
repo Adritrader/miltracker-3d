@@ -16,10 +16,33 @@ const MIN_INTERVAL_MS = 15 * 60_000; // 15 min between tweets
 let lastTweetAt = 0;
 let client = null;
 
+const hasKeys = () => {
+  const { X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET } = process.env;
+  return !!(X_API_KEY && X_API_SECRET && X_ACCESS_TOKEN && X_ACCESS_TOKEN_SECRET);
+};
+
+// Post only from the deployed backend: a local `node server.js` with the keys in
+// backend/.env would otherwise tweet from the real account. Railway injects
+// RAILWAY_* variables; ALLOW_TWEETS=1 forces it anywhere else.
+const isDeployed = () => !!(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT
+  || process.env.RAILWAY_PROJECT_ID || process.env.NODE_ENV === 'production');
+const allowed = () => process.env.ALLOW_TWEETS === '1' || (process.env.ALLOW_TWEETS !== '0' && isDeployed());
+
+/** 'on' | 'no-keys' | 'disabled-local' — reported by /api/status */
+export function tweetingStatus() {
+  if (!hasKeys()) return 'no-keys';
+  return allowed() ? 'on' : 'disabled-local';
+}
+
+let warnedLocal = false;
 function getClient() {
   if (client) return client;
+  if (!hasKeys()) return null;
+  if (!allowed()) {
+    if (!warnedLocal) { console.log('[Tweet] Posting disabled outside Railway (set ALLOW_TWEETS=1 to force)'); warnedLocal = true; }
+    return null;
+  }
   const { X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET } = process.env;
-  if (!X_API_KEY || !X_API_SECRET || !X_ACCESS_TOKEN || !X_ACCESS_TOKEN_SECRET) return null;
   client = new TwitterApi({
     appKey:            X_API_KEY,
     appSecret:         X_API_SECRET,

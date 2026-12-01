@@ -29,17 +29,15 @@ Desplegado en `main` y comprobado en vivo:
 
 ## 0. 🚨 Acciones urgentes (antes de desplegar nada)
 
-Las tres requieren tocar paneles externos, así que no las puedo hacer yo.
+Requieren tocar paneles externos, así que no las puedo hacer yo.
 
-- [ ] 🔴👤 **Claves de Supabase en Vercel.** Detalle en `SEGURIDAD.local.md` (archivo local, fuera de git: el repositorio es público). Resumen de pasos:
-  1. Supabase → Project Settings → API → **rotar las claves**.
-  2. Vercel (Production y Preview) → `VITE_SUPABASE_ANON_KEY` = la clave **anon** (o `sb_publishable_…`), nunca la `service_role`.
-  3. Railway → `SUPABASE_SERVICE_ROLE_KEY` = la nueva `service_role` (solo en el backend).
-  4. Redeploy de los dos.
-  - [x] Protección en código: `frontend/vite.config.js` **aborta el build** si `VITE_SUPABASE_ANON_KEY` es una clave `service_role` o `sb_secret_`. ⚠️ Si la variable de Vercel no es la `anon`, **el build de Vercel fallará** (a propósito) y producción seguirá con el bundle anterior.
-- [ ] 🔴👤 **La base de datos de producción no tiene tablas.** `GET /api/status` devuelve `"database":"schema_missing"`. Falta ejecutar [backend/migrations/setup_new_project.sql](backend/migrations/setup_new_project.sql) en el SQL Editor del proyecto nuevo (pendiente desde CHECKLIST §11). Mientras tanto: no hay historial ni analíticas, los emails del newsletter se pierden y **la tabla `profiles` no existe, así que un pago en Stripe no activa Pro**.
+- [~] 🔴👤 **Claves de Supabase.** Detalle en `SEGURIDAD.local.md` (archivo local, fuera de git: el repositorio es público).
+  - [x] Vercel usa ya la clave publicable (`sb_publishable_…`): el bundle de producción no contiene ninguna clave secreta (comprobado el 2026-12-01).
+  - [x] Protección en código: `frontend/vite.config.js` **aborta el build** si `VITE_SUPABASE_ANON_KEY` es una clave `service_role` o `sb_secret_`.
+  - [ ] **Falta desactivar las claves antiguas (JWT)**, porque la `service_role` publicada sigue siendo válida mientras no se desactiven (lo era en la última comprobación). Orden: (1) Supabase → Settings → API Keys → crear una **secret key** (`sb_secret_…`); (2) Railway → `SUPABASE_SERVICE_ROLE_KEY` = esa clave, y comprobar que `/api/status` sigue en `"database":"ok"`; (3) Supabase → *Legacy API keys* → **Disable JWT-based API keys**. Si se hace (3) antes que (2), el backend pierde la base de datos.
+- [x] 🔴 **Base de datos de producción creada** (2026-12-01): `/api/status` → `"database":"ok"`, el historial ya guarda posiciones y la estela gratuita responde con datos. Comprobado con la clave publicable (la que tiene cualquier visitante): todas las tablas se ven vacías, no deja insertar ni borrar (RLS) y las funciones de analíticas dan `permission denied`. Con `profiles` creada, un pago en Stripe ya puede activar Pro → falta la compra de prueba (§7).
 - [ ] 🔴👤 **Cloudflare bloquea a los buscadores de IA.** `GPTBot`, `ClaudeBot` y `PerplexityBot` reciben **403** en cualquier página, y Cloudflare antepone su `robots.txt` gestionado con `Disallow: /` para GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, Baiduspider… Todo el trabajo de `llms.txt` queda anulado. Cloudflare → *AI Crawl Control* / *Security → Bots*: desactivar "Block AI bots" y "Managed robots.txt", o permitir al menos los bots de búsqueda y cita (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Perplexity-User`, `ClaudeBot`, `Claude-SearchBot`). Si se quiere bloquear solo el entrenamiento: bloquear `GPTBot`, `CCBot`, `Google-Extended`.
-- [ ] 🟠👤 Variables nuevas antes del próximo deploy del backend: `ADMIN_EMAILS` en Railway (sustituye a `VITE_ADMIN_EMAILS`, que hay que **borrar de Vercel**; si no, el admin pierde el Pro permanente). Opcionales: ver §2.3.
+- [x] 🟠 `ADMIN_EMAILS` configurada en Railway. 👤 Por higiene, borrar `VITE_ADMIN_EMAILS` de Vercel (el código ya no la usa, así que no llega al bundle). Opcionales: ver §2.3.
 
 ---
 
@@ -128,6 +126,7 @@ Revisado con capturas reales (Chrome sin interfaz, escritorio 1440×900 y móvil
 ### Pendiente
 
 - [ ] 🟢 La ficha de entidad mantiene la tabla de datos en mono a propósito (lectura tipo HUD).
+- [x] 🔴 **Texto mínimo legible**: de 257 usos de 8–10 px (auditoría) a 0. Todo el texto de paneles y fichas pasa a ≥ 11 px (ejes de gráficas incluidos); solo quedan las etiquetas "PRO" de 10 px. En la cuenta, los textos al 30–40 % de opacidad (contraste < AA) pasan a `hud-muted`. Comprobado en pantalla: ficha de avión, panel lateral, SITREP y analíticas.
 - [x] 🟢 **Zoom permitido**: quitado `user-scalable=no, maximum-scale=1`. El globo sigue recibiendo los gestos (`touch-action: none` en el canvas, ahora también en tablets), los controles no hacen zoom con doble toque (`touch-action: manipulation`) y los campos miden 16 px en pantallas táctiles para que iOS no amplíe al enfocarlos. 👤 Probar en un iPhone.
 - [x] 🟠 **Antigüedad de los datos** en el panel izquierdo: "adsb.lol · 15s ago" en verde; ámbar a partir de 3 min ("Aircraft data delayed"); rojo a partir de 10 min ("Aircraft feed delayed — last positions 12m ago") con una explicación; "Offline — reconnecting" si se cae el socket. Se calcula con la posición más reciente realmente recibida (`lastSeen`), no con la hora del último sondeo, y sigue contando aunque no lleguen datos (antes se quedaba congelado justo cuando la fuente caía).
 - [x] 🟢 Un fallo de capa ya no la hace desaparecer en silencio: aviso con botón "Reload" (§4).
@@ -204,6 +203,7 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 - [ ] 🟠 **131 de 142 barcos son posiciones de puerto base** y la mayoría de MMSI del catálogo son inventados. El contador principal debería ser "11 en vivo"; los demás, capa opcional "Home ports". 👤 Registrar `AISSTREAM_KEY` (gratis).
 - [ ] 🟠 Las asignaciones callsign → ala embarcada → portaaviones de `carrierAirWing.js` son de 2025-2026 y cambian con cada despliegue: revisar o mostrar "unidad probable".
 - [~] 🟠 Solo una fuente de aviones aporta datos a la vez (hoy `adsb.fi` o `adsb.lol`). La antigüedad de los datos ya se muestra en la UI (§1.b); falta combinar fuentes.
+- [x] 🟠 **Velocidad vertical ~197 veces mayor de la real** en la ficha (p. ej. "▼ 125.984 fpm" para un 737 que bajaba a 960 fpm): las fuentes ADS-B dan `baro_rate` en ft/min y la ficha lo convertía otra vez como si fuera m/s. Corregido (`EntityPopup.jsx`) y documentada la unidad en `opensky.js`; el CSV de Pro incluye ahora `vertical_rate_fpm`.
 - [ ] 🟢 "Credibilidad" de alertas: +10 por "aviones militares a < 150 km" cuenta transportes en ruta; ponderar por rol o quitar.
 - [ ] 🟢 Revisar cada trimestre los textos fijos de las páginas de conflicto ("mid-2026", "fourth year"…).
 
@@ -243,6 +243,10 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 - [~] 🔴 Claves de Supabase (§0): protección del build hecha; rotación pendiente (👤).
 - [x] 🔴 **Email de administrador en el bundle** (`VITE_ADMIN_EMAILS`). La marca de admin la decide ahora el backend (`ADMIN_EMAILS`) y llega como `isAdmin` en `/api/profile`, también si la tabla `profiles` falla. 👤 Ver §0.
 - [x] 🔴 **Pro solo se comprobaba en el navegador.** Ahora lo comprueba el backend (`services/access.js`): el navegador envía el token de Supabase (`utils/authFetch.js`) y el servidor valida usuario y plan (caché de 1–5 min). Protegidos: cámaras, intel de IA de aviones, historial (salvo la estela de 6 h de la ficha, que sigue siendo gratis) y las 10 analíticas. La intel de IA ya no viaja en el broadcast de aviones. Sin token → 401 `AUTH_REQUIRED`; sin Pro → 403 `PRO_REQUIRED`. 4 tests nuevos (23 en total). 👤 Con la tabla `profiles` sin crear (§0), solo los `ADMIN_EMAILS` de Railway pasan la comprobación.
+- [x] 🟠 **Timeline replay (Pro) llegaba a cualquiera por socket** (`request_history`). Ahora el cliente envía su token y el servidor comprueba el plan (`viewerFromToken`); sin Pro responde `history_denied`. Probado con un cliente socket.io contra el backend local: sin token, token falso o token con forma de objeto → denegado.
+- [x] 🟠 El webhook de Stripe borra la caché del plan al cambiarlo (antes tardaba hasta 1 min en aplicarse en el servidor).
+- [x] 🟠 **Un `node server.js` local podía publicar en X** con las claves de `backend/.env`. Ahora solo se publica en Railway (o con `ALLOW_TWEETS=1`); `/api/status` muestra `x: "on" | "disabled-local" | "no-keys"`.
+- [ ] 🟠 Siguen llegando a todos por socket: el informe de IA (`ai_insight`, pestaña "AI brief" Pro) y todas las noticias y alertas (el plan gratis muestra 5 y 3). Recortarlo exige identificar el socket al conectar (token en el handshake) y emitir por salas `pro`/`free`.
 - [ ] 🟠 Monetag sin consentimiento (UE).
 - [x] 🟠 **CORS** aceptaba cualquier `*.vercel.app` / `*.railway.app` / `*.onrender.com`. Ahora: `livewar3d.com` (con y sin `www`), las previews de este proyecto en Vercel y `localhost`.
 - [ ] 🟠 reCAPTCHA no protege el registro (usar el captcha nativo de Supabase Auth).
@@ -267,14 +271,15 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 - [ ] 🟠 Plan "Newsroom" (29–49 $/mes) para medios: exportación CSV, widget sin marca, uso comercial de capturas.
 - [ ] 🟢 Donaciones (Ko-fi / GitHub Sponsors).
 - [ ] 🟢 Retrasar el anuncio hasta la primera interacción y no mostrarlo en la primera visita.
-- [ ] 🟢 Eventos de GA4 (`open_entity`, `open_pricing`, `begin_checkout`, `purchase`, `share`, visitas a `/briefings/`).
+- [x] 🟢 **Eventos de GA4 del embudo** (`utils/track.js`): `select_content` (ficha abierta, con tipo), `open_pricing`, `upgrade_login_required`, `begin_checkout` (plan y valor), `purchase` (con el `session_id` de Stripe como `transaction_id`, para no contar dos veces una recarga), `checkout_cancel`, `sign_up`, `login` (email/Google), `share`, `export_csv`, `sitrep_capture`, `open_analytics`. Falta: visitas a `/briefings/` (páginas estáticas). 👤 En GA4 → Admin → Events, marcar `purchase`, `begin_checkout` y `sign_up` como conversiones clave.
+- [x] 🟢 La tabla de precios no anunciaba las funciones Pro nuevas: añadidas "Watch zones with live alerts" y "CSV export".
 
 ---
 
 ## 8. Cómo comprobar los cambios
 
 ```bash
-cd backend && npm test                                   # 23 tests
+cd backend && npm test                                   # 27 tests
 cd frontend && npm run lint                              # ESLint (0 errores, 0 avisos)
 cd frontend && npm run build                             # compila (falla si la clave de Supabase es secreta)
 node scripts/generate-briefings.mjs --dry-run            # briefing con Ollama, sin escribir
@@ -295,6 +300,7 @@ Tras desplegar:
 
 | Fecha | Cambio | Archivos |
 |-------|--------|----------|
+| 2026-12-01 | Tras crear la base de datos: RLS comprobada; texto ≥ 11 px; velocidad vertical corregida; eventos GA4 del embudo; timeline Pro comprobado en el socket; caché de plan limpiada por el webhook; X solo publica desde Railway | `utils/track.js`, `App.jsx`, `PromoModal.jsx`, `AuthModal.jsx`, `EntityPopup.jsx`, `useTimeline.js`, `authFetch.js`, `services/access.js`, `services/twitterService.js`, `server.js`, `backend/test/*` |
 | 2026-12-01 | Auditoría (3.ª tanda): Pro comprobado en el servidor, CORS cerrado, `dotenv` primero, estelas en una sola Primitive (y ya no se congelan), indicador de antigüedad de datos, avisos de capa rota + GA, zoom permitido, `preserveDrawingBuffer` off, 1,5× en móvil, caché inmutable de `/assets`, código muerto y docs archivados | `backend/services/access.js`, `backend/server.js`, `backend/test/access.test.mjs`, `frontend/src/utils/authFetch.js`, `AircraftLayer.jsx`, `FilterPanel.jsx`, `ErrorBoundary.jsx`, `Globe3D.jsx`, `index.css`, `index.html`, `vercel.json`, `docs/archive/` |
 | 2026-12-01 | Fuentes de noticias: RSS directo, feeds revisados, Asia-Pacífico, IDs por hash | `newsService.js`, `rssParser.js`, `textUtils.js`, `gdeltClient.js`, `server.js` |
 | 2026-12-01 | Enlaces directos `?aircraft=`/`?ship=` y botón SHARE; ESLint en CI | `frontend/src/App.jsx`, `EntityPopup.jsx`, `frontend/eslint.config.js`, `ci.yml` |

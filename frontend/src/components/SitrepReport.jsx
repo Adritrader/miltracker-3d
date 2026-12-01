@@ -155,7 +155,7 @@ const SitrepReport = ({ alerts, aircraft, ships, dangerZones, aiInsight, onFlyTo
           <span className="font-semibold" style={{ color: THREAT_COLOR[s.threatLevel] || '#e2e8f0' }}>
             {s.threatLevel.charAt(0) + s.threatLevel.slice(1).toLowerCase()}
           </span>
-          {s.ai && <span className="ml-auto text-[10.5px] text-hud-muted">AI · {timeAgo(s.ai.timestamp)}</span>}
+          {s.ai && <span className="ml-auto text-[11px] text-hud-muted">AI · {timeAgo(s.ai.timestamp)}</span>}
         </div>
         {s.ai?.summary && <p className="text-slate-300 leading-relaxed mt-1.5">{s.ai.summary}</p>}
       </div>
@@ -169,8 +169,8 @@ const SitrepReport = ({ alerts, aircraft, ships, dangerZones, aiInsight, onFlyTo
         ].map(([v, l, c, sub]) => (
           <div key={l} className="rounded-lg bg-white/[0.03] border border-white/[0.05] px-2 py-1.5">
             <div className="font-mono text-[17px] leading-none font-bold" style={{ color: c }}>{v}</div>
-            <div className="text-[10.5px] text-slate-400 mt-1">{l}</div>
-            {sub && <div className="text-[10px] text-hud-muted">{sub}</div>}
+            <div className="text-[11px] text-slate-400 mt-1">{l}</div>
+            {sub && <div className="text-[11px] text-hud-muted">{sub}</div>}
           </div>
         ))}
       </div>
@@ -212,7 +212,7 @@ const SitrepReport = ({ alerts, aircraft, ships, dangerZones, aiInsight, onFlyTo
           >
             <div className="flex items-center gap-2">
               <span className="font-semibold text-slate-100 truncate">{z.zone.name}</span>
-              <span className="ml-auto text-[10.5px] text-hud-muted shrink-0">Show on map</span>
+              <span className="ml-auto text-[11px] text-hud-muted shrink-0">Show on map</span>
             </div>
             <div className="text-slate-400 mt-0.5">
               {z.alerts.length} alerts{z.crit ? ` · ${z.crit} critical` : ''} · {z.aircraft} aircraft{z.ships ? ` · ${z.ships} warships` : ''}
@@ -234,7 +234,7 @@ const SitrepReport = ({ alerts, aircraft, ships, dangerZones, aiInsight, onFlyTo
         </div>
       )}
 
-      <div className="text-[10.5px] text-hud-muted pt-1 border-t border-white/[0.06]">
+      <div className="text-[11px] text-hud-muted pt-1 border-t border-white/[0.06]">
         Public OSINT only (ADS-B, AIS, news). Aircraft and ships with transponders off are not visible.
       </div>
     </div>

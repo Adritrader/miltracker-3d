@@ -16,6 +16,7 @@ import NotableFlights from './components/NotableFlights.jsx';
 import { useWatchZones, WatchZonesSection, WatchToasts } from './components/WatchZones.jsx';
 import { BACKEND } from './utils/config.js';
 import { authFetch } from './utils/authFetch.js';
+import { track, takeCheckout, PLAN_VALUES } from './utils/track.js';
 import EntityPopup from './components/EntityPopup.jsx';
 import FilterPanel from './components/FilterPanel.jsx';
 import { MapLegend } from './components/FilterPanel.jsx';
@@ -72,6 +73,10 @@ const DEFAULT_FILTERS = {
 
 // Max entities a logged-in free user can track at once (Pro: unlimited)
 const FREE_TRACK_LIMIT = 2;
+
+// Read before App's first render cleans the URL: Stripe appends the session id
+// on success, used as the GA4 purchase transaction_id.
+const STRIPE_SESSION_ID = new URLSearchParams(window.location.search).get('session_id');
 
 function App() {
   const isMobile = useIsMobile();
@@ -158,6 +163,25 @@ function App() {
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkoutBanner, authUser, isPro]);
+
+  // GA4: completed or abandoned Stripe checkout, once per return
+  const checkoutTrackedRef = useRef(false);
+  useEffect(() => {
+    if (!checkoutBanner || checkoutTrackedRef.current) return;
+    checkoutTrackedRef.current = true;
+    const chosen = takeCheckout();
+    const plan = chosen?.plan || 'unknown';
+    if (checkoutBanner === 'success') {
+      const value = PLAN_VALUES[plan];
+      track('purchase', {
+        transaction_id: STRIPE_SESSION_ID || undefined,
+        currency: 'USD', value,
+        items: [{ item_id: `pro_${plan}`, item_name: 'LiveWar3D Pro', price: value, quantity: 1 }],
+      });
+    } else {
+      track('checkout_cancel', { plan });
+    }
+  }, [checkoutBanner]);
 
   const [historyTrailId, setHistoryTrailId] = useState(null); // { id, ts } for HistoryPanel trail auto-load
   const [alertPanelHeight, setAlertPanelHeight] = useState(0);
@@ -358,6 +382,16 @@ function App() {
       setSelectedEntity(entity);
     }
   }, []);
+
+  // GA4: which kinds of entity people open (the core engagement signal)
+  useEffect(() => {
+    const e = selectedEntity;
+    if (!e) return;
+    const kind = e.type === 'aircraft' ? 'aircraft'
+      : (e.type_entity === 'ship' || e.mmsi) ? 'ship'
+      : e.type || 'other';
+    track('select_content', { content_type: kind, item_id: String(e.icao24 || e.mmsi || e.id || '').slice(0, 64) });
+  }, [selectedEntity]);
 
   const handleNewsSelect = useCallback((newsItem) => {
     setSelectedEntity(newsItem);

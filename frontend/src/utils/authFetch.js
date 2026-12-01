@@ -4,12 +4,16 @@
  */
 import { supabase } from './supabaseClient.js';
 
-export async function authFetch(url, options = {}) {
-  let token = null;
+/** Current Supabase access token, or null when logged out. */
+export async function getAccessToken() {
   try {
     const { data } = (await supabase?.auth.getSession()) || {};
-    token = data?.session?.access_token || null;
-  } catch { /* not logged in / storage blocked */ }
+    return data?.session?.access_token || null;
+  } catch { return null; /* not logged in / storage blocked */ }
+}
+
+export async function authFetch(url, options = {}) {
+  const token = await getAccessToken();
   const headers = { ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
   return fetch(url, { ...options, headers });

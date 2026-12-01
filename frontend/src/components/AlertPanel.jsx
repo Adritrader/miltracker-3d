@@ -183,7 +183,7 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
               {label}
               {id === 'alerts' && <span className="text-hud-muted font-normal">{totalCount}</span>}
               {id === 'hotspots' && !locked && <span className="text-hud-muted font-normal">{hotspots.length}</span>}
-              {locked && <span className="text-[9.5px] font-semibold text-hud-amber/80">PRO</span>}
+              {locked && <span className="text-[10px] font-semibold text-hud-amber/80">PRO</span>}
             </button>
           );
         })}

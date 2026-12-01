@@ -103,7 +103,7 @@ export default function TimelinePanel({
           {isLive ? (
             <span className="shrink-0 font-sans text-[11px] font-semibold text-emerald-400 group-hover:text-emerald-300 transition">Live</span>
           ) : (
-            <span className="shrink-0 text-[10px] font-mono text-amber-400/70">{Math.round(pct)}%</span>
+            <span className="shrink-0 text-[11px] font-mono text-amber-400/70">{Math.round(pct)}%</span>
           )}
         </button>
       </div>

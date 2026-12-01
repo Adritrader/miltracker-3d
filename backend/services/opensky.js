@@ -94,7 +94,7 @@ function normalise(ac, sourceName) {
     altitudeFt:   altFt === 'ground' ? 0 : (+altFt || 0),
     velocity:     ac.gs    ?? ac.velocity ?? 0,      // knots
     heading:      ac.track ?? ac.true_track ?? 0,
-    vertical_rate: ac.baro_rate ?? ac.vertical_rate ?? 0,
+    vertical_rate: ac.baro_rate ?? ac.geom_rate ?? 0,  // ft/min (readsb), NOT m/s
     on_ground:    onGround,
     squawk:       ac.squawk || '',
     type:         'aircraft',
