@@ -44,7 +44,7 @@ const RegionActivity = ({ regions = [], isPro = false, onOpenPricing }) => {
           <span>MIL AIR ACTIVITY VS 24H</span>
           <span className="text-hud-amber/70">🔒 PRO</span>
         </div>
-        <div className="text-[11px] font-mono text-hud-text/60 group-hover:text-hud-green transition-colors">
+        <div className="text-[11px] font-sans text-hud-text/60 group-hover:text-hud-green transition-colors">
           {rows.length} regions changed in the last 24h — upgrade to see where
         </div>
       </button>
@@ -60,7 +60,7 @@ const RegionActivity = ({ regions = [], isPro = false, onOpenPricing }) => {
       {rows.map(r => {
         const up = r.changePct > 0;
         return (
-          <div key={r.id} className="flex justify-between text-[11px] font-mono"
+          <div key={r.id} className="flex justify-between text-[11px] font-sans"
             title={`${r.now} aircraft now · ${r.dayAgo} at this hour yesterday`}>
             <span className="text-hud-text">{r.label}</span>
             <span className="text-white font-bold">

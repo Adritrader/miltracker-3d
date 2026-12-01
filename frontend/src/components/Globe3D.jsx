@@ -388,21 +388,27 @@ const Globe3D = ({ onViewerReady, onEntityClick, spaceView = false, basemap = 'd
     const viewer = viewerRef.current;
     if (!viewer || !globeReady || viewer.isDestroyed()) return;
     viewer.imageryLayers.removeAll();
-    viewer.imageryLayers.add(new Cesium.ImageryLayer(buildImageryProvider(bm), { maximumRequestsPerServer: 4 }));
-    // For dark/night basemaps add the high-contrast borders + labels overlay.
-    // Its maximumLevel MUST match the base (16): World_Dark_Gray_Base also bakes
-    // in faint country names, at the same positions as this overlay per zoom
-    // level. With the old maxLevel 8, Cesium upsampled level-8 overlay tiles
-    // when zoomed in, so overlay names drifted away from the base names and
-    // every country appeared twice.
-    if (bm === 'dark' || bm === 'night') {
-      const bordersProvider = new Cesium.UrlTemplateImageryProvider({
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    const isDark = bm === 'dark' || bm === 'night';
+    // Dark base slightly lifted so borders and the base's own country / sea
+    // names read on the HUD background
+    viewer.imageryLayers.add(new Cesium.ImageryLayer(buildImageryProvider(bm), {
+      maximumRequestsPerServer: 4,
+      ...(isDark ? { brightness: 1.25, contrast: 1.15 } : {}),
+    }));
+    // Dark: add Esri's matching city-label layer (World_Dark_Gray_Reference).
+    // It does NOT repeat the country/sea names already baked into the base.
+    // The previous overlay (Reference/World_Boundaries_and_Places) carried its
+    // own country names; on the 3D globe the two layers load different levels of
+    // detail, so every country, sea and many cities showed up twice and offset.
+    // Night: the base alone (minimal labels).
+    if (bm === 'dark') {
+      const labelsProvider = new Cesium.UrlTemplateImageryProvider({
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
         minimumLevel: 0,
         maximumLevel: 16,
         credit: new Cesium.Credit('\u00a9 Esri'),
       });
-      viewer.imageryLayers.add(new Cesium.ImageryLayer(bordersProvider, { alpha: 0.65, maximumRequestsPerServer: 4 }));
+      viewer.imageryLayers.add(new Cesium.ImageryLayer(labelsProvider, { brightness: 1.6, maximumRequestsPerServer: 4 }));
     }
     // For satellite basemap add the ESRI reference overlay (city/country labels, borders)
     if (bm === 'satellite') {

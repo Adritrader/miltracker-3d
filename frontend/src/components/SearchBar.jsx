@@ -212,7 +212,7 @@ const SearchBar = ({ aircraft = [], ships = [], conflicts = [], news = [], viewe
               onKeyDown={handleKey}
               onBlur={handleBlur}
               placeholder="callsign · ship · country · event..."
-              className="flex-1 bg-transparent text-hud-green font-mono text-xs
+              className="flex-1 bg-transparent text-hud-green font-sans text-xs
                          outline-none placeholder-hud-text caret-hud-green"
               spellCheck={false}
               autoComplete="off"
@@ -238,10 +238,10 @@ const SearchBar = ({ aircraft = [], ships = [], conflicts = [], news = [], viewe
                   onMouseEnter={() => setActive(i)}
                 >
                   <span className={`text-xs shrink-0 ${TYPE_COLOR[r.type]}`}>{TYPE_ICON[r.type]}</span>
-                  <span className="font-mono text-xs text-white flex-1 truncate">{r.label}</span>
+                  <span className="font-sans text-xs text-white flex-1 truncate">{r.label}</span>
                   <span className="text-hud-text text-xs shrink-0 truncate max-w-[60px]">{r.sub}</span>
                   {r.badge && (
-                    <span className="text-hud-text text-xs font-mono shrink-0 opacity-60">{r.badge}</span>
+                    <span className="text-hud-text text-xs font-sans shrink-0 opacity-60">{r.badge}</span>
                   )}
                 </div>
               ))}
@@ -251,7 +251,7 @@ const SearchBar = ({ aircraft = [], ships = [], conflicts = [], news = [], viewe
           {/* No results */}
           {query.trim() && results.length === 0 && (
             <div className="hud-panel mt-0.5 px-3 py-2 text-center">
-              <span className="text-hud-text text-xs font-mono">
+              <span className="text-hud-text text-xs font-sans">
                 NO MATCH · <span className="text-hud-green">{query.toUpperCase()}</span>
               </span>
             </div>

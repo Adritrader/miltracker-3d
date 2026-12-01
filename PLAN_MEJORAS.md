@@ -114,9 +114,20 @@ Revisado con capturas reales (Chrome sin interfaz, escritorio 1440×900 y móvil
 - [x] 🟠 **Contraste**: nuevo color `hud-muted` (#7d8ba1, ~5,2:1 sobre el panel, AA) para el texto secundario; el gris usado antes en los componentes nuevos (`slate-500`) daba ~3,9:1.
 - [x] 🟠 **Accesibilidad de los 8 modales** (`hooks/useDialog.js`): `role="dialog"` + `aria-modal` + etiqueta; Escape cierra solo el modal superior (pila) y ya no cierra también la ficha que hay detrás; el foco entra, no sale con Tab y vuelve al botón que lo abrió. Probado en Chrome: foco dentro tras 30 Tabs, cierre con Escape, sin errores.
 
+### Tercera pasada (hecha)
+
+- [x] 🔴 **Nombres duplicados en el mapa oscuro**: la base de Esri ya trae países y mares, y la capa superpuesta (`World_Boundaries_and_Places`) los volvía a pintar; en el globo 3D cada capa carga un nivel de detalle distinto y salían dobles y desplazados ("Castilla y León", "Aragón", "Gulf of Valencia"…). Ahora: base + `World_Dark_Gray_Reference` (capa de ciudades de Esri pensada para esa base, sin países). Comprobado con capturas en Europa, España y el Levante. "Night" = solo la base.
+- [x] 🟠 **SITREP Pro rehecho** (`SitrepReport.jsx`): nivel de amenaza y resumen de la IA, alertas por severidad, aviones en vuelo por función, vuelos notables (bombarderos, E-4B, squawk 7700…), barcos con AIS y **desglose por zona** (alertas, aviones, barcos y titular principal), lista de vigilancia; **Copy** / **Download (.md)** para informes y Discord. Antes: solo contaba alertas y llamaba "regiones" a las fuentes.
+- [x] 🟠 **Nuevas funciones Pro**: **zonas vigiladas** (eliges zonas de conflicto o "mi vista actual" y tipos de avión; aviso en pantalla + notificación del navegador + registro de eventos; los squawk de emergencia siempre avisan) y **exportar a CSV** aviones y barcos visibles.
+- [x] 🟠 **Anuncios para el plan gratuito**: las páginas de conflicto y los briefings diarios (las que traen tráfico de buscadores) no llevaban ningún anuncio; ahora llevan el In-Page Push de Monetag. En la app, formatos extra configurables sin tocar código con `VITE_MONETAG_TAGS` en Vercel (ver `frontend/.env.example`; `desktopOnly` para el Popunder, nunca en móvil).
+- [x] 🟠 **Texto corrompido en lo que se comparte en redes**: los 12 mensajes de compartir de la captura empezaban por "??"/"???" (emojis rotos por la codificación) y el botón decía "Twitter / X ?". Arreglado; el botón pasa a llamarse **"Snapshot"** (antes "SITREP", que se confundía con el informe).
+- [x] 🟢 Analítica Pro ("Analytics", antes "INTEL"), barra de seguimiento, línea temporal, pestaña de zonas, menú de usuario, búsqueda, cámaras, satélite y avisos al estilo nuevo; contraste AA en el panel de analítica (había textos al 20–30 % de opacidad).
+- [x] 🟢 `PricingModal.jsx` eliminado (no se usaba).
+- [x] 🟢 Vista previa Pro en desarrollo (`localStorage lw3d_dev_pro=1`, solo con `vite`; no existe en el build de producción) para revisar los paneles de pago.
+
 ### Pendiente
 
-- [ ] 🟢 Paneles de datos Pro (historial, timeline, seguimiento, SITREP) siguen en mono a propósito (son tablas y lecturas); revisar con un usuario Pro.
+- [ ] 🟢 La ficha de entidad mantiene la tabla de datos en mono a propósito (lectura tipo HUD).
 - [ ] 🟢 `user-scalable=no` en el viewport impide hacer zoom a personas con baja visión. Quitarlo exige subir los `<input>` a 16 px para que iOS no haga zoom al enfocarlos.
 - [ ] 🟠👤 **El CI de GitHub no llega a ejecutarse** desde el 2026-12-01 (los trabajos fallan sin ejecutar ningún paso): suele ser límite de gasto/facturación de GitHub Actions o Actions desactivado. Revisar en GitHub → Settings → Billing / Actions.
 
@@ -245,7 +256,8 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 ### Propuestas (por impacto/esfuerzo)
 
 - [ ] 🔴👤 **Arreglar el embudo** (§0) y hacer una compra de prueba en modo test de Stripe de principio a fin.
-- [ ] 🟠 **Alertas push / email / Telegram para Pro** ("avísame si un bombardero entra en el Báltico"). La detección ya existe (`NotableFlights`). Es el mejor argumento de pago en este nicho: pagar por no tener que mirar el mapa.
+- [~] 🟠 **Alertas para Pro** ("avísame si un bombardero entra en el Báltico"). **Hecho:** zonas vigiladas con aviso en pantalla y notificación del navegador (funcionan con la web abierta). **Falta:** que lleguen con la web cerrada (email / Telegram / Web Push desde el backend), para lo que hace falta la base de datos (guardar las zonas de cada usuario).
+- [x] 🟠 SITREP exportable (Markdown) y exportación CSV de aviones y barcos para Pro.
 - [ ] 🟠 **Briefing diario por email para Pro** con Ollama (coste marginal cero; el contenido ya se genera).
 - [ ] 🟠 Plan anual destacado y precios regionales (PPP).
 - [ ] 🟠 Plan "Newsroom" (29–49 $/mes) para medios: exportación CSV, widget sin marca, uso comercial de capturas.

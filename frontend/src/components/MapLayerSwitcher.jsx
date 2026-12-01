@@ -33,7 +33,7 @@ export const BASEMAPS = {
   night: {
     label: 'Night',
     icon: '🌙',
-    desc: 'Dark, no labels',
+    desc: 'Dark, countries only',
   },
 };
 

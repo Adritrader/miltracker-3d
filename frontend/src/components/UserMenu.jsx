@@ -95,7 +95,7 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
           {name || email.split('@')[0]}
         </span>
         {isPro && (
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-hud-green/20 text-hud-green font-bold leading-none hidden sm:block">
+          <span className="text-[10px] font-sans px-1.5 py-0.5 rounded bg-hud-green/20 text-hud-green font-bold leading-none hidden sm:block">
             PRO
           </span>
         )}
@@ -134,22 +134,22 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
                 )}
                 <div className="flex-1 min-w-0">
                   {name && (
-                    <div className="text-white text-base font-mono font-bold truncate mb-0.5">{name}</div>
+                    <div className="text-white text-base font-sans font-bold truncate mb-0.5">{name}</div>
                   )}
-                  <div className="text-white/60 text-sm font-mono truncate mb-2">{email}</div>
+                  <div className="text-white/60 text-sm font-sans truncate mb-2">{email}</div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-[11px] font-mono px-2 py-0.5 rounded font-bold uppercase tracking-wider
+                    <span className={`text-[11px] font-sans px-2 py-0.5 rounded font-bold uppercase tracking-wider
                       ${isPro
                         ? 'bg-hud-green/25 text-hud-green border border-hud-green/40'
                         : 'bg-white/8 text-white/50 border border-white/15'}`}>
                       {planLabel}
                     </span>
-                    <span className={`text-[11px] font-mono px-2 py-0.5 rounded font-bold
+                    <span className={`text-[11px] font-sans px-2 py-0.5 rounded font-bold
                       ${prov === 'google' ? 'bg-blue-500/20 text-blue-300' : 'bg-white/8 text-white/50'}`}>
                       {prov === 'google' ? '⬤ Google' : '✉ Email'}
                     </span>
                     {subStatus && subStatus !== 'inactive' && (
-                      <span className={`text-[11px] font-mono px-2 py-0.5 rounded font-bold uppercase
+                      <span className={`text-[11px] font-sans px-2 py-0.5 rounded font-bold uppercase
                         ${subStatus === 'active' || subStatus === 'trialing'
                           ? 'bg-hud-green/15 text-hud-green'
                           : 'bg-hud-amber/15 text-hud-amber'}`}>
@@ -158,7 +158,7 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
                     )}
                   </div>
                   {joinedAt && (
-                    <div className="text-white/30 text-[11px] font-mono mt-1.5">Member since {joinedAt}</div>
+                    <div className="text-hud-muted text-[11px] font-sans mt-1.5">Member since {joinedAt}</div>
                   )}
                 </div>
               </div>
@@ -173,15 +173,15 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
                 : 'border-white/10 bg-white/3'}`}>
                 <div className="flex items-start justify-between mb-3">
                   <div>
-                    <div className="text-white/40 text-[11px] font-mono uppercase tracking-widest mb-1">Subscription</div>
-                    <div className={`text-xl font-mono font-bold ${isPro ? 'text-hud-green' : 'text-white'}`}>
+                    <div className="text-white/40 text-[11px] font-sans uppercase tracking-widest mb-1">Subscription</div>
+                    <div className={`text-xl font-sans font-bold ${isPro ? 'text-hud-green' : 'text-white'}`}>
                       {isPro ? 'Pro Plan' : 'Free Plan'}
                     </div>
                     {isPro && expiresAt && (
-                      <div className="text-white/50 text-xs font-mono mt-1">Renews {expiresAt}</div>
+                      <div className="text-white/50 text-xs font-sans mt-1">Renews {expiresAt}</div>
                     )}
                     {!isPro && (
-                      <div className="text-white/40 text-xs font-mono mt-1">Upgrade to unlock all features</div>
+                      <div className="text-white/40 text-xs font-sans mt-1">Upgrade to unlock all features</div>
                     )}
                   </div>
                   {isPro && (
@@ -192,7 +192,7 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
                 {isPro && (
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 mb-4">
                     {PRO_FEATURES.map((f, i) => (
-                      <div key={i} className="flex items-center gap-1.5 text-[11px] font-mono text-white/70">
+                      <div key={i} className="flex items-center gap-1.5 text-[11px] font-sans text-white/70">
                         <span className="text-hud-green shrink-0 text-xs">✓</span>{f}
                       </div>
                     ))}
@@ -205,21 +205,21 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
                       onClick={handleManageBilling}
                       disabled={portalLoading}
                       className="w-full py-2.5 rounded-lg border border-white/20 bg-white/5
-                                 text-sm font-mono text-white/70 font-medium
+                                 text-sm font-sans text-white/70 font-medium
                                  hover:bg-white/10 hover:text-white hover:border-white/30
                                  transition-all duration-150 disabled:opacity-50"
                     >
                       {portalLoading ? 'Opening portal…' : '⚙  Manage billing & invoices'}
                     </button>
                     {portalError && (
-                      <p className="text-red-400 text-[11px] font-mono mt-2 text-center">{portalError}</p>
+                      <p className="text-red-400 text-[11px] font-sans mt-2 text-center">{portalError}</p>
                     )}
                   </>
                 ) : (
                   <button
                     onClick={() => { setOpen(false); onOpenPricing?.(); }}
                     className="w-full py-3 rounded-lg border-2 border-hud-green bg-hud-green/15
-                               text-sm font-mono text-hud-green font-bold tracking-wider uppercase
+                               text-sm font-sans text-hud-green font-bold tracking-wider uppercase
                                hover:bg-hud-green/25 hover:shadow-[0_0_24px_rgba(0,255,136,0.2)]
                                transition-all duration-200"
                   >
@@ -250,7 +250,7 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
                 <button
                   onClick={handleLogout}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-lg
-                             text-sm font-mono text-red-400/80
+                             text-sm font-sans text-red-400/80
                              hover:bg-red-500/10 hover:text-red-300
                              transition-colors duration-150"
                 >
@@ -279,8 +279,8 @@ function ActionBtn({ icon, label, sub, onClick, color = 'default' }) {
                   transition-all duration-150 ${colorMap[color]}`}
     >
       <span className="text-lg leading-none">{icon}</span>
-      <span className="text-xs font-mono font-semibold">{label}</span>
-      <span className="text-[11px] font-mono opacity-50">{sub}</span>
+      <span className="text-xs font-sans font-semibold">{label}</span>
+      <span className="text-[11px] font-sans opacity-50">{sub}</span>
     </button>
   );
 }

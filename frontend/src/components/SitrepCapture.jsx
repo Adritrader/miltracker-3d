@@ -1,7 +1,7 @@
 /**
  * SitrepCapture — Screenshot and 10-second cinematic video capture
  * - Screenshot: uses scene.postRender event to grab canvas right after Cesium renders
- * - Video: cinematic zoom-in â†’ MP4 (iOS) or WebM (desktop) via MediaRecorder
+ * - Video: cinematic zoom-in → MP4 (iOS) or WebM (desktop) via MediaRecorder
  * - Done modal: Download + social share grid (Twitter, WhatsApp, Telegram, Reddit, native)
  */
 
@@ -12,18 +12,18 @@ import * as Cesium from 'cesium';
 const RECORD_SEC = 10;
 const PAGE_URL   = () => window.location.href;
 const SHARE_TEXTS = [
-  '?? LiveWar3D — track military aircraft, warships & active conflict zones on a live 3D globe.\nhttps://livewar3d.com\n#LiveWar3D #MilitaryTracking #OSINT #War #Defense',
-  '?? Real-time conflict zones, warships & military aircraft all in one place.\nOpen-source intel, updated live.\nhttps://livewar3d.com\n#LiveWar3D #BreakingNews #OSINT #MilAviation #NavalOps',
-  '?? Monitoring active war zones worldwide — NATO movements, naval ops, airstrikes & more.\nhttps://livewar3d.com\n#LiveWar3D #MilitaryTracking #War #Geopolitics #Defense',
-  '??? Live OSINT: military flights, naval movements & conflict alerts on a 3D globe.\nSee what\'s happening before the news does.\nhttps://livewar3d.com\n#OSINT #LiveWar3D #MilAviation #NavalOps #Intelligence',
-  '?? Track the world\'s conflicts in real time — Ukraine, Middle East, Taiwan Strait & more.\nhttps://livewar3d.com\n#LiveWar3D #War #Ukraine #MiddleEast #Taiwan #Defense',
-  '?? Live military intel — aircraft carriers, fighter jets, warships & breaking conflict news.\nAll on a 3D globe.\nhttps://livewar3d.com\n#LiveWar3D #MilitaryTracking #OSINT #Geopolitics',
-  '?? Active conflict monitor — see what\'s happening worldwide right now.\nPowered by ADS-B, AIS & open-source intelligence.\nhttps://livewar3d.com\n#LiveWar3D #OSINT #War #LiveTracking #Defense',
-  '?? SITREP: Live military tracking powered by LiveWar3D.\nAircraft, warships, conflict zones & more — updated in real time.\nhttps://livewar3d.com\n#LiveWar3D #SITREP #MilitaryTracking #War #OSINT',
-  '??? 3D globe with live wars, naval ops & air patrols.\nTrack carriers, F-35 flights & active frontlines in real time.\nhttps://livewar3d.com\n#LiveWar3D #NavalOps #MilAviation #War #Defense',
-  '? Real-time alerts: missile launches, naval intercepts & airstrike reports.\nLiveWar3D — the pulse of global conflict.\nhttps://livewar3d.com\n#LiveWar3D #BreakingNews #MilitaryTracking #OSINT #War',
-  '??? Military aircraft live on your screen — tankers, bombers, ISR & fighters tracked in real time.\nhttps://livewar3d.com\n#LiveWar3D #MilAviation #AirForce #OSINT #Defense',
-  '?? Warships, aircraft carriers & submarines tracked live.\nSee where the fleets are right now.\nhttps://livewar3d.com\n#LiveWar3D #NavalOps #USNavy #OSINT #MilitaryTracking',
+  '🛰️ LiveWar3D — track military aircraft, warships & active conflict zones on a live 3D globe.\nhttps://livewar3d.com\n#LiveWar3D #MilitaryTracking #OSINT #War #Defense',
+  '🌍 Real-time conflict zones, warships & military aircraft all in one place.\nOpen-source intel, updated live.\nhttps://livewar3d.com\n#LiveWar3D #BreakingNews #OSINT #MilAviation #NavalOps',
+  '⚔️ Monitoring active war zones worldwide — NATO movements, naval ops, airstrikes & more.\nhttps://livewar3d.com\n#LiveWar3D #MilitaryTracking #War #Geopolitics #Defense',
+  '📡 Live OSINT: military flights, naval movements & conflict alerts on a 3D globe.\nSee what\'s happening before the news does.\nhttps://livewar3d.com\n#OSINT #LiveWar3D #MilAviation #NavalOps #Intelligence',
+  '🗺️ Track the world\'s conflicts in real time — Ukraine, Middle East, Taiwan Strait & more.\nhttps://livewar3d.com\n#LiveWar3D #War #Ukraine #MiddleEast #Taiwan #Defense',
+  '✈️ Live military intel — aircraft carriers, fighter jets, warships & breaking conflict news.\nAll on a 3D globe.\nhttps://livewar3d.com\n#LiveWar3D #MilitaryTracking #OSINT #Geopolitics',
+  '🚨 Active conflict monitor — see what\'s happening worldwide right now.\nPowered by ADS-B, AIS & open-source intelligence.\nhttps://livewar3d.com\n#LiveWar3D #OSINT #War #LiveTracking #Defense',
+  '📋 SITREP: Live military tracking powered by LiveWar3D.\nAircraft, warships, conflict zones & more — updated in real time.\nhttps://livewar3d.com\n#LiveWar3D #SITREP #MilitaryTracking #War #OSINT',
+  '⚓ 3D globe with live wars, naval ops & air patrols.\nTrack carriers, F-35 flights & active frontlines in real time.\nhttps://livewar3d.com\n#LiveWar3D #NavalOps #MilAviation #War #Defense',
+  '🚨 Real-time alerts: missile launches, naval intercepts & airstrike reports.\nLiveWar3D — the pulse of global conflict.\nhttps://livewar3d.com\n#LiveWar3D #BreakingNews #MilitaryTracking #OSINT #War',
+  '✈️ Military aircraft live on your screen — tankers, bombers, ISR & fighters tracked in real time.\nhttps://livewar3d.com\n#LiveWar3D #MilAviation #AirForce #OSINT #Defense',
+  '⚓ Warships, aircraft carriers & submarines tracked live.\nSee where the fleets are right now.\nhttps://livewar3d.com\n#LiveWar3D #NavalOps #USNavy #OSINT #MilitaryTracking',
 ];
 const getShareText = () => SHARE_TEXTS[Math.floor(Math.random() * SHARE_TEXTS.length)];
 
@@ -94,7 +94,7 @@ function addWatermark(dataUrl) {
   });
 }
 
-// â”€â”€ Social share URL builders â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Social share URL builders ────────────────────────────────────────────────
 const NETWORKS = [
   {
     id: 'whatsapp',
@@ -116,7 +116,7 @@ const NETWORKS = [
   },
 ];
 
-// â”€â”€ Centered overlay â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Centered overlay ─────────────────────────────────────────────────────────
 const ModalOverlay = ({ children, onClose }) => createPortal(
   <div
     className="fixed inset-0 z-[55] flex items-center justify-center"
@@ -146,7 +146,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
 
   const mkTs = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
-  // â”€â”€ Screenshot â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Screenshot ──────────────────────────────────────────────────────────────
   const takeScreenshot = useCallback(() => {
     if (!viewer) return;
     setCaptType('screenshot');
@@ -185,7 +185,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
     viewer.scene.requestRender();
   }, [viewer, onUiHide, onUiShow]);
 
-  // â”€â”€ Video (cinematic zoom-in) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Video (cinematic zoom-in) ───────────────────────────────────────────────
   const recordVideo = useCallback(() => {
     if (!viewer) return;
     if (typeof MediaRecorder === 'undefined' || !viewer.canvas.captureStream) {
@@ -297,7 +297,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
     rafRef.current = requestAnimationFrame(frame);
   }, [viewer, onUiHide, onUiShow]);
 
-  // â”€â”€ Native share (file) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Native share (file) ─────────────────────────────────────────────────────
   const handleNativeShare = useCallback(async () => {
     setShareMsg('');
     if (!dlUrl) return;
@@ -350,7 +350,7 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
     setCountdown(RECORD_SEC);
   }, [dlUrl]);
 
-  // â”€â”€ Capturing indicator â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Capturing indicator ─────────────────────────────────────────────────────
   if (mode === 'capturing') {
     return (
       <div
@@ -359,16 +359,16 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
       >
         <span className="text-red-400 text-xl animate-pulse">&#x23FA;</span>
         <div>
-          <div className="text-red-400 font-mono text-xs font-bold animate-pulse">
-            {countdown === 0 ? 'CAPTURING...' : `REC ${countdown}s`}
+          <div className="text-red-400 font-sans text-[12px] font-semibold animate-pulse">
+            {countdown === 0 ? 'Capturing…' : `Recording · ${countdown}s`}
           </div>
-          <div className="text-hud-text text-[11px] font-mono">SITREP CAPTURE</div>
+          <div className="text-hud-muted text-[11px] font-sans">Map snapshot</div>
         </div>
       </div>
     );
   }
 
-  // â”€â”€ Done modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Done modal ──────────────────────────────────────────────────────────────
   if (mode === 'done') {
     const isVideo = captureType === 'video';
     return (
@@ -376,18 +376,18 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
         <div className="hud-panel p-5 space-y-4" style={{ width: 'min(360px, calc(100vw - 32px))' }}>
           {/* Header */}
           <div>
-            <div className="hud-title text-xs mb-1 text-hud-green">&#x2713; SITREP SAVED</div>
-            <div className="text-white font-mono font-bold text-sm">
+            <div className="font-sans text-[11px] font-semibold uppercase tracking-[0.08em] mb-1 text-hud-green">✓ Snapshot saved</div>
+            <div className="text-white font-sans font-semibold text-[15px]">
               {isVideo ? `${dlName.endsWith('.mp4') ? 'MP4' : 'WebM'} video ${RECORD_SEC}s` : 'Screenshot PNG'}
             </div>
-            <div className="text-hud-text font-mono text-[11px] truncate mt-0.5 opacity-60">{dlName}</div>
+            <div className="text-hud-muted font-mono text-[11px] truncate mt-0.5">{dlName}</div>
           </div>
 
           {/* Screenshot preview */}
           {!isVideo && dlUrl && (
             <img
               src={dlUrl}
-              alt="SITREP preview"
+              alt="Snapshot preview"
               className="w-full rounded border border-hud-border/50 object-cover"
               style={{ maxHeight: 140 }}
             />
@@ -395,16 +395,16 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
 
           {/* Download */}
           {dlUrl && (
-            <a href={dlUrl} download={dlName} className="hud-btn text-xs py-2 text-center w-full block">
-              &#x2193; DOWNLOAD {dlName.split('.').pop().toUpperCase()}
+            <a href={dlUrl} download={dlName} className="hud-btn-primary w-full !py-2">
+              Download {dlName.split('.').pop().toUpperCase()}
             </a>
           )}
 
           {/* Social share grid */}
           <div>
-            <div className="hud-title text-[11px] mb-2 opacity-70">SHARE</div>
+            <div className="font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-hud-muted mb-2">Share</div>
             <div className="grid grid-cols-2 gap-2">
-              {/* Native share â€” always first, shows WhatsApp/Telegram/etc sheet on mobile */}
+              {/* Native share — always first, shows WhatsApp/Telegram/etc sheet on mobile */}
               <button
                 onClick={handleNativeShare}
                 className="hud-btn text-xs py-2 text-center col-span-2"
@@ -417,11 +417,11 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
                 className="hud-btn text-xs py-2 text-center block"
                 style={{ borderColor: '#1d9bf060', color: '#1d9bf0' }}
               >
-                Twitter / X{isVideo ? ' ?' : ''}
+                X (Twitter){isVideo ? ' ↓' : ''}
               </button>
               {isVideo && (
-                <div className="col-span-2 text-[10px] font-mono text-amber-300/80 text-center -mt-1">
-                  ? downloading video — attach it to your tweet
+                <div className="col-span-2 text-[11px] font-sans text-amber-300/80 text-center -mt-1">
+                  The video downloads first — attach it to your post
                 </div>
               )}
               {NETWORKS.map(n => (
@@ -438,52 +438,54 @@ export default function SitrepCapture({ viewer, onUiHide, onUiShow, inline = fal
               ))}
             </div>
             {shareMsg && (
-              <div className="text-hud-green text-[11px] font-mono text-center mt-2 break-all">{shareMsg}</div>
+              <div className="text-hud-green text-[11.5px] font-sans text-center mt-2 break-all">{shareMsg}</div>
             )}
           </div>
 
-          <button onClick={reset} className="text-hud-text text-xs font-mono hover:text-white transition-colors py-1 text-center w-full">
-            &times; CLOSE
+          <button onClick={reset} className="text-hud-muted text-[12px] font-sans hover:text-white transition-colors py-1 text-center w-full">
+            Close
           </button>
         </div>
       </ModalOverlay>
     );
   }
 
-  // â”€â”€ Menu modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Menu modal ──────────────────────────────────────────────────────────────
   if (mode === 'menu') {
     return (
       <ModalOverlay onClose={() => setMode(null)}>
         <div className="hud-panel p-5 space-y-3" style={{ width: 'min(300px, calc(100vw - 32px))' }}>
-          <div className="hud-title text-xs">&#x1F4F7; SITREP CAPTURE</div>
-          <button onClick={takeScreenshot} className="w-full hud-btn text-xs py-2.5 text-center select-none">
-            <span className="pointer-events-none">&#x1F4F8; SCREENSHOT (PNG)</span>
+          <div className="font-sans text-[14px] font-semibold text-slate-100">Map snapshot</div>
+          <button onClick={takeScreenshot} className="w-full hud-btn !py-2.5 select-none">
+            <span className="pointer-events-none">Screenshot (PNG)</span>
           </button>
-          <button onClick={recordVideo} className="w-full hud-btn text-xs py-2.5 text-center select-none">
-            <span className="pointer-events-none">&#x1F3AC; CINEMATIC VIDEO ({RECORD_SEC}s)</span>
+          <button onClick={recordVideo} className="w-full hud-btn !py-2.5 select-none">
+            <span className="pointer-events-none">Cinematic video ({RECORD_SEC} s)</span>
           </button>
-          <div className="text-hud-text text-[11px] font-mono opacity-60 text-center">
-            UI is hidden during capture
+          <div className="text-hud-muted text-[11.5px] font-sans text-center">
+            The interface is hidden during the capture
           </div>
-          <button onClick={() => setMode(null)} className="w-full text-hud-text text-xs font-mono hover:text-white transition-colors py-1 text-center">
-            &times; Cancel
+          <button onClick={() => setMode(null)} className="w-full text-hud-muted text-[12px] font-sans hover:text-white transition-colors py-1 text-center">
+            Cancel
           </button>
         </div>
       </ModalOverlay>
     );
   }
 
-  // â”€â”€ Default: trigger button â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Default: trigger button ─────────────────────────────────────────────────
   return (
     <button
       onClick={() => setMode('menu')}
       className={inline
-        ? 'hud-btn text-xs px-3 py-2 min-h-[36px] font-bold select-none bg-[rgba(5,8,16,0.82)] backdrop-blur-sm hover:bg-[rgba(5,8,16,0.95)]'
-        : 'fixed bottom-[172px] right-4 z-[51] hud-btn text-xs px-3 py-2 min-h-[36px] font-bold select-none bg-[rgba(5,8,16,0.82)] backdrop-blur-sm hover:bg-[rgba(5,8,16,0.95)]'
+        ? 'ui-chip'
+        : 'ui-chip fixed bottom-[172px] right-4 z-[51]'
       }
-      title="Generate SITREP — screenshot or video"
+      title="Map snapshot — screenshot or 10-second video"
+      aria-label="Map snapshot"
     >
-      <span className="pointer-events-none">&#x1F4F7; SITREP</span>
+      <span className="pointer-events-none" aria-hidden="true">📷</span>
+      <span className="pointer-events-none">Snapshot</span>
     </button>
   );
 }

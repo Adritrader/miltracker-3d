@@ -1,5 +1,5 @@
 /**
- * DangerZoneLayer â€“ tactical zone overlays + alert markers.
+ * DangerZoneLayer – tactical zone overlays + alert markers.
  * Each zone is drawn as an actual geographic polygon outline (not a circle).
  * Falls back to an approximated circle if no polygon is defined for a zone.
  */
@@ -15,11 +15,11 @@ const SEV = {
   low:      { hex: '#00ff88', fill: 0.02, lineW: 1.2 },
 };
 
-// â”€â”€ Actual geographic polygon outlines for each zone â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// Coordinates stored as flat [lon, lat, lon, lat, ...] (closed â€” first === last)
+// ── Actual geographic polygon outlines for each zone ─────────────────────────
+// Coordinates stored as flat [lon, lat, lon, lat, ...] (closed — first === last)
 const ZONE_POLYGONS = {
 
-  // Active conflict area â€” eastern Ukraine front line
+  // Active conflict area — eastern Ukraine front line
   ukraine: [
     24.0,49.7, 26.0,50.9, 28.5,51.6, 31.0,51.8, 33.5,51.3,
     36.5,50.4, 39.5,49.0, 40.5,47.8, 39.0,46.8, 37.5,46.5,
@@ -34,20 +34,20 @@ const ZONE_POLYGONS = {
     34.21,31.42, 34.21,31.20,
   ],
 
-  // Taiwan Strait â€” corridor between mainland China and Taiwan
+  // Taiwan Strait — corridor between mainland China and Taiwan
   taiwan_strait: [
     119.2,21.8, 121.2,21.8, 122.8,24.0, 122.5,26.2,
     119.5,26.2, 118.2,24.5, 119.2,21.8,
   ],
 
-  // South China Sea â€” nine-dash line approximate
+  // South China Sea — nine-dash line approximate
   south_cs: [
     109.5,3.4, 116.0,3.5, 121.5,10.0, 121.0,16.0,
     118.5,21.5, 115.0,22.5, 110.5,21.0, 108.0,17.0,
     105.8,10.5, 108.0,6.5, 109.5,3.4,
   ],
 
-  // Red Sea â€” elongated sea body
+  // Red Sea — elongated sea body
   red_sea: [
     32.3,29.5, 33.8,27.2, 35.0,25.5, 36.5,23.0,
     38.0,20.0, 39.5,17.5, 41.5,14.5, 43.2,12.2,
@@ -56,7 +56,7 @@ const ZONE_POLYGONS = {
     33.0,29.5, 32.3,29.5,
   ],
 
-  // Persian Gulf â€” the actual gulf shape
+  // Persian Gulf — the actual gulf shape
   persiangulf: [
     56.3,24.5, 58.0,22.7, 57.0,22.0, 55.5,22.3,
     53.0,22.8, 51.0,24.0, 48.5,27.0, 47.8,28.5,
@@ -64,14 +64,14 @@ const ZONE_POLYGONS = {
     55.5,26.5, 56.3,24.5,
   ],
 
-  // Strait of Hormuz â€” narrow choke-point corridor
+  // Strait of Hormuz — narrow choke-point corridor
   strait_hormuz: [
     55.5,25.8, 56.2,24.6, 57.5,23.8, 59.0,22.6,
     60.5,22.3, 60.5,23.5, 59.0,24.2, 57.5,24.8,
     56.0,26.2, 55.5,25.8,
   ],
 
-  // Iran â€” approximate country outline
+  // Iran — approximate country outline
   iran_airspace: [
     44.0,37.5, 46.5,39.3, 48.5,40.3, 50.5,40.4,
     53.5,40.4, 56.0,38.0, 58.5,37.4, 60.5,37.5,
@@ -81,28 +81,28 @@ const ZONE_POLYGONS = {
     46.0,33.0, 44.5,36.5, 44.0,37.5,
   ],
 
-  // UAE â€” approximate territory
+  // UAE — approximate territory
   uae_op_zone: [
     51.6,24.1, 53.0,24.2, 54.5,24.6, 55.8,25.8,
     56.4,26.6, 56.0,28.0, 55.0,27.2, 53.5,26.4,
     52.0,25.4, 51.6,24.1,
   ],
 
-  // Korean Peninsula â€” roughly North Korea + buffer
+  // Korean Peninsula — roughly North Korea + buffer
   north_korea: [
     124.2,38.0, 125.5,40.2, 127.0,41.8, 129.0,42.3,
     130.5,41.6, 130.5,40.0, 129.5,37.5, 127.0,34.5,
     124.5,34.5, 123.0,36.5, 124.2,38.0,
   ],
 
-  // Syria â€” country outline
+  // Syria — country outline
   syria: [
     35.7,37.1, 37.5,37.5, 40.5,37.3, 42.5,37.1,
     42.3,35.0, 40.5,34.0, 38.5,33.5, 36.6,33.0,
     35.6,33.5, 35.0,34.5, 35.7,37.1,
   ],
 
-  // Gulf of Aden / Somalia â€” coastal arc
+  // Gulf of Aden / Somalia — coastal arc
   somalia: [
     41.0,12.0, 45.0,11.5, 50.5,11.5, 51.5,10.5,
     52.0,9.0,  51.5,8.0,  45.0,9.0,  41.0,11.0, 41.0,12.0,
@@ -115,7 +115,7 @@ const ZONE_POLYGONS = {
     21.0,65.5, 17.0,60.0, 14.0,57.0, 14.0,54.5,
   ],
 
-  // Sahel â€” band across West/Central Africa (insurgency zone)
+  // Sahel — band across West/Central Africa (insurgency zone)
   sahel: [
     -18.0,10.5, -5.0,8.0,  5.0,9.0,  15.0,12.5,
      25.0,11.5, 35.5,10.0, 42.0,11.5, 42.0,18.0,

@@ -65,20 +65,19 @@ const TrackingPanel = ({ trackedList, aircraft, ships, viewer, onUntrack, onUntr
       {trackedList && trackedList.size > 0 && (<>
       {/* ── Pill bar ─────────────────────────────────────────────── */}
       <div
-        className="hud-panel flex items-center gap-2 px-3"
+        className="flex items-center gap-2 px-3"
         style={{
           height: PANEL_H,
-          borderRadius: 0,
-          borderColor: '#4af76644',
-          borderTop: '1px solid #4af76644',
-          background: 'rgba(5,8,16,0.92)',
+          background: 'rgba(8,12,20,0.9)',
+          backdropFilter: 'blur(12px)',
+          borderTop: '1px solid rgba(255,255,255,0.08)',
         }}
       >
         {/* Label */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-          <span className="text-green-400 font-mono font-bold text-xs tracking-widest hidden sm:inline">TRACKING</span>
-          <span className="bg-green-800/80 text-green-200 rounded px-1.5 text-xs font-mono font-bold">
+          <span className="w-1.5 h-1.5 rounded-full bg-hud-green animate-pulse" />
+          <span className="font-sans text-[12px] font-semibold text-slate-200 hidden sm:inline">Tracking</span>
+          <span className="font-sans text-[11px] font-semibold text-hud-green bg-hud-green/10 rounded px-1.5 leading-[18px]">
             {trackedList.size}
           </span>
         </div>
@@ -103,8 +102,8 @@ const TrackingPanel = ({ trackedList, aircraft, ships, viewer, onUntrack, onUntr
             return (
               <div
                 key={id}
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-mono shrink-0"
-                style={{ border: `1px solid ${acColor}44`, background: `${acColor}0d` }}
+                className="flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-lg text-[12px] font-mono shrink-0"
+                style={{ border: `1px solid ${acColor}33`, background: `${acColor}0d` }}
               >
                 <span style={{ color: acColor }}>{type === 'aircraft' ? '▲' : '▬'}</span>
                 <span className={`font-bold ${alive ? 'text-white' : 'text-hud-text/40'}`}
@@ -125,15 +124,17 @@ const TrackingPanel = ({ trackedList, aircraft, ships, viewer, onUntrack, onUntr
                 <button
                   onClick={() => flyTo(entity, type)}
                   disabled={!alive}
-                  className="text-hud-text hover:text-hud-accent transition-colors disabled:opacity-25"
-                  title="Fly to"
+                  className="w-6 h-6 flex items-center justify-center rounded-md text-hud-muted hover:text-hud-green hover:bg-white/[0.06] transition-colors disabled:opacity-25"
+                  title={alive ? 'Fly to' : 'Not broadcasting right now'}
+                  aria-label={`Fly to ${label}`}
                 >&#x25B6;</button>
                 {/* Untrack */}
                 <button
                   onClick={() => onUntrack(id)}
-                  className="text-hud-text hover:text-red-400 font-bold transition-colors"
+                  className="w-6 h-6 flex items-center justify-center rounded-md text-hud-muted hover:text-red-400 hover:bg-white/[0.06] transition-colors"
                   title="Stop tracking"
-                >&times;</button>
+                  aria-label={`Stop tracking ${label}`}
+                >✕</button>
               </div>
             );
           })}
@@ -143,10 +144,10 @@ const TrackingPanel = ({ trackedList, aircraft, ships, viewer, onUntrack, onUntr
         {trackedList.size > 1 && (
           <button
             onClick={() => onUntrackAll?.()}
-            className="shrink-0 text-hud-text hover:text-red-400 text-xs font-mono border border-hud-border/40
-              px-2 py-0.5 rounded transition-colors hidden sm:block"
-            title="Untrack all"
-          >CLR</button>
+            className="shrink-0 font-sans text-[11px] font-medium text-hud-muted hover:text-red-400 border border-white/[0.08]
+              px-2 py-0.5 rounded-md transition-colors hidden sm:block"
+            title="Stop tracking all"
+          >Clear all</button>
         )}
       </div>
       </>)}

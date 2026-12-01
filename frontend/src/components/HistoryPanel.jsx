@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 
 import { BACKEND } from '../utils/config.js';
+import { useDialog } from '../hooks/useDialog.js';
 
 // ── Theme colors ────────────────────────────────────────────────────────────
 const C = {
@@ -46,14 +47,14 @@ async function fetchAPI(path) {
 // ── Shared UI components ────────────────────────────────────────────────────
 const HudSelect = ({ value, onChange, children, className = '' }) => (
   <select value={value} onChange={onChange}
-    className={`appearance-none bg-black/50 border border-white/10 rounded text-[11px] font-mono text-[#88a0a8] px-2 py-1.5 min-h-[32px] focus:border-[#00ff88] focus:outline-none hover:border-[#00ff88]/50 cursor-pointer transition-colors ${className}`}
+    className={`appearance-none bg-black/50 border border-white/10 rounded text-[11px] font-sans text-[#88a0a8] px-2 py-1.5 min-h-[32px] focus:border-[#00ff88] focus:outline-none hover:border-[#00ff88]/50 cursor-pointer transition-colors ${className}`}
     style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='%2388A0A8' viewBox='0 0 20 20'%3E%3Cpath d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 4px center', backgroundSize: '14px', paddingRight: '22px' }}>
     {children}
   </select>
 );
 
 const ErrorBanner = ({ msg }) => msg ? (
-  <div className="flex items-center gap-1.5 px-2 py-1.5 rounded bg-red-950/50 border border-red-500/30 text-red-300 text-[11px] font-mono">
+  <div className="flex items-center gap-1.5 px-2 py-1.5 rounded bg-red-950/50 border border-red-500/30 text-red-300 text-[11px] font-sans">
     <span>⚠</span> {msg}
   </div>
 ) : null;
@@ -61,23 +62,23 @@ const ErrorBanner = ({ msg }) => msg ? (
 const EmptyState = ({ icon, msg }) => (
   <div className="flex flex-col items-center justify-center py-10 text-center opacity-50">
     <span className="text-3xl mb-2">{icon}</span>
-    <span className="text-[11px] font-mono">{msg}</span>
+    <span className="text-[11px] font-sans">{msg}</span>
   </div>
 );
 
 const Loader = ({ text = 'Loading…' }) => (
-  <div className="text-[#00ff88] text-xs font-mono animate-pulse text-center py-6">{text}</div>
+  <div className="text-[#00ff88] text-xs font-sans animate-pulse text-center py-6">{text}</div>
 );
 
 const SectionTitle = ({ children }) => (
-  <div className="text-[11px] font-mono font-bold text-[#88a0a8]/70 tracking-wider uppercase mb-2">{children}</div>
+  <div className="text-[11px] font-sans font-bold text-hud-muted tracking-wider uppercase mb-2">{children}</div>
 );
 
 // Custom tooltip for recharts
 const HudTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-[rgba(5,8,16,0.95)] border border-white/15 rounded px-2.5 py-1.5 text-[11px] font-mono shadow-xl">
+    <div className="bg-[rgba(5,8,16,0.95)] border border-white/15 rounded px-2.5 py-1.5 text-[11px] font-sans shadow-xl">
       {label && <div className="text-white/60 mb-1">{label}</div>}
       {payload.map((p, i) => (
         <div key={i} style={{ color: p.color || C.green }}>{p.name}: <span className="text-white">{typeof p.value === 'number' ? p.value.toLocaleString() : p.value}</span></div>
@@ -161,7 +162,7 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
           <div key={kpi.label} className="rounded-lg border border-white/10 bg-black/30 p-3 text-center">
             <div className="text-lg mb-0.5">{kpi.icon}</div>
             <div className="text-2xl font-bold font-mono" style={{ color: kpi.color }}>{kpi.value}</div>
-            <div className="text-[11px] font-mono text-white/40 tracking-wider">{kpi.label}</div>
+            <div className="text-[11px] font-sans text-slate-400 tracking-wider">{kpi.label}</div>
           </div>
         ))}
       </div>
@@ -263,9 +264,9 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
           <SectionTitle>DAILY STATS (LAST 14 DAYS)</SectionTitle>
           <div className="rounded-lg border border-white/10 bg-black/20 overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-[11px] font-mono">
+              <table className="w-full text-[11.5px] font-sans tabular-nums">
                 <thead>
-                  <tr className="text-white/40 border-b border-white/10">
+                  <tr className="text-slate-400 border-b border-white/10">
                     <th className="text-left px-2 py-1.5">DATE</th>
                     <th className="text-center px-2 py-1.5">✈ AC</th>
                     <th className="text-center px-2 py-1.5">⛴ SHIPS</th>
@@ -300,9 +301,9 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
           <SectionTitle>TOP TRACKED ENTITIES</SectionTitle>
           <div className="rounded-lg border border-white/10 bg-black/20 overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-[11px] font-mono">
+              <table className="w-full text-[11.5px] font-sans tabular-nums">
                 <thead>
-                  <tr className="text-white/40 border-b border-white/10">
+                  <tr className="text-slate-400 border-b border-white/10">
                     <th className="text-left px-2 py-1.5">ID</th>
                     <th className="text-left px-2 py-1.5">CALLSIGN/NAME</th>
                     <th className="text-center px-2 py-1.5">TYPE</th>
@@ -315,7 +316,7 @@ const OverviewTab = ({ hours, onFlyTo, liveCounts }) => {
                     <tr key={e.entity_id || i} className="border-b border-white/5 hover:bg-white/3">
                       <td className="text-white/60 px-2 py-1 truncate max-w-[80px]">{e.entity_id}</td>
                       <td className="px-2 py-1 truncate max-w-[120px]" style={{ color: e.entity_type === 'aircraft' ? C.cyan : C.blue }}>{e.callsign || e.name || '—'}</td>
-                      <td className="text-center px-2 py-1 text-white/40">{e.entity_type === 'aircraft' ? '✈' : '⛴'}</td>
+                      <td className="text-center px-2 py-1 text-slate-400">{e.entity_type === 'aircraft' ? '✈' : '⛴'}</td>
                       <td className="text-center px-2 py-1 text-white/50">{e.flag || '—'}</td>
                       <td className="text-center px-2 py-1 text-[#00ff88]">{e.snapshots || e.snapshot_count}</td>
                     </tr>
@@ -400,7 +401,7 @@ const AlertsTab = ({ onFlyTo }) => {
           <option value="all">All severity</option>
           <option value="critical">🔴 Critical</option><option value="high">🟠 High</option><option value="medium">🟡 Medium</option>
         </HudSelect>
-        <span className="text-white/30 text-[11px] font-mono ml-auto">{alerts.length} results</span>
+        <span className="text-hud-muted text-[11px] font-sans ml-auto">{alerts.length} results</span>
       </div>
       <ErrorBanner msg={error} />
       {loading && <Loader />}
@@ -412,12 +413,12 @@ const AlertsTab = ({ onFlyTo }) => {
             <div className="flex items-start gap-2">
               <span className={`w-2.5 h-2.5 rounded-full mt-0.5 shrink-0 ${SEV_DOT[a.severity] || 'bg-gray-500'}`} />
               <div className="flex-1 min-w-0">
-                <div className="text-white text-[11px] font-mono leading-snug truncate group-hover:text-[#00ff88] transition-colors">{a.title}</div>
+                <div className="text-white text-[11px] font-sans leading-snug truncate group-hover:text-[#00ff88] transition-colors">{a.title}</div>
                 <div className="flex gap-2 mt-1 items-center flex-wrap">
-                  <span className={`text-[10px] font-mono font-bold ${SEV_TXT[a.severity] || ''}`}>{(a.severity || '').toUpperCase()}</span>
-                  {a.credibility != null && <span className="text-[10px] font-mono text-white/40">{Math.round(a.credibility)}%</span>}
-                  <span className="text-[10px] font-mono text-white/25">{timeAgo(a.timestamp)}</span>
-                  {a.region && <span className="text-[10px] font-mono text-[#00e5ff]/60 truncate max-w-[100px]">{a.region}</span>}
+                  <span className={`text-[10px] font-sans font-bold ${SEV_TXT[a.severity] || ''}`}>{(a.severity || '').toUpperCase()}</span>
+                  {a.credibility != null && <span className="text-[10px] font-sans text-slate-400">{Math.round(a.credibility)}%</span>}
+                  <span className="text-[10px] font-sans text-hud-muted">{timeAgo(a.timestamp)}</span>
+                  {a.region && <span className="text-[10px] font-sans text-[#00e5ff]/60 truncate max-w-[100px]">{a.region}</span>}
                 </div>
               </div>
             </div>
@@ -463,7 +464,7 @@ const EventsTab = ({ onFlyTo }) => {
           <option value="all">All sources</option>
           <option value="NASA FIRMS">🛰 FIRMS</option><option value="GDELT-GEO">GDELT</option><option value="ACLED">ACLED</option><option value="ReliefWeb">ReliefWeb</option>
         </HudSelect>
-        <span className="text-white/30 text-[11px] font-mono ml-auto">{items.length}</span>
+        <span className="text-hud-muted text-[11px] font-sans ml-auto">{items.length}</span>
       </div>
       <ErrorBanner msg={error} />
       {loading && <Loader />}
@@ -475,13 +476,13 @@ const EventsTab = ({ onFlyTo }) => {
             <div className="flex items-start gap-2">
               <span className="text-sm shrink-0">{TYPE_EMOJI[c.event_type] || '◆'}</span>
               <div className="flex-1 min-w-0">
-                <div className="text-white text-[11px] font-mono leading-snug truncate group-hover:text-orange-300 transition-colors">{c.title}</div>
+                <div className="text-white text-[11px] font-sans leading-snug truncate group-hover:text-orange-300 transition-colors">{c.title}</div>
                 <div className="flex gap-2 mt-1 items-center flex-wrap">
-                  {c.severity && <span className={`text-[10px] font-mono font-bold ${SEV_TXT[c.severity] || ''}`}>{c.severity.toUpperCase()}</span>}
-                  {c.frp != null && <span className="text-[10px] font-mono text-red-400">{c.frp.toFixed(1)} MW</span>}
-                  {c.zone && <span className="text-[10px] font-mono text-[#00e5ff]/60 truncate max-w-[80px]">{c.zone}</span>}
-                  <span className="text-[10px] font-mono text-white/20">{c.source}</span>
-                  <span className="text-[10px] font-mono text-white/25 ml-auto">{timeAgo(c.published_at)}</span>
+                  {c.severity && <span className={`text-[10px] font-sans font-bold ${SEV_TXT[c.severity] || ''}`}>{c.severity.toUpperCase()}</span>}
+                  {c.frp != null && <span className="text-[10px] font-sans text-red-400">{c.frp.toFixed(1)} MW</span>}
+                  {c.zone && <span className="text-[10px] font-sans text-[#00e5ff]/60 truncate max-w-[80px]">{c.zone}</span>}
+                  <span className="text-[10px] font-sans text-hud-muted">{c.source}</span>
+                  <span className="text-[10px] font-sans text-hud-muted ml-auto">{timeAgo(c.published_at)}</span>
                 </div>
               </div>
             </div>
@@ -517,7 +518,7 @@ const NewsTab = ({ onFlyTo }) => {
         <HudSelect value={hours} onChange={e => setHours(+e.target.value)}>
           <option value={24}>24h</option><option value={48}>48h</option><option value={168}>7d</option><option value={336}>14d</option>
         </HudSelect>
-        <span className="text-white/30 text-[11px] font-mono ml-auto">{items.length} articles</span>
+        <span className="text-hud-muted text-[11px] font-sans ml-auto">{items.length} articles</span>
       </div>
       <ErrorBanner msg={error} />
       {loading && <Loader />}
@@ -529,10 +530,10 @@ const NewsTab = ({ onFlyTo }) => {
             <div className="flex gap-2">
               {n.image_url && <img src={n.image_url} alt="" className="w-14 h-14 rounded object-cover shrink-0 opacity-70 group-hover:opacity-100 transition-opacity" loading="lazy" />}
               <div className="flex-1 min-w-0">
-                <div className="text-white text-[11px] font-mono leading-snug line-clamp-2 group-hover:text-[#00e5ff] transition-colors">{n.title}</div>
+                <div className="text-white text-[11px] font-sans leading-snug line-clamp-2 group-hover:text-[#00e5ff] transition-colors">{n.title}</div>
                 <div className="flex gap-2 mt-1 items-center">
-                  <span className="text-[10px] font-mono text-[#00e5ff]/60 truncate max-w-[100px]">{n.source}</span>
-                  <span className="text-[10px] font-mono text-white/25 ml-auto">{timeAgo(n.published_at)}</span>
+                  <span className="text-[10px] font-sans text-[#00e5ff]/60 truncate max-w-[100px]">{n.source}</span>
+                  <span className="text-[10px] font-sans text-hud-muted ml-auto">{timeAgo(n.published_at)}</span>
                 </div>
               </div>
             </div>
@@ -570,25 +571,25 @@ const IntelTab = () => {
       {insights.map((ins, i) => (
         <div key={i} className={`p-4 rounded-lg border ${THREAT_BG[ins.threat_level] || 'border-white/10 bg-black/20'}`}>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-mono font-bold" style={{ color: THREAT_CLR[ins.threat_level] || C.text }}>
+            <span className="text-xs font-sans font-bold" style={{ color: THREAT_CLR[ins.threat_level] || C.text }}>
               🤖 THREAT LEVEL: {ins.threat_level || '?'}
             </span>
-            <span className="text-[10px] font-mono text-white/30">{timeAgo(ins.analyzed_at)}{ins.model && ` · ${ins.model}`}</span>
+            <span className="text-[10px] font-sans text-hud-muted">{timeAgo(ins.analyzed_at)}{ins.model && ` · ${ins.model}`}</span>
           </div>
-          {ins.summary && <p className="text-[11px] font-mono text-white/70 leading-relaxed mb-3">{ins.summary}</p>}
+          {ins.summary && <p className="text-[11px] font-sans text-white/70 leading-relaxed mb-3">{ins.summary}</p>}
           {ins.hotspots?.length > 0 && (
             <div className="mb-2">
-              <span className="text-[10px] font-mono text-white/40 font-bold">HOTSPOTS:</span>
+              <span className="text-[10px] font-sans text-slate-400 font-bold">HOTSPOTS:</span>
               {ins.hotspots.map((h, j) => (
-                <div key={j} className="text-[11px] font-mono text-orange-300/70 ml-2 mt-0.5">📍 {h.location} — {h.reason}</div>
+                <div key={j} className="text-[11px] font-sans text-orange-300/70 ml-2 mt-0.5">📍 {h.location} — {h.reason}</div>
               ))}
             </div>
           )}
           {ins.recommendations?.length > 0 && (
             <div>
-              <span className="text-[10px] font-mono text-white/40 font-bold">WATCH:</span>
+              <span className="text-[10px] font-sans text-slate-400 font-bold">WATCH:</span>
               {ins.recommendations.map((r, j) => (
-                <div key={j} className="text-[11px] font-mono text-[#00e5ff]/60 ml-2 mt-0.5">▸ {r}</div>
+                <div key={j} className="text-[11px] font-sans text-[#00e5ff]/60 ml-2 mt-0.5">▸ {r}</div>
               ))}
             </div>
           )}
@@ -641,17 +642,17 @@ const TrailTab = ({ onShowTrail, viewer, pendingTrailId, onPendingConsumed }) =>
 
   return (
     <div className="space-y-3">
-      <div className="text-white/40 text-[11px] font-mono">Search by ICAO hex, callsign, or MMSI</div>
+      <div className="text-slate-400 text-[11px] font-sans">Search by ICAO hex, callsign, or MMSI</div>
       <div className="flex gap-1.5">
         <input type="text" value={entityId} onChange={e => setEntityId(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && search()}
           placeholder="e.g. ae0413, FORTE12, 211234567"
-          className="flex-1 bg-black/50 border border-white/10 rounded px-2.5 py-1.5 min-h-[32px] text-[11px] font-mono text-white placeholder:text-white/20 focus:border-[#00ff88] focus:outline-none transition-colors" />
+          className="flex-1 bg-black/50 border border-white/10 rounded px-2.5 py-1.5 min-h-[32px] text-[11px] font-sans text-white placeholder:text-hud-muted focus:border-[#00ff88] focus:outline-none transition-colors" />
         <HudSelect value={hours} onChange={e => setHours(+e.target.value)} className="shrink-0">
           <option value={6}>6h</option><option value={24}>24h</option><option value={48}>48h</option><option value={168}>7d</option><option value={336}>14d</option>
         </HudSelect>
         <button onClick={() => search()} disabled={loading || !entityId.trim()}
-          className="bg-[#00ff88]/10 border border-[#00ff88]/30 rounded px-3 py-1.5 min-h-[32px] text-[11px] font-mono text-[#00ff88] hover:bg-[#00ff88]/20 disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+          className="bg-[#00ff88]/10 border border-[#00ff88]/30 rounded px-3 py-1.5 min-h-[32px] text-[11px] font-sans text-[#00ff88] hover:bg-[#00ff88]/20 disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
           {loading ? '…' : '🔍'}
         </button>
       </div>
@@ -660,7 +661,7 @@ const TrailTab = ({ onShowTrail, viewer, pendingTrailId, onPendingConsumed }) =>
 
       {trail && trail.length > 0 && (
         <div className="space-y-3">
-          <div className="text-[#00ff88] text-[11px] font-mono font-bold">✓ {trail.length} positions — trail drawn on globe</div>
+          <div className="text-[#00ff88] text-[11px] font-sans font-bold">✓ {trail.length} positions — trail drawn on globe</div>
 
           {/* Altitude + Speed chart */}
           {trailChart.length > 2 && (
@@ -682,7 +683,7 @@ const TrailTab = ({ onShowTrail, viewer, pendingTrailId, onPendingConsumed }) =>
 
           {/* Position table */}
           <div className="rounded-lg border border-white/10 bg-black/20 overflow-hidden">
-            <div className="flex gap-1 text-[10px] font-mono text-white/30 px-2.5 py-1.5 border-b border-white/10 bg-black/30">
+            <div className="flex gap-1 text-[10px] font-sans text-hud-muted px-2.5 py-1.5 border-b border-white/10 bg-black/30">
               <span className="w-12">TIME</span>
               <span className="flex-1">POSITION</span>
               <span className="w-14 text-right">ALT</span>
@@ -691,18 +692,18 @@ const TrailTab = ({ onShowTrail, viewer, pendingTrailId, onPendingConsumed }) =>
             </div>
             <div className="max-h-[30vh] overflow-y-auto">
               {trail.slice(0, visibleCount).map((p, i) => (
-                <div key={i} className="flex gap-1 text-[10px] font-mono px-2.5 py-[3px] border-b border-white/5 hover:bg-white/3">
-                  <span className="text-white/40 w-12">{new Date(p.sampled_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })}Z</span>
+                <div key={i} className="flex gap-1 text-[10px] font-sans px-2.5 py-[3px] border-b border-white/5 hover:bg-white/3">
+                  <span className="text-slate-400 w-12">{new Date(p.sampled_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })}Z</span>
                   <span className="text-[#00ff88]/70 flex-1">{p.lat?.toFixed(3)}° {p.lon?.toFixed(3)}°</span>
                   <span className="text-[#ffb300]/60 w-14 text-right">{p.altitude != null ? `${Math.round(p.altitude)}m` : '—'}</span>
                   <span className="text-[#00e5ff]/60 w-12 text-right">{p.speed != null ? `${Math.round(p.speed)}kn` : '—'}</span>
-                  <span className="text-white/30 w-12 text-right">{p.heading != null ? `${Math.round(p.heading)}°` : '—'}</span>
+                  <span className="text-hud-muted w-12 text-right">{p.heading != null ? `${Math.round(p.heading)}°` : '—'}</span>
                 </div>
               ))}
             </div>
             {trail.length > visibleCount && (
               <button onClick={() => setVisibleCount(v => v + 200)}
-                className="w-full py-1.5 text-[11px] font-mono text-[#00ff88]/50 hover:text-[#00ff88] hover:bg-white/3 transition-colors border-t border-white/10">
+                className="w-full py-1.5 text-[11px] font-sans text-[#00ff88]/50 hover:text-[#00ff88] hover:bg-white/3 transition-colors border-t border-white/10">
                 Show more ({trail.length - visibleCount} remaining)
               </button>
             )}
@@ -719,6 +720,8 @@ const TrailTab = ({ onShowTrail, viewer, pendingTrailId, onPendingConsumed }) =>
 const HistoryPanel = ({ viewer, onFlyTo, isMobile = false, externalTrailId = null, liveCounts = null }) => {
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(true); // true = bottom-right widget, false = full modal
+  // Escape / focus trap while the full-screen dashboard is open (Escape minimises it)
+  const dialogRef = useDialog(() => setMinimized(true), { open: open && !minimized });
   const [tab, setTab] = useState('overview');
   const [hours, setHours] = useState(24);
   const [pendingTrailId, setPendingTrailId] = useState(null);
@@ -774,20 +777,22 @@ const HistoryPanel = ({ viewer, onFlyTo, isMobile = false, externalTrailId = nul
   if (!open) {
     return (
       <button onClick={() => { setOpen(true); setMinimized(false); }}
-        className="hud-btn text-xs px-3 py-2 min-h-[36px] font-bold bg-[rgba(5,8,16,0.82)] backdrop-blur-sm hover:bg-[rgba(5,8,16,0.95)] select-none"
-        title="Intelligence Dashboard">
-        <span className="pointer-events-none">📊 INTEL</span>
+        className="ui-chip"
+        title="Analytics dashboard — history, trends, trails"
+        aria-label="Analytics dashboard">
+        <span className="pointer-events-none" aria-hidden="true">📊</span>
+        <span className="pointer-events-none">Analytics</span>
       </button>
     );
   }
 
   const tabs = [
-    { id: 'overview', label: 'OVERVIEW', icon: '📊' },
-    { id: 'alerts',   label: 'ALERTS',   icon: '⚠' },
-    { id: 'events',   label: 'EVENTS',   icon: '⚔' },
-    { id: 'news',     label: 'NEWS',     icon: '📰' },
-    { id: 'intel',    label: 'AI INTEL', icon: '🤖' },
-    { id: 'trail',    label: 'TRAIL',    icon: '📍' },
+    { id: 'overview', label: 'Overview',   icon: '📊' },
+    { id: 'alerts',   label: 'Alerts',     icon: '⚠' },
+    { id: 'events',   label: 'Events',     icon: '⚔' },
+    { id: 'news',     label: 'News',       icon: '📰' },
+    { id: 'intel',    label: 'AI history', icon: '🤖' },
+    { id: 'trail',    label: 'Trail',      icon: '📍' },
   ];
 
   // ── Minimized state: bottom-right compact widget ──
@@ -796,7 +801,7 @@ const HistoryPanel = ({ viewer, onFlyTo, isMobile = false, externalTrailId = nul
       <div className="fixed z-[52] pointer-events-auto" style={{ bottom: isMobile ? 72 : 16, right: isMobile ? 8 : 16 }}>
         <div className="bg-[rgba(5,8,16,0.96)] border border-white/15 rounded-lg shadow-2xl backdrop-blur-lg" style={{ width: isMobile ? 'calc(100vw - 16px)' : 380 }}>
           <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
-            <span className="text-[11px] font-mono font-bold text-[#00ff88] tracking-wider">📊 INTEL DASHBOARD</span>
+            <span className="text-[12.5px] font-sans font-semibold text-slate-100">📊 Analytics</span>
             <div className="flex gap-1">
               <button onClick={() => setMinimized(false)}
                 className="w-6 h-6 flex items-center justify-center rounded hover:bg-white/10 text-white/50 hover:text-white text-xs transition-colors" title="Maximize">⬜</button>
@@ -807,8 +812,8 @@ const HistoryPanel = ({ viewer, onFlyTo, isMobile = false, externalTrailId = nul
           <div className="flex border-b border-white/10 overflow-x-auto scrollbar-none">
             {tabs.map(t => (
               <button key={t.id} onClick={() => setTab(t.id)}
-                className={`shrink-0 px-2.5 py-1.5 text-[10px] font-mono font-bold transition-all select-none whitespace-nowrap ${
-                  tab === t.id ? 'text-[#00ff88] border-b-2 border-[#00ff88] bg-[#00ff88]/5' : 'text-white/40 hover:text-white/60 border-b-2 border-transparent'}`}>
+                className={`shrink-0 px-2.5 py-1.5 text-[10px] font-sans font-bold transition-all select-none whitespace-nowrap ${
+                  tab === t.id ? 'text-[#00ff88] border-b-2 border-[#00ff88] bg-[#00ff88]/5' : 'text-slate-400 hover:text-white/60 border-b-2 border-transparent'}`}>
                 {t.icon} {t.label}
               </button>
             ))}
@@ -831,14 +836,15 @@ const HistoryPanel = ({ viewer, onFlyTo, isMobile = false, externalTrailId = nul
   const modal = (
     <div className="fixed inset-0 z-[60] flex items-center justify-center pointer-events-auto" style={{ background: 'rgba(0,0,0,0.6)' }}
       onClick={e => { if (e.target === e.currentTarget) setMinimized(true); }}>
-      <div className="bg-[rgba(5,8,16,0.98)] border border-white/15 rounded-xl shadow-2xl backdrop-blur-xl flex flex-col"
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Analytics dashboard" tabIndex={-1}
+        className="bg-[rgba(8,12,20,0.98)] border border-white/10 rounded-xl shadow-2xl backdrop-blur-xl flex flex-col outline-none"
         style={{ width: isMobile ? 'calc(100vw - 16px)' : 'min(96vw, 1280px)', height: isMobile ? 'calc(100vh - 32px)' : 'min(92vh, 900px)' }}
         onClick={e => e.stopPropagation()}>
 
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-mono font-bold text-[#00ff88] tracking-wider">📊 INTELLIGENCE DASHBOARD</span>
+            <span className="text-[15px] font-sans font-semibold text-slate-100">📊 Analytics dashboard</span>
             <HudSelect value={hours} onChange={e => setHours(+e.target.value)} className="ml-2">
               <option value={6}>6h</option><option value={12}>12h</option><option value={24}>24h</option><option value={48}>48h</option><option value={168}>7d</option><option value={336}>14d</option>
             </HudSelect>
@@ -855,8 +861,8 @@ const HistoryPanel = ({ viewer, onFlyTo, isMobile = false, externalTrailId = nul
         <div className="flex border-b border-white/10 px-2 shrink-0 overflow-x-auto scrollbar-none">
           {tabs.map(t => (
             <button key={t.id} onClick={() => setTab(t.id)}
-              className={`shrink-0 px-4 py-2.5 text-[11px] font-mono font-bold transition-all select-none whitespace-nowrap ${
-                tab === t.id ? 'text-[#00ff88] border-b-2 border-[#00ff88] bg-[#00ff88]/5' : 'text-white/40 hover:text-white/60 border-b-2 border-transparent hover:bg-white/3'}`}>
+              className={`shrink-0 px-4 py-2.5 text-[11px] font-sans font-bold transition-all select-none whitespace-nowrap ${
+                tab === t.id ? 'text-[#00ff88] border-b-2 border-[#00ff88] bg-[#00ff88]/5' : 'text-slate-400 hover:text-white/60 border-b-2 border-transparent hover:bg-white/3'}`}>
               {t.icon} {t.label}
             </button>
           ))}
@@ -874,8 +880,8 @@ const HistoryPanel = ({ viewer, onFlyTo, isMobile = false, externalTrailId = nul
 
         {/* Footer */}
         <div className="flex items-center justify-between px-4 py-2 border-t border-white/10 shrink-0">
-          <span className="text-[10px] font-mono text-white/20">LiveWar3D Intelligence · Data from Supabase PostgreSQL</span>
-          <span className="text-[10px] font-mono text-white/20">Window: {hours}h · {new Date().toISOString().slice(0, 16)}Z</span>
+          <span className="text-[11px] font-sans text-hud-muted">Positions kept 7 days · alerts, news and AI analyses 60 days</span>
+          <span className="text-[11px] font-sans text-hud-muted">Window: {hours} h · {new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC</span>
         </div>
       </div>
     </div>

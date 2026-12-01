@@ -87,7 +87,7 @@ const NotableFlights = ({ aircraft = [], onSelect, isMobile = false }) => {
       style={{ top: isMobile ? 52 : 80, width: isMobile ? 'calc(100vw - 24px)' : 380 }}>
       {toasts.map(t => (
         <div key={t.key}
-          className={`hud-panel pointer-events-auto border px-2 py-1.5 font-mono text-xs ${LEVEL_STYLE[t.level] || LEVEL_STYLE.medium}`}>
+          className={`hud-panel pointer-events-auto border px-2 py-1.5 font-sans text-xs ${LEVEL_STYLE[t.level] || LEVEL_STYLE.medium}`}>
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold tracking-wider text-[11px]">
               ✈ {t.summary ? `${t.summary.length} NOTABLE FLIGHTS AIRBORNE` : t.reason.toUpperCase()}

@@ -83,8 +83,8 @@ const CameraModal = ({ camera, onClose }) => {
           <span className="text-lg" style={{ color: '#00e5ff' }}>📷</span>
 
           <div className="flex-1 min-w-0">
-            <div className="font-mono font-bold text-sm text-white truncate">{camera.name}</div>
-            <div className="font-mono text-xs" style={{ color: zoneColor }}>
+            <div className="font-sans font-bold text-sm text-white truncate">{camera.name}</div>
+            <div className="font-sans text-xs" style={{ color: zoneColor }}>
               {zoneLabel} · {camera.location}
             </div>
           </div>
@@ -92,7 +92,7 @@ const CameraModal = ({ camera, onClose }) => {
           {/* Live badge */}
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-            <span className="text-red-400 font-mono font-bold text-xs tracking-wider">LIVE</span>
+            <span className="text-red-400 font-sans font-bold text-xs tracking-wider">LIVE</span>
           </div>
 
           {/* Close */}
@@ -109,7 +109,7 @@ const CameraModal = ({ camera, onClose }) => {
             imgError ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
                 <span className="text-4xl">📡</span>
-                <p className="text-hud-text font-mono text-sm text-center px-4">
+                <p className="text-hud-text font-sans text-sm text-center px-4">
                   Feed temporarily unavailable<br />
                   <span className="text-hud-text/40 text-xs">Stream may be offline or geo-restricted</span>
                 </p>
@@ -137,14 +137,14 @@ const CameraModal = ({ camera, onClose }) => {
 
         {/* ── Footer ─────────────────────────────────────────────────────── */}
         <div
-          className="flex items-center justify-between px-4 py-2 text-xs font-mono"
+          className="flex items-center justify-between px-4 py-2 text-xs font-sans"
           style={{ borderTop: `1px solid ${zoneColor}22`, background: 'rgba(0,0,0,0.3)' }}
         >
           <div className="text-hud-text/60">
             {camera.lat.toFixed(4)}°N {camera.lon.toFixed(4)}°E
             {isImage && <span className="ml-2 text-hud-green">↻ 5s refresh</span>}
           </div>
-          <div className="font-mono text-xs" style={{ color: zoneColor }}>
+          <div className="font-sans text-xs" style={{ color: zoneColor }}>
             {zoneLabel}
           </div>
         </div>

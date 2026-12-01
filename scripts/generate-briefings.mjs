@@ -305,6 +305,15 @@ const FOOTER = `<footer>
   <p style="margin-top:8px"><a href="/conflicts/ukraine-russia.html">Ukraine</a><a href="/conflicts/israel-gaza.html">Israel–Gaza</a><a href="/conflicts/red-sea.html">Red Sea</a><a href="/conflicts/taiwan-strait.html">Taiwan</a><a href="/conflicts/korean-dmz.html">Korea</a><a href="/conflicts/south-china-sea.html">South China Sea</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></p>
 </footer>`;
 
+// Monetag In-Page Push (same zone as the app's free tier). Static pages carry no
+// WebGL, so the mobile render-crash concern that keeps Popunder out of the app
+// does not apply here. Override with MONETAG_ZONE / MONETAG_SRC; MONETAG_ZONE=off removes it.
+const AD_ZONE = process.env.MONETAG_ZONE ?? '11485282';
+const AD_SRC = process.env.MONETAG_SRC || 'https://nap5k.com/tag.min.js';
+const AD_TAG = AD_ZONE && AD_ZONE !== 'off'
+  ? `<script src="${AD_SRC}" data-zone="${AD_ZONE}" data-cfasync="false" async></script>`
+  : '';
+
 function pageShell({ title, description, canonical, jsonLd, body }) {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -328,6 +337,7 @@ ${JSON.stringify(jsonLd, null, 2).replace(/</g, '\\u003c')}
   <style>
 ${PAGE_CSS}
   </style>
+  ${AD_TAG}
 </head>
 <body>
 ${HEADER}
@@ -425,6 +435,7 @@ ${zoneBlock({ ...zone, name: `Latest situation — ${fmtDate(DATE)}` }, zd, brie
     out = out.replace('<main>', () => `<main>\n${block}\n`);
   }
   if (!out.includes('.live-brief{')) out = out.replace('</style>', () => `    ${BRIEF_CSS}\n  </style>`);
+  if (AD_TAG && !out.includes(`data-zone="${AD_ZONE}"`)) out = out.replace('</head>', () => `  ${AD_TAG}\n</head>`);
   out = out.replace(/"dateModified":\s*"[^"]*"/, `"dateModified": "${DATE}"`);
   out = out.replace(/<span>Updated:[^<]*<\/span>/, `<span>Updated: ${esc(fmtDate(DATE))}</span>`);
   // The old pages still carry dead Ezoic/AdSense placeholder comments

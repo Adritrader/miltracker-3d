@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import * as Cesium from 'cesium';
 import { timeAgo } from '../utils/geoUtils.js';
+import SitrepReport from './SitrepReport.jsx';
 
 const SEVERITY_CONFIG = {
   critical: { label: 'Critical', dot: '#f87171' },
@@ -82,128 +83,7 @@ const AlertItem = ({ alert, onFlyTo }) => {
   );
 };
 
-// ── Local SITREP generator — builds a military ops brief from alert data ──────
-function generateSitrep(alerts) {
-  const now = new Date();
-  const counts = { critical: 0, high: 0, medium: 0, low: 0 };
-  const regions = {};
-  const types   = {};
-
-  for (const a of alerts) {
-    counts[a.severity] = (counts[a.severity] || 0) + 1;
-    const src = a.source || 'Unknown';
-    regions[src] = (regions[src] || 0) + 1;
-    const t = (() => {
-      const title = (a.title || '').toLowerCase();
-      if (/missile|ballistic|rocket/.test(title))  return 'Missile Activity';
-      if (/airstrike|air strike|bomb/.test(title)) return 'Air Strikes';
-      if (/naval|warship|fleet/.test(title))       return 'Naval Ops';
-      if (/drone|uav|uas/.test(title))             return 'Drone Ops';
-      if (/troops|ground|infantry/.test(title))    return 'Ground Forces';
-      if (/nuclear|cbrn/.test(title))              return 'CBRN Threat';
-      if (/cyber|hack/.test(title))                return 'Cyber Ops';
-      return 'General Conflict';
-    })();
-    types[t] = (types[t] || 0) + 1;
-  }
-
-  const threatLevel =
-    counts.critical >= 3 ? 'CRITICAL — Immediate escalation risk' :
-    counts.critical >= 1 ? 'HIGH — Active conflict situations' :
-    counts.high >= 3     ? 'ELEVATED — Multiple hostile incidents' :
-                           'MODERATE — Routine surveillance posture';
-
-  const topTypes    = Object.entries(types).sort((a,b) => b[1]-a[1]).slice(0,4);
-  const topRegions  = Object.entries(regions).sort((a,b) => b[1]-a[1]).slice(0,4);
-
-  return { threatLevel, counts, topTypes, topRegions, total: alerts.length, asOf: now };
-}
-
-const SitrepView = ({ alerts, aiInsight }) => {
-  const s = generateSitrep(alerts);
-  const isCrit = s.counts.critical > 0;
-  return (
-    <div className="space-y-3 text-xs font-mono">
-      {/* Header */}
-      <div className="border border-hud-border/50 rounded p-2 bg-black/30">
-        <div className="hud-label mb-0.5">SITUATION REPORT</div>
-        <div className="text-hud-text text-[11px]">
-          {s.asOf.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric', timeZone: 'UTC' })}&nbsp;
-          {s.asOf.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit', timeZone: 'UTC' })} UTC
-        </div>
-      </div>
-
-      {/* Threat level */}
-      <div className={`p-2 rounded border ${isCrit ? 'border-red-600/60 bg-red-950/40' : 'border-hud-amber/40 bg-yellow-950/20'}`}>
-        <div className="hud-label mb-0.5">OVERALL THREAT LEVEL</div>
-        <div className={`font-bold ${isCrit ? 'text-red-400' : 'text-hud-amber'}`}>{s.threatLevel}</div>
-      </div>
-
-      {/* Alert counts */}
-      <div>
-        <div className="hud-label mb-1">INCIDENTS BY SEVERITY</div>
-        <div className="grid grid-cols-2 gap-1">
-          {[['CRITICAL', s.counts.critical,'text-red-400'],
-            ['HIGH',     s.counts.high,    'text-orange-400'],
-            ['MEDIUM',   s.counts.medium,  'text-yellow-400'],
-            ['LOW',      s.counts.low,     'text-green-400']
-          ].map(([label, count, cls]) => (
-            <div key={label} className="flex justify-between border border-hud-border/30 rounded px-2 py-1">
-              <span className={`${cls} font-bold`}>{label}</span>
-              <span className="text-white">{count || 0}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Incident types */}
-      {s.topTypes.length > 0 && (
-        <div>
-          <div className="hud-label mb-1">INCIDENT TYPES</div>
-          {s.topTypes.map(([type, cnt]) => (
-            <div key={type} className="flex justify-between text-hud-text py-0.5 border-b border-hud-border/20">
-              <span className="text-hud-blue">&#x25B6; {type}</span>
-              <span className="text-white font-bold">{cnt}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Sources */}
-      {s.topRegions.length > 0 && (
-        <div>
-          <div className="hud-label mb-1">TOP SOURCES</div>
-          {s.topRegions.map(([src, cnt]) => (
-            <div key={src} className="flex justify-between text-hud-text py-0.5 border-b border-hud-border/20">
-              <span className="text-hud-green truncate max-w-[160px]">{src}</span>
-              <span className="text-white font-bold">{cnt}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Latest critical headlines */}
-      {s.counts.critical > 0 && (
-        <div>
-          <div className="hud-label mb-1">LATEST CRITICAL EVENTS</div>
-          {alerts.filter(a => a.severity === 'critical').slice(0,4).map((a) => (
-            <div key={a.id} className="text-red-300 py-0.5 border-b border-red-900/30 text-[11px] leading-snug">
-              &#x25A0; {a.title}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* AI assessment if available — removed (AI integration not active) */}
-
-      <div className="text-hud-text text-[11px] text-right">
-        {s.total} total events tracked
-      </div>
-    </div>
-  );
-};
-
-const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEnabled = null, viewer, onFlyTo, isMobile = false, onOpenChange, onHeightChange, isPro = false, onOpenPricing }) => {
+const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEnabled = null, viewer, onFlyTo, isMobile = false, onOpenChange, onHeightChange, isPro = false, onOpenPricing, aircraft = [], ships = [], dangerZones = [] }) => {
   const [open, setOpen] = useState(!isMobile);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const panelRef = useRef(null);
@@ -356,33 +236,37 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
         {tab === 'hotspots' && (
           hotspots.length > 0
             ? hotspots.map((h, i) => (
-                <div
+                <button
                   key={i}
-                  className="border border-hud-border/40 rounded p-2 mb-1.5 cursor-pointer hover:border-hud-green/60 transition-colors"
+                  type="button"
+                  className="w-full text-left rounded-lg border border-white/[0.06] bg-white/[0.025] hover:bg-white/[0.045] px-2.5 py-2 mb-1.5 transition-colors font-sans"
                   onClick={() => flyToAlert({ lat: h.lat, lon: h.lon })}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-hud-amber text-[11px] font-mono font-bold uppercase">{h.label}</span>
-                    <span className="text-white text-[11px] font-mono font-bold">{h.total} events</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-slate-100 truncate">{h.label}</span>
+                    <span className="text-[11.5px] text-slate-400 shrink-0"><span className="text-slate-100 font-semibold">{h.total}</span> events</span>
                   </div>
-                  <div className="flex gap-2 mt-1 flex-wrap">
-                    {h.aircraft > 0 && <span className="text-hud-blue text-[10px] font-mono">▲ {h.aircraft} aircraft</span>}
-                    {h.ships > 0 && <span className="text-hud-blue text-[10px] font-mono">▬ {h.ships} ships</span>}
-                    {h.news > 0 && <span className="text-hud-amber text-[10px] font-mono">■ {h.news} news</span>}
-                    {h.firms > 0 && <span className="text-red-400 text-[10px] font-mono">● {h.firms} thermal</span>}
+                  <div className="flex gap-x-3 gap-y-0.5 mt-1 flex-wrap text-[11.5px]">
+                    {h.aircraft > 0 && <span className="text-sky-300">{h.aircraft} aircraft</span>}
+                    {h.ships > 0 && <span className="text-sky-300">{h.ships} ships</span>}
+                    {h.news > 0 && <span className="text-hud-amber">{h.news} news</span>}
+                    {h.firms > 0 && <span className="text-red-400">{h.firms} fires</span>}
+                    <span className="ml-auto text-hud-muted">Show on map</span>
                   </div>
-                  <div className="text-hud-text text-[10px] mt-0.5">
-                    ⊕ Click to fly to zone
-                  </div>
-                </div>
+                </button>
               ))
-            : <div className="text-hud-text text-[11px] text-center py-4">Computing hotspots…</div>
+            : <div className="font-sans text-[12px] text-hud-muted text-center py-4">Computing hotspots…</div>
         )}
 
         {tab === 'sitrep' && (
-          alerts.length > 0
-            ? <SitrepView alerts={alerts} />
-            : <div className="text-hud-text text-[11px] text-center py-4">Waiting for alert data…</div>
+          <SitrepReport
+            alerts={alerts}
+            aircraft={aircraft}
+            ships={ships}
+            dangerZones={dangerZones}
+            aiInsight={aiInsight}
+            onFlyTo={flyToAlert}
+          />
         )}
       </div>
     </>

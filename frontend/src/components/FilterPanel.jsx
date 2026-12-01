@@ -422,7 +422,7 @@ const ALLIANCES = [
 const SELECT_CLS = `w-full bg-[#0a0f18] border border-white/[0.08] text-slate-200 font-sans text-[12px]
                     px-2 py-1.5 rounded-md outline-none focus:border-hud-green/60 cursor-pointer`;
 
-const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, isPro = false, authUser = null, onOpenPricing, onLoginClick }) => {
+const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, isPro = false, authUser = null, onOpenPricing, onLoginClick, proTools = null }) => {
   const filtersActive = filters.alliance !== 'ALL' || (isPro && (filters.country !== 'ALL' || (filters.missionType || 'ALL') !== 'ALL'));
   const proOnly = (fn) => (v) => { if (!isPro) { onOpenPricing?.(); return; } fn(v); };
   return (
@@ -511,6 +511,12 @@ const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, isPro = false, 
         </div>
       </Section>
 
+      {proTools && (
+        <Section id="watch" title="Watch zones" defaultOpen={!isPro} aside={isPro ? null : 'Pro'}>
+          {proTools}
+        </Section>
+      )}
+
       {!isPro && (
         <div className="border-t border-white/[0.06] px-3 py-2.5">
           <button
@@ -551,7 +557,7 @@ const FilterPanel = ({
   connected, lastUpdate, aircraftSource = 'loading',
   spaceView = false, onSpaceViewChange,
   isMobile = false, onSearchOpen, onLoginClick,
-  isPro = false, authUser = null, onOpenPricing,
+  isPro = false, authUser = null, onOpenPricing, proTools = null,
 }) => {
   const set = (key, value) => onFilterChange({ ...filters, [key]: value });
   const regionActivity = useRegionActivity();
@@ -565,7 +571,7 @@ const FilterPanel = ({
   useEffect(() => { if (!isMobile) setDrawerOpen(false); }, [isMobile]);
 
   const statusProps = { aircraftCount, shipCount, liveShipCount, newsCount, conflictCount, alertCount, lastUpdate, aircraftSource, regionActivity, isPro, onOpenPricing };
-  const bodyProps = { filters, set, spaceView, onSpaceViewChange, isPro, authUser, onOpenPricing, onLoginClick };
+  const bodyProps = { filters, set, spaceView, onSpaceViewChange, isPro, authUser, onOpenPricing, onLoginClick, proTools };
 
   const LiveBadge = () => (
     <span className={`flex items-center gap-1.5 font-sans text-[11px] font-semibold ${connected ? 'text-hud-green' : 'text-red-400'}`}>

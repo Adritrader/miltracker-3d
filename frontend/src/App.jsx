@@ -13,6 +13,7 @@ import NewsLayer from './components/NewsLayer.jsx';
 import ConflictLayer from './components/ConflictLayer.jsx';
 import MilitaryBasesLayer from './components/MilitaryBasesLayer.jsx';
 import NotableFlights from './components/NotableFlights.jsx';
+import { useWatchZones, WatchZonesSection, WatchToasts } from './components/WatchZones.jsx';
 import { BACKEND } from './utils/config.js';
 import EntityPopup from './components/EntityPopup.jsx';
 import FilterPanel from './components/FilterPanel.jsx';
@@ -368,6 +369,17 @@ function App() {
     }
   }, []);
 
+  // Pro: watch zones run on the live (unfiltered) aircraft list
+  const watch = useWatchZones({ aircraft, dangerZones, isPro });
+  const handleWatchSelect = useCallback((e) => {
+    const ac = aircraft.find(a => (a.icao24 || a.id) === e.id);
+    if (ac) { handleNotableSelect(ac); return; }
+    const v = viewerRef.current;
+    if (v && !v.isDestroyed() && e.lat != null) {
+      v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(e.lon, e.lat, 600_000), duration: 2 });
+    }
+  }, [aircraft, handleNotableSelect]);
+
   const handleFlyToAlert = useCallback(() => {
     // Camera fly-to already handled by AlertPanel — no modal needed
   }, []);
@@ -603,6 +615,18 @@ function App() {
           isPro={isPro}
           authUser={authUser}
           onOpenPricing={handleOpenPricing}
+          proTools={(
+            <WatchZonesSection
+              watch={watch}
+              dangerZones={dangerZones}
+              isPro={isPro}
+              onOpenPricing={handleOpenPricing}
+              viewer={viewer}
+              aircraft={filteredAircraft}
+              ships={filteredShips}
+              onFlyTo={handleWatchSelect}
+            />
+          )}
         />
       </div>
 
@@ -625,6 +649,9 @@ function App() {
           onHeightChange={setAlertPanelHeight}
           isPro={isPro}
           onOpenPricing={handleOpenPricing}
+          aircraft={filteredAircraft}
+          ships={filteredShips}
+          dangerZones={dangerZones}
         />
       </div>
 
@@ -705,6 +732,9 @@ function App() {
 
       {/* Toasts for rare airborne aircraft (bombers, emergency squawks…) */}
       <NotableFlights aircraft={filteredAircraft} onSelect={handleNotableSelect} isMobile={isMobile} />
+
+      {/* Pro watch-zone alerts */}
+      <WatchToasts toasts={watch.toasts} onSelect={handleWatchSelect} onDismiss={watch.dismissToast} isMobile={isMobile} />
 
       {/* Bottom-right: Entity detail popup */}
       <EntityPopup

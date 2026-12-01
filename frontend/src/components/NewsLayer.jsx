@@ -1,23 +1,23 @@
 ﻿/**
- * NewsLayer â€“ renders geolocated news events as pins on the globe.
+ * NewsLayer – renders geolocated news events as pins on the globe.
  *
  * Clustering is ZOOM-AWARE:
- *  - Camera far away  â†’ large grid cells, many items bundled
- *  - Camera zooming in â†’ cells shrink, clusters split apart
- *  - Camera very close â†’ no clustering, every item shown individually
+ *  - Camera far away  → large grid cells, many items bundled
+ *  - Camera zooming in → cells shrink, clusters split apart
+ *  - Camera very close → no clustering, every item shown individually
  *
- * Altitude â†’ clusterDeg mapping (quantised to avoid re-renders on tiny moves):
- *   > 15 000 km  â†’ 15Â°
- *   > 8 000 km   â†’  8Â°
- *   > 4 000 km   â†’  4Â°
- *   > 2 000 km   â†’  2Â°
- *   > 1 000 km   â†’  1Â°
- *   >   500 km   â†’  0.5Â°
- *   >   200 km   â†’  0.25Â°
- *   â‰¤   200 km   â†’  0   (no clustering â€“ individual pins)
+ * Altitude → clusterDeg mapping (quantised to avoid re-renders on tiny moves):
+ *   > 15 000 km  → 15Â°
+ *   > 8 000 km   →  8Â°
+ *   > 4 000 km   →  4Â°
+ *   > 2 000 km   →  2Â°
+ *   > 1 000 km   →  1Â°
+ *   >   500 km   →  0.5Â°
+ *   >   200 km   →  0.25Â°
+ *   ≤   200 km   →  0   (no clustering – individual pins)
  *
- * Click a single pin  â†’ onSelect(item)
- * Click a cluster pin â†’ onClusterSelect([item, item, â€¦])
+ * Click a single pin  → onSelect(item)
+ * Click a cluster pin → onClusterSelect([item, item, â€¦])
  */
 
 import { useEffect, useRef, useCallback } from 'react';
@@ -25,7 +25,7 @@ import * as Cesium from 'cesium';
 import { NEWS_SVG } from '../utils/icons.js';
 import { geocodeNewsItem } from './newsGeocoder.js';
 
-// â”€â”€ Pin color by category â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Pin color by category ─────────────────────────────────────────────────────
 function getNewsColor(item) {
   const text = (item.title || '').toLowerCase();
   if (/explosion|blast|strike|bomb|attack|missile|kill|dead/.test(text)) return '#ff3b3b';
@@ -35,7 +35,7 @@ function getNewsColor(item) {
   return '#00ff88';
 }
 
-// â”€â”€ Cluster SVG icon â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Cluster SVG icon ──────────────────────────────────────────────────────────
 function clusterIcon(count, color) {
   const fontSize = count > 99 ? 10 : count > 9 ? 12 : 14;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 46 46">
@@ -63,8 +63,8 @@ function getCachedClusterIcon(count, color) {
   for (const c of COUNTS) for (const col of COLORS) getCachedClusterIcon(c, col);
 })();
 
-// â”€â”€ Grid-based clustering â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// clusterDeg = 0 â†’ no clustering (individual pins)
+// ── Grid-based clustering ─────────────────────────────────────────────────────
+// clusterDeg = 0 → no clustering (individual pins)
 function clusterNews(items, clusterDeg) {
   if (clusterDeg <= 0) {
     return items.map(item => ({
@@ -100,7 +100,7 @@ function clusterNews(items, clusterDeg) {
   });
 }
 
-// â”€â”€ Camera altitude â†’ cluster degree (quantised buckets) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Camera altitude → cluster degree (quantised buckets) ─────────────────────
 // Fewer buckets = fewer unnecessary re-renders while still feeling responsive.
 const ALT_BUCKETS = [
   { minAlt: 15e6, deg: 15   },   // > 15 000 km  (full-globe view)
@@ -110,7 +110,7 @@ const ALT_BUCKETS = [
   { minAlt:  1e6, deg:  1   },   // > 1 000 km
   { minAlt: 5e5,  deg:  0.5 },   // > 500 km
   { minAlt: 2e5,  deg:  0.25},   // > 200 km
-  { minAlt:    0, deg:  0   },   // â‰¤ 200 km  â†’ individual pins
+  { minAlt:    0, deg:  0   },   // ≤ 200 km  → individual pins
 ];
 
 function altToClusterDeg(altMetres) {
@@ -126,7 +126,7 @@ function getCameraAlt(viewer) {
   } catch { return 8e6; }
 }
 
-// â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Component ─────────────────────────────────────────────────────────────────
 const NewsLayer = ({ viewer, news, visible, onSelect, onClusterSelect, isMobile = false }) => {
   const entityMapRef  = useRef(new Map());
   const dsRef         = useRef(null);
@@ -155,7 +155,7 @@ const NewsLayer = ({ viewer, news, visible, onSelect, onClusterSelect, isMobile 
     };
   }, [viewer]);
 
-  // â”€â”€ Build / rebuild all news entities for a given clusterDeg â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Build / rebuild all news entities for a given clusterDeg ─────────────
   const buildEntities = useCallback((deg) => {
     if (!viewer) return;
     const ds = getDS();
@@ -220,10 +220,10 @@ const NewsLayer = ({ viewer, news, visible, onSelect, onClusterSelect, isMobile 
     }
   }, [viewer, news, visible, getDS, isMobile]);
 
-  // â”€â”€ Visibility toggle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Visibility toggle ─────────────────────────────────────────────────────
   // §0.1: Separate visibility effect removed — buildEntities already
   // handles visibility by clearing entities when !visible (no race possible).
-  // â”€â”€ Rebuild when news data or viewer changes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Rebuild when news data or viewer changes ──────────────────────────────
   useEffect(() => {
     if (!viewer) return;
     const deg = altToClusterDeg(getCameraAlt(viewer));
@@ -231,13 +231,13 @@ const NewsLayer = ({ viewer, news, visible, onSelect, onClusterSelect, isMobile 
     buildEntities(deg);
   }, [viewer, news, buildEntities]);
 
-  // â”€â”€ Camera moveEnd â†’ re-cluster only when bucket changes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Camera moveEnd → re-cluster only when bucket changes ─────────────────
   useEffect(() => {
     if (!viewer || viewer.isDestroyed()) return;
 
     const onMoveEnd = () => {
       const newDeg = altToClusterDeg(getCameraAlt(viewer));
-      if (newDeg === clusterDegRef.current) return; // same bucket â€” skip
+      if (newDeg === clusterDegRef.current) return; // same bucket — skip
       clusterDegRef.current = newDeg;
       buildEntities(newDeg);
     };

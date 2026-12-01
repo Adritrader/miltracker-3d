@@ -67,7 +67,10 @@ export function useSubscription(authUser) {
   }, [authUser, fetchProfile]);
 
   const plan  = profile?.plan || 'free';
-  const isPro = isAdmin ||
+  // Dev server only (`vite`): localStorage lw3d_dev_pro=1 previews the Pro UI.
+  // import.meta.env.DEV is false in production builds, so this is removed there.
+  const devPro = import.meta.env.DEV && (() => { try { return localStorage.getItem('lw3d_dev_pro') === '1'; } catch { return false; } })();
+  const isPro = devPro || isAdmin ||
     (plan === 'pro' && ['active', 'trialing', 'past_due'].includes(profile?.subscription_status || ''));
 
   return { profile, plan, isPro, isAdmin, loading, refresh: () => fetchProfile(authUser) };
