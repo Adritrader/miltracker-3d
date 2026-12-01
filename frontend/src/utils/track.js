@@ -17,7 +17,7 @@ export function track(name, params = {}) {
 
 // Plan chosen before the redirect to Stripe, read back on return for `purchase`
 const CHECKOUT_KEY = 'lw3d_checkout';
-export const PLAN_VALUES = { monthly: 9.99, annual: 79.92 };
+export const PLAN_VALUES = { monthly: 9.99, annual: 79.99 };   // the Stripe prices
 
 export function rememberCheckout(plan) {
   try { sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify({ plan, ts: Date.now() })); } catch { /* storage blocked */ }

@@ -281,6 +281,13 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 - El plan gratuito ya da lo principal; el valor del Pro (historial, analíticas, IA) depende de la base de datos que ahora no existe.
 - Primer contacto: overlay de carga, cookies y anuncio a los 3 s.
 
+### Clientes que pagaban sin Pro (2026-12-01)
+
+- [x] 🔴 **Clientes de pago podían verse como gratuitos.** El plan solo se guarda en `profiles` vía el webhook de Stripe: mientras la tabla no existía en producción (hasta hoy) los webhooks fallaron, y quien se registró en el proyecto de Supabase anterior no tiene cuenta en el nuevo. Con la comprobación de Pro en el servidor, esos clientes perdían el acceso. Ahora Stripe es la fuente de verdad cuando falta el perfil: al iniciar sesión (y en cualquier petición Pro, como mucho cada 10 min) el servidor busca una suscripción pagada con el **email verificado** del usuario, restaura el perfil y re-enlaza la suscripción a la cuenta nueva para que los próximos webhooks (renovación, baja) lleguen bien ([access.js](backend/services/access.js)). El checkout ya no abre una segunda suscripción a quien ya paga (409 `ALREADY_SUBSCRIBED`).
+- [x] 🟠 Informe de administración: suscripciones pagadas frente a cuentas (con Pro / sin Pro / sin cuenta) en el panel de cuenta del admin (`GET /api/admin/subscribers`).
+- [x] 🟢 El modal de precios decía "Billed $79.92/year" y Stripe cobra 79,99 $; GA4 también recibía 79,92.
+- [ ] 🔴👤 Abrir el informe con la cuenta admin; a quien salga **sin cuenta**, escribirle para que se registre de nuevo con el mismo email (Pro se restaura solo al entrar). Comprobar en Supabase → Authentication que **"Confirm email" está activado** (la restauración por email depende de ello).
+
 ### Propuestas (por impacto/esfuerzo)
 
 - [ ] 🔴👤 **Arreglar el embudo** (§0) y hacer una compra de prueba en modo test de Stripe de principio a fin.
@@ -299,7 +306,7 @@ Comprobado en vivo el 2026-12-01 (176 aviones, 142 barcos, 100 noticias, 79 aler
 ## 8. Cómo comprobar los cambios
 
 ```bash
-cd backend && npm test                                   # 40 tests
+cd backend && npm test                                   # 41 tests
 cd frontend && npm run lint                              # ESLint (0 errores, 0 avisos)
 cd frontend && npm run build                             # compila (falla si la clave de Supabase es secreta)
 node scripts/generate-briefings.mjs --dry-run            # briefing con Ollama, sin escribir

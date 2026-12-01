@@ -3,7 +3,7 @@
  *
  * Plans (set price IDs in backend/.env):
  *   STRIPE_PRICE_MONTHLY   — e.g. price_xxx  (~$9.99/mo)
- *   STRIPE_PRICE_ANNUAL    — e.g. price_yyy  (~$95.88/yr)
+ *   STRIPE_PRICE_ANNUAL    — e.g. price_yyy  ($79.99/yr)
  *   STRIPE_WEBHOOK_SECRET  — whsec_xxx from Stripe Dashboard
  */
 
@@ -115,4 +115,63 @@ export function planFromSubscription(sub) {
   const plan = isPaid ? 'pro' : 'free';
 
   return { plan, subscription_status: status, plan_expires_at: periodEnd, stripe_price_id: priceId };
+}
+
+// ── Stripe as the source of truth when the profile row is missing ───────────
+// The plan normally reaches Supabase through the webhook. Webhooks that failed
+// (e.g. while the profiles table did not exist) or customers who signed up in a
+// previous Supabase project leave paying users without a Pro profile. These
+// helpers find their subscription by email so access.js can restore it.
+
+const PAID_STATUSES = ['active', 'trialing', 'past_due'];
+
+/** Newest paid subscription of any Stripe customer with this email, or null. */
+export async function findPaidSubscriptionByEmail(email) {
+  if (!stripe || !email) return null;
+  // Stripe's email filter is case-sensitive
+  const emails = [...new Set([String(email).trim(), String(email).trim().toLowerCase()])];
+  let best = null;
+  for (const e of emails) {
+    const { data: customers } = await stripe.customers.list({ email: e, limit: 10 });
+    for (const c of customers) {
+      const { data: subs } = await stripe.subscriptions.list({ customer: c.id, status: 'all', limit: 10 });
+      for (const s of subs) {
+        if (PAID_STATUSES.includes(s.status) && (!best || s.created > best.created)) best = s;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Point a subscription (and its customer) at this Supabase user, so the next
+ * webhooks (renewal, cancellation) update the right profile.
+ */
+export async function linkSubscriptionToUser(sub, userId) {
+  if (!stripe || !sub || !userId) return;
+  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
+  await stripe.subscriptions.update(sub.id, { metadata: { supabase_user_id: userId } });
+  if (customerId) await stripe.customers.update(customerId, { metadata: { supabase_user_id: userId } });
+}
+
+/** Every paid subscription with its customer email (admin report). */
+export async function listPaidSubscriptions() {
+  if (!stripe) return [];
+  const out = [];
+  for await (const s of stripe.subscriptions.list({ status: 'all', limit: 100, expand: ['data.customer'] })) {
+    if (!PAID_STATUSES.includes(s.status)) continue;
+    const item = s.items?.data?.[0];
+    out.push({
+      subscriptionId: s.id,
+      status: s.status,
+      email: s.customer?.email || null,
+      interval: item?.price?.recurring?.interval || null,
+      amount: item?.price?.unit_amount != null ? item.price.unit_amount / 100 : null,
+      currency: item?.price?.currency || null,
+      periodEnd: planFromSubscription(s).plan_expires_at,
+      cancelAtPeriodEnd: !!s.cancel_at_period_end,
+      linkedUserId: s.metadata?.supabase_user_id || null,
+    });
+  }
+  return out;
 }

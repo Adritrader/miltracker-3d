@@ -42,9 +42,10 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState('');
 
+  // Must match the Stripe prices (monthly 9.99, annual 79.99 — checked 2026-12-01)
   const monthlyPrice   = 9.99;
-  const annualMonthly  = 6.66;
-  const annualTotal    = (annualMonthly * 12).toFixed(2);
+  const annualTotal    = PLAN_VALUES.annual.toFixed(2);
+  const annualMonthly  = +(PLAN_VALUES.annual / 12).toFixed(2);
   const saving         = Math.round((1 - annualMonthly / monthlyPrice) * 100);
   const price          = annual ? annualMonthly : monthlyPrice;
 
@@ -80,6 +81,13 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
         body: JSON.stringify({ priceId }),
       });
       const data = await res.json();
+      // Already paying (e.g. an older account with the same email): the server has
+      // restored Pro, so reload instead of opening a second subscription
+      if (res.status === 409 && data.code === 'ALREADY_SUBSCRIBED') {
+        setError('Your Pro subscription is already active — reloading…');
+        setTimeout(() => window.location.reload(), 1500);
+        return;
+      }
       if (!res.ok) throw new Error(data.error || 'Checkout failed');
       window.location.href = data.url;
     } catch (err) {

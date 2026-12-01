@@ -12,15 +12,18 @@
  * requests does not hit Supabase a dozen times.
  */
 
-import { supabaseClient, getProfile, isEnabled as supabaseEnabled } from './supabaseStore.js';
+import { supabaseClient, getProfile, upsertProfile, isEnabled as supabaseEnabled } from './supabaseStore.js';
+import { isStripeEnabled, findPaidSubscriptionByEmail, linkSubscriptionToUser, planFromSubscription } from './stripeService.js';
 
 const TOKEN_TTL_MS = 5 * 60_000;
 const PLAN_TTL_MS = 60_000;
+const STRIPE_RECHECK_MS = 10 * 60_000;   // a free user is looked up in Stripe at most every 10 min
 const MAX_ENTRIES = 5000;
 const ACTIVE_STATUSES = new Set(['active', 'trialing', 'past_due']);
 
 const tokenCache = new Map(); // token → { user, at }
 const planCache = new Map();  // userId → { isPro, at }
+const stripeChecked = new Map(); // userId → { at }
 
 function remember(map, key, value) {
   if (map.size >= MAX_ENTRIES) map.delete(map.keys().next().value);
@@ -42,6 +45,39 @@ async function userFromToken(token) {
   return user;
 }
 
+// Email ownership must be proven before a subscription is matched by email:
+// otherwise anyone could sign up with a customer's address and inherit Pro.
+const emailVerified = (user) => !!(user?.email_confirmed_at || user?.confirmed_at);
+
+/**
+ * A logged-in user without a Pro profile who nevertheless pays: restore the
+ * profile from Stripe (by verified email) and point the subscription at this
+ * account. Covers webhooks that failed (the profiles table was missing in
+ * production until 2026-12-01) and customers who signed up in the previous
+ * Supabase project and registered again. Returns true when Pro was restored.
+ * Dependencies can be injected for tests.
+ */
+export async function syncFromStripe(user, deps = {}) {
+  const {
+    enabled = isStripeEnabled, find = findPaidSubscriptionByEmail,
+    upsert = upsertProfile, link = linkSubscriptionToUser,
+  } = deps;
+  if (!enabled() || !user?.id || !user.email || !emailVerified(user)) return false;
+  const last = stripeChecked.get(user.id);
+  if (last && Date.now() - last.at < STRIPE_RECHECK_MS) return false;
+  remember(stripeChecked, user.id, {});
+
+  const sub = await find(user.email);
+  if (!sub) return false;
+  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
+  await upsert(user.id, { ...planFromSubscription(sub), stripe_subscription_id: sub.id, stripe_customer_id: customerId });
+  if (sub.metadata?.supabase_user_id !== user.id) {
+    try { await link(sub, user.id); } catch (err) { console.warn('[Access] could not relink subscription:', err.message); }
+  }
+  console.log(`[Access] Pro restored from Stripe for user ${user.id} (${sub.status})`);
+  return true;
+}
+
 async function isProUser(user) {
   if (isAdminEmail(user.email)) return true;
   const hit = planCache.get(user.id);
@@ -53,8 +89,18 @@ async function isProUser(user) {
   } catch {
     isPro = false;   // no profile row / database down → not Pro (admins are handled above)
   }
+  if (!isPro) {
+    try { isPro = await syncFromStripe(user); } catch (err) { console.warn('[Access] Stripe lookup failed:', err.message); }
+  }
   remember(planCache, user.id, { isPro });
   return isPro;
+}
+
+/** Re-check a user's plan now (login / profile page): runs the Stripe fallback. */
+export async function refreshPlan(user) {
+  if (!user?.id) return false;
+  planCache.delete(user.id);
+  return isProUser(user);
 }
 
 /** Resolve the caller once per request. */

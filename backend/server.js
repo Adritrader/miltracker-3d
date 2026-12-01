@@ -23,12 +23,12 @@ import { recordSnapshot, getReplay, getTimeRange, saveHistory } from './services
 import { enrichWithCarrierOps } from './services/carrierAirWing.js';
 import { getCameras, startCameraHealth, cameraSummary } from './services/cameraService.js';
 import { maybeTweetAlert, tweetNow, tweetingStatus } from './services/twitterService.js';
-import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, analyticsOverview, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
+import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, analyticsOverview, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, listAuthUsers, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
 import { identifyAircraft, enrichBatchWithIntel, getCachedIntel, getIntelCacheStats } from './services/aiAircraftIntel.js';
 import { getAircraftPhoto } from './services/aircraftPhotos.js';
-import { requirePro, attachViewer, isAdminEmail, forgetPlan } from './services/access.js';
+import { requirePro, attachViewer, isAdminEmail, forgetPlan, refreshPlan } from './services/access.js';
 import { recordRegionActivity, getRegionActivity } from './services/regionActivity.js';
-import { isStripeEnabled, createCheckoutSession, createPortalSession, constructWebhookEvent, planFromSubscription } from './services/stripeService.js';
+import { isStripeEnabled, createCheckoutSession, createPortalSession, constructWebhookEvent, planFromSubscription, listPaidSubscriptions } from './services/stripeService.js';
 
 
 const ALLOWED_ORIGINS = (origin, cb) => {
@@ -739,16 +739,19 @@ async function requireAuth(req, res, next) {
 
 app.get('/api/profile', requireAuth, async (req, res) => {
   const isAdmin = isAdminEmail(req.user.email);
+  // Re-check the plan on every profile load (login, account panel): a paying
+  // customer whose profile row is missing gets it restored from Stripe here
+  const isPro = await refreshPlan(req.user).catch(() => false);
   try {
     const profile = await getProfile(req.user.id);
-    res.json({ ...profile, email: req.user.email, isAdmin });
+    res.json({ ...profile, email: req.user.email, isAdmin, isPro });
   } catch (err) {
     // Profile row may not exist yet (pre-migration users) — return default
     if (err.message?.includes('No rows')) {
-      return res.json({ id: req.user.id, plan: 'free', email: req.user.email, isAdmin });
+      return res.json({ id: req.user.id, plan: 'free', email: req.user.email, isAdmin, isPro });
     }
     console.error('[Profile] get error:', err.message);
-    res.status(500).json({ error: 'Failed to fetch profile', isAdmin });
+    res.status(500).json({ error: 'Failed to fetch profile', isAdmin, isPro });
   }
 });
 
@@ -761,6 +764,11 @@ app.post('/api/stripe/checkout', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Invalid price ID' });
   }
   try {
+    // Already paying (possibly under an older account with the same email)?
+    // Restore Pro instead of opening a second subscription.
+    if (await refreshPlan(req.user)) {
+      return res.status(409).json({ error: 'You already have an active Pro subscription', code: 'ALREADY_SUBSCRIBED' });
+    }
     let profile;
     try { profile = await getProfile(req.user.id); } catch { profile = {}; }
     const origin = req.headers.origin || process.env.FRONTEND_URL || 'http://localhost:5173';
@@ -782,6 +790,42 @@ app.post('/api/stripe/checkout', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('[Stripe] checkout error:', err.message);
     res.status(500).json({ error: 'Failed to create checkout session' });
+  }
+});
+
+// ─── Admin: paying subscribers and whether their account has Pro ─────────────
+// For each paid Stripe subscription: does a LiveWar3D account with that email
+// exist in this Supabase project, and does it have Pro? Customers without an
+// account (signed up in the previous project) must register again with the
+// same email; Pro is then restored on login (services/access.js).
+app.get('/api/admin/subscribers', requireAuth, async (req, res) => {
+  if (!isAdminEmail(req.user.email)) return res.status(403).json({ error: 'Admins only' });
+  if (!isStripeEnabled()) return res.status(503).json({ error: 'Payments not configured' });
+  try {
+    const [subs, users] = await Promise.all([listPaidSubscriptions(), listAuthUsers()]);
+    const byEmail = new Map(users.filter(u => u.email).map(u => [u.email.toLowerCase(), u]));
+    const rows = [];
+    for (const s of subs) {
+      const u = s.email ? byEmail.get(s.email.toLowerCase()) : null;
+      let profilePro = false;
+      if (u) { try { const p = await getProfile(u.id); profilePro = p?.plan === 'pro'; } catch { /* no row */ } }
+      rows.push({
+        email: s.email, status: s.status, interval: s.interval, amount: s.amount, currency: s.currency,
+        periodEnd: s.periodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd,
+        hasAccount: !!u, emailVerified: !!(u?.email_confirmed_at || u?.confirmed_at),
+        profilePro, linkedToAccount: !!u && s.linkedUserId === u.id,
+      });
+    }
+    res.set('Cache-Control', 'private, no-store');
+    res.json({
+      paidSubscriptions: rows.length,
+      withPro: rows.filter(r => r.profilePro).length,
+      withoutAccount: rows.filter(r => !r.hasAccount).length,
+      rows,
+    });
+  } catch (err) {
+    console.error('[Admin] subscribers error:', err.message);
+    res.status(500).json({ error: 'Failed to build the report' });
   }
 });
 

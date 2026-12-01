@@ -1100,3 +1100,17 @@ export async function upsertProfile(userId, fields) {
   if (error) throw error;
   return data;
 }
+
+/** Every auth user of this project (id, email, confirmation) — admin report only. */
+export async function listAuthUsers() {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const out = [];
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    const users = data?.users || [];
+    for (const u of users) out.push({ id: u.id, email: u.email, email_confirmed_at: u.email_confirmed_at, confirmed_at: u.confirmed_at });
+    if (users.length < 1000) break;
+  }
+  return out;
+}

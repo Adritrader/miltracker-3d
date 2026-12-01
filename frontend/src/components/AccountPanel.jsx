@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import AdminSubscribers from './AdminSubscribers.jsx';
 import { useDialog } from '../hooks/useDialog.js';
 import { supabase } from '../utils/supabaseClient.js';
 
@@ -250,6 +251,7 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
                   </button>
                 )}
               </div>
+              {profile?.isAdmin && <AdminSubscribers />}
             </div>
           )}
 
