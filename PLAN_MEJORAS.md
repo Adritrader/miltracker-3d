@@ -10,6 +10,23 @@
 
 ---
 
+## Estado en producción (2026-12-01, commit `b999434`)
+
+Desplegado en `main` y comprobado en vivo:
+
+| | |
+|---|---|
+| ✅ Frontend | Bundle con clave `sb_publishable`, sin claves secretas ni email de admin; `/no-existe` → 404; `/briefings/` publicado |
+| ✅ Alertas | 63 alertas, 63 IDs únicos (antes 79 con 44); 8 críticas (antes 44) |
+| ✅ Aviones | 0 etiquetas falsas de portaaviones (antes 138 de 174) |
+| ✅ RSS | 38/38 feeds leídos directamente |
+| ❌ Clave antigua de Supabase | **Sigue siendo válida** (la API de administración la acepta). Falta desactivar las *legacy API keys* o rotar el JWT secret (detalle en `SEGURIDAD.local.md`) |
+| ❌ Base de datos | `schema_missing`: falta ejecutar `setup_new_project.sql` |
+| ⚠️ Gemini | **HTTP 429**: la clave de producción agotó su cuota diaria (el código anterior identificaba hasta 10 aviones/min). Se reinicia cada día; ahora la identificación en segundo plano tiene tope diario (`AI_INTEL_DAILY_BUDGET`, 200) para dejar cuota al análisis de amenazas. `/api/status` → `ai.lastError` |
+| ⚠️ GDELT | 429 también desde Railway (penalización por las ráfagas anteriores). Ahora se hace 1 petición cada 5 min mientras dure; comprobar en unas horas que `sources.gdelt.status` vuelve a `ok` |
+
+---
+
 ## 0. 🚨 Acciones urgentes (antes de desplegar nada)
 
 Las tres requieren tocar paneles externos, así que no las puedo hacer yo.
@@ -225,7 +242,7 @@ Tras desplegar:
 
 ## 9. Registro de cambios
 
-> Rama `mejoras-ia-seo-datos` (subida a GitHub, **sin fusionar en `main`**: al fusionar se despliega, y el build de Vercel fallará a propósito hasta corregir la clave de §0). Para desplegar: corregir §0 → abrir PR → fusionar.
+> Rama `mejoras-ia-seo-datos`, fusionada en `main` y desplegada el 2026-12-01 (ver "Estado en producción").
 
 | Fecha | Cambio | Archivos |
 |-------|--------|----------|
