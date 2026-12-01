@@ -107,12 +107,18 @@ Revisado con capturas reales (Chrome sin interfaz, escritorio 1440×900 y móvil
 - [x] 🟢 Globo: iconos de bases a ~14 px con el zoom por defecto (antes ~30 px tapaban aviones y zonas); las zonas solo muestran "N REPORTS · 72H" si hay informes; las zonas grandes cuentan noticias de nivel país (Ucrania ya no sale con 0).
 - [x] 🟢 Datos: fechas de publicación en el futuro (feeds que ponen hora local como UTC) se sustituyen por la hora de llegada — salían como "just now" durante horas.
 
-### Pendiente / siguientes pasos
+### Segunda pasada (hecha)
 
-- [ ] 🟢 Barra inferior (CURSOR, VIEW ALT, RESET, SHARE, KT, ZULU) y cinta "INTEL FEED" siguen en estilo HUD monoespaciado; funcionan, pero se pueden simplificar.
-- [ ] 🟢 Resto de modales (login, cuenta, legal, newsletter, historial Pro) heredan el nuevo panel pero mantienen textos en mono.
-- [ ] 🟢 Contraste: algunos grises secundarios (`#4a5568`) siguen por debajo de AA.
-- [ ] 🟢 Accesibilidad de modales: `role="dialog"`, foco atrapado, cerrar con Escape en todos.
+- [x] 🟢 Barra inferior: etiquetas en texto normal ("Cursor", "Altitude", "UTC"), botones con nombre claro ("Reset view", "Share view", unidad "kt / km/h"); la cinta pasa a "Latest news" en Inter.
+- [x] 🟢 Modales de texto (login, cuenta, legal, newsletter, noticias agrupadas) en Inter.
+- [x] 🟠 **Contraste**: nuevo color `hud-muted` (#7d8ba1, ~5,2:1 sobre el panel, AA) para el texto secundario; el gris usado antes en los componentes nuevos (`slate-500`) daba ~3,9:1.
+- [x] 🟠 **Accesibilidad de los 8 modales** (`hooks/useDialog.js`): `role="dialog"` + `aria-modal` + etiqueta; Escape cierra solo el modal superior (pila) y ya no cierra también la ficha que hay detrás; el foco entra, no sale con Tab y vuelve al botón que lo abrió. Probado en Chrome: foco dentro tras 30 Tabs, cierre con Escape, sin errores.
+
+### Pendiente
+
+- [ ] 🟢 Paneles de datos Pro (historial, timeline, seguimiento, SITREP) siguen en mono a propósito (son tablas y lecturas); revisar con un usuario Pro.
+- [ ] 🟢 `user-scalable=no` en el viewport impide hacer zoom a personas con baja visión. Quitarlo exige subir los `<input>` a 16 px para que iOS no haga zoom al enfocarlos.
+- [ ] 🟠👤 **El CI de GitHub no llega a ejecutarse** desde el 2026-12-01 (los trabajos fallan sin ejecutar ningún paso): suele ser límite de gasto/facturación de GitHub Actions o Actions desactivado. Revisar en GitHub → Settings → Billing / Actions.
 
 ## 2. IA con Ollama
 

@@ -170,9 +170,9 @@ const SearchBar = ({ aircraft = [], ships = [], conflicts = [], news = [], viewe
             className="ui-chip flex-1 min-w-0 text-slate-400 hover:text-slate-200 group"
             aria-label="Search aircraft, ships and news"
           >
-            <span className="text-slate-500 group-hover:text-hud-green transition-colors text-base leading-none" aria-hidden="true">⌕</span>
+            <span className="text-hud-muted group-hover:text-hud-green transition-colors text-base leading-none" aria-hidden="true">⌕</span>
             <span className="flex-1 text-left truncate font-normal">Search</span>
-            <kbd className="font-sans text-[10.5px] text-slate-500 border border-white/10 rounded px-1 py-px shrink-0">Ctrl K</kbd>
+            <kbd className="font-sans text-[10.5px] text-hud-muted border border-white/10 rounded px-1 py-px shrink-0">Ctrl K</kbd>
           </button>
           {/* Pricing button — always visible */}
           {!authUser && (

@@ -46,7 +46,7 @@ const MapLayerSwitcher = ({ basemap, onBasemapChange, isMobile = false }) => {
       {/* Expanded panel — floats upward from toggle button */}
       {open && (
         <div className="hud-panel mb-2 p-1.5" style={{ minWidth: 168 }} role="menu" aria-label="Map style">
-          <div className="px-2 pt-1 pb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Map style</div>
+          <div className="px-2 pt-1 pb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-hud-muted">Map style</div>
           <div className="flex flex-col gap-0.5">
             {Object.entries(BASEMAPS).map(([key, bm]) => (
               <button
@@ -61,7 +61,7 @@ const MapLayerSwitcher = ({ basemap, onBasemapChange, isMobile = false }) => {
                 <span className="text-sm leading-none w-4 text-center" aria-hidden="true">{bm.icon}</span>
                 <span className="flex flex-col">
                   <span className="text-[12.5px] font-medium leading-tight">{bm.label}</span>
-                  <span className="text-[11px] text-slate-500 leading-tight">{bm.desc}</span>
+                  <span className="text-[11px] text-hud-muted leading-tight">{bm.desc}</span>
                 </span>
                 {basemap === key && <span className="ml-auto text-hud-green text-xs" aria-hidden="true">✓</span>}
               </button>

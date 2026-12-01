@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useDialog } from '../hooks/useDialog.js';
 
 const ZONE_LABELS = {
   ukraine:       'Ukraine Conflict Zone',
@@ -46,6 +47,7 @@ const CameraModal = ({ camera, onClose }) => {
     return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
   }, [camera]);
 
+  const dialogRef = useDialog(onClose, { open: !!camera });
   if (!camera) return null;
 
   const zoneColor = ZONE_COLORS[camera.conflictZone] || '#00e5ff';
@@ -59,7 +61,12 @@ const CameraModal = ({ camera, onClose }) => {
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative flex flex-col rounded-lg overflow-hidden"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={camera.name ? `Live camera: ${camera.name}` : 'Live camera'}
+        tabIndex={-1}
+        className="relative flex flex-col rounded-xl overflow-hidden outline-none"
         style={{
           width: 'min(92vw, 860px)',
           background: 'rgba(5,8,16,0.97)',

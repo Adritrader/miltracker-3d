@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { useDialog } from '../hooks/useDialog.js';
 
 /* ── GIBS WMS endpoint (CORS-open, returns actual JPEG imagery) ─────────── */
 const GIBS_WMS = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi';
@@ -96,6 +97,7 @@ const SentinelPortalModal = ({ lat, lon, title, onClose }) => {
   // Reset error when source or date changes
   React.useEffect(() => setImgError(false), [imgUrl]);
 
+  const dialogRef = useDialog(onClose, { open: !!(lat && lon) });
   if (!lat || !lon) return null;
 
   return (
@@ -114,7 +116,12 @@ const SentinelPortalModal = ({ lat, lon, title, onClose }) => {
       >
       {/* Panel */}
       <div
-        className="hud-panel flex flex-col pointer-events-auto"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title ? `Satellite imagery: ${title}` : 'Satellite imagery'}
+        tabIndex={-1}
+        className="hud-panel flex flex-col pointer-events-auto outline-none"
         style={{
           width: 'min(860px, calc(100vw - 24px))',
           maxHeight: '100%',

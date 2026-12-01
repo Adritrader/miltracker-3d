@@ -97,7 +97,7 @@ const NewsPanel = ({ news, onSelectNews, isMobile = false, onHeightChange, onExp
       >
         <div className="flex items-center gap-1 shrink-0">
           <span className="w-2 h-2 rounded-full bg-hud-amber" />
-          <span className="hud-title text-xs">INTEL FEED</span>
+          <span className="font-sans text-[12px] font-semibold text-hud-green whitespace-nowrap">Latest news</span>
         </div>
         <div className="flex-1 overflow-hidden">
           {recentNews.length > 0 ? (
@@ -115,7 +115,7 @@ const NewsPanel = ({ news, onSelectNews, isMobile = false, onHeightChange, onExp
               {[...recentNews, ...recentNews].slice(0, isMobile ? 20 : 40).map((item, i) => (
                 <span
                   key={i}
-                  className="inline-flex items-center gap-1 px-4 text-xs font-mono text-hud-text cursor-pointer hover:text-white"
+                  className="inline-flex items-center gap-1 px-4 font-sans text-[12.5px] text-slate-300 cursor-pointer hover:text-white"
                   onClick={(e) => { e.stopPropagation(); onSelectNews?.(item); }}
                 >
                   <span className="text-hud-amber">&#x25B6;</span>
@@ -154,7 +154,7 @@ const NewsPanel = ({ news, onSelectNews, isMobile = false, onHeightChange, onExp
                 <div className="flex items-start gap-2">
                   <span className="text-hud-amber text-xs mt-0.5 shrink-0">▶</span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-white text-xs font-mono leading-snug line-clamp-2">
+                    <p className="text-white font-sans text-[13px] font-medium leading-snug line-clamp-2">
                       {item.title}
                     </p>
                     <div className="flex flex-wrap gap-x-2 gap-y-0 mt-0.5 items-center">
@@ -186,11 +186,11 @@ const NewsPanel = ({ news, onSelectNews, isMobile = false, onHeightChange, onExp
                            border-t border-hud-amber/20 bg-hud-amber/5 cursor-pointer"
                 onClick={onOpenPricing}
               >
-                <span className="text-hud-amber text-[11px] font-mono">
+                <span className="text-hud-amber text-[11.5px] font-sans">
                   +{hiddenCount} more articles hidden — upgrade to Pro for the full feed
                 </span>
                 <button className="shrink-0 px-3 py-1 rounded border border-hud-amber/50 bg-hud-amber/10
-                                   text-hud-amber text-[11px] font-mono font-bold hover:bg-hud-amber/20 transition-colors">
+                                   text-hud-amber text-[11.5px] font-sans font-bold hover:bg-hud-amber/20 transition-colors">
                   ⚡ Upgrade
                 </button>
               </div>

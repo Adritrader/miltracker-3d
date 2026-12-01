@@ -6,6 +6,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useDialog } from '../hooks/useDialog.js';
 import { supabase } from '../utils/supabaseClient.js';
 
 import { BACKEND } from '../utils/config.js';
@@ -44,12 +45,8 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
   const saving         = Math.round((1 - annualMonthly / monthlyPrice) * 100);
   const price          = annual ? annualMonthly : monthlyPrice;
 
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
+  // Escape, focus trap and focus return
+  const dialogRef = useDialog(onClose);
 
   const handleUpgrade = async () => {
     if (!authUser) {
@@ -86,7 +83,12 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative w-full max-w-2xl rounded-2xl shadow-2xl animate-fade-in my-auto overflow-hidden"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="LiveWar3D plans and pricing"
+        tabIndex={-1}
+        className="relative w-full max-w-2xl rounded-2xl shadow-2xl animate-fade-in my-auto overflow-hidden outline-none"
         style={{ background: 'rgba(10,17,32,1)', border: '1px solid rgba(255,255,255,0.12)' }}
       >
         {/* Close */}

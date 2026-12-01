@@ -4,11 +4,13 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
+import { useDialog } from '../hooks/useDialog.js';
 
 import { BACKEND } from '../utils/config.js';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function NewsletterModal({ onClose }) {
+  const dialogRef = useDialog(onClose);
   const [email,   setEmail]   = useState('');
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState('');
@@ -55,7 +57,12 @@ export default function NewsletterModal({ onClose }) {
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="w-full max-w-sm rounded-xl border border-hud-border/60 overflow-hidden"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Newsletter"
+        tabIndex={-1}
+        className="w-full max-w-sm rounded-xl border border-hud-border/60 overflow-hidden outline-none"
         style={{ background: 'rgba(8,14,26,0.98)', boxShadow: '0 0 40px rgba(0,255,136,0.08)' }}
       >
         {/* Header */}
@@ -64,7 +71,7 @@ export default function NewsletterModal({ onClose }) {
             <div className="hud-title text-base flex items-center gap-2">
               <span>✉</span> INTEL BRIEFINGS
             </div>
-            <div className="text-hud-text text-xs font-mono mt-1 leading-relaxed max-w-[240px]">
+            <div className="text-hud-text text-xs font-sans mt-1 leading-relaxed max-w-[240px]">
               Get conflict situation reports and LiveWar3D updates delivered to your inbox.
             </div>
           </div>
@@ -79,14 +86,14 @@ export default function NewsletterModal({ onClose }) {
           {done ? (
             <div className="text-center py-4 space-y-3">
               <div className="text-hud-green text-3xl">✓</div>
-              <div className="text-hud-green text-sm font-mono tracking-wider">SUBSCRIBED</div>
-              <div className="text-hud-text text-xs font-mono">
+              <div className="text-hud-green text-sm font-sans tracking-wider">SUBSCRIBED</div>
+              <div className="text-hud-text text-xs font-sans">
                 Intel briefings will be sent to <span className="text-white">{email}</span>
               </div>
               <button
                 onClick={onClose}
                 className="mt-2 px-6 py-2 rounded border border-hud-green/40 text-hud-green
-                           text-xs font-mono tracking-widest hover:bg-hud-green/10 transition-colors"
+                           text-xs font-sans tracking-widest hover:bg-hud-green/10 transition-colors"
               >
                 CLOSE
               </button>
@@ -101,11 +108,11 @@ export default function NewsletterModal({ onClose }) {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 className="w-full bg-white/5 border border-hud-border/50 rounded px-3 py-2.5
-                           text-white text-sm font-mono placeholder-hud-text/50
+                           text-white text-sm font-sans placeholder-hud-text/50
                            focus:outline-none focus:border-hud-green transition-colors"
               />
 
-              <p className="text-hud-text/60 text-xs font-mono leading-relaxed">
+              <p className="text-hud-text/60 text-xs font-sans leading-relaxed">
                 No spam. Unsubscribe anytime. See our{' '}
                 <a
                   href="#"
@@ -114,13 +121,13 @@ export default function NewsletterModal({ onClose }) {
                 >Privacy Policy</a>.
               </p>
 
-              {error && <p className="text-red-400 text-xs font-mono">{error}</p>}
+              {error && <p className="text-red-400 text-xs font-sans">{error}</p>}
 
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full py-2.5 rounded bg-hud-green/10 border border-hud-green/50
-                           hover:bg-hud-green/20 hover:border-hud-green text-hud-green text-sm font-mono
+                           hover:bg-hud-green/20 hover:border-hud-green text-hud-green text-sm font-sans
                            tracking-widest transition-all duration-150 disabled:opacity-50"
               >
                 {loading ? 'SUBSCRIBING...' : '✉ SUBSCRIBE'}

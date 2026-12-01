@@ -7,6 +7,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useDialog } from '../hooks/useDialog.js';
 import { useGoogleReCaptcha } from 'react-google-recaptcha-v3';
 import { supabase } from '../utils/supabaseClient.js';
 
@@ -39,7 +40,7 @@ const GoogleBtn = ({ onClick, loading }) => (
     disabled={loading}
     className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded
                border border-hud-border hover:border-white/30 transition-colors duration-150
-               bg-white/5 hover:bg-white/10 text-white text-sm font-mono"
+               bg-white/5 hover:bg-white/10 text-white text-sm font-sans"
   >
     {/* Google G icon inline SVG */}
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -53,6 +54,7 @@ const GoogleBtn = ({ onClick, loading }) => (
 );
 
 export default function AuthModal({ onClose, onOpenLegal }) {
+  const dialogRef = useDialog(onClose);
   const [tab, setTab]             = useState('login');
   const [email, setEmail]         = useState('');
   const [password, setPassword]   = useState('');
@@ -210,14 +212,19 @@ export default function AuthModal({ onClose, onOpenLegal }) {
   return (
     <Overlay onClose={onClose}>
       <div
-        className="w-full max-w-sm rounded-xl border border-hud-border/60 overflow-hidden"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Log in or create an account"
+        tabIndex={-1}
+        className="w-full max-w-sm rounded-xl border border-hud-border/60 overflow-hidden outline-none"
         style={{ background: 'rgba(8,14,26,0.98)', boxShadow: '0 0 40px rgba(0,255,136,0.08)' }}
       >
         {/* Header */}
         <div className="px-6 pt-5 pb-4 border-b border-hud-border/30 flex items-center justify-between">
           <div>
             <div className="hud-title text-glitch text-base">LIVEWAR3D</div>
-            <div className="text-hud-text text-xs font-mono mt-0.5">Secure Access Portal</div>
+            <div className="text-hud-text text-xs font-sans mt-0.5">Secure Access Portal</div>
           </div>
           <button
             onClick={onClose}
@@ -232,7 +239,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
             <button
               key={t}
               onClick={() => handleTabSwitch(t)}
-              className={`flex-1 py-2.5 text-xs font-mono tracking-widest uppercase transition-colors duration-150
+              className={`flex-1 py-2.5 text-xs font-sans tracking-widest uppercase transition-colors duration-150
                           ${tab === t
                             ? 'text-hud-green border-b-2 border-hud-green bg-hud-green/5'
                             : 'text-hud-text hover:text-white border-b-2 border-transparent'}`}
@@ -249,7 +256,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
           {/* Divider */}
           <div className="flex items-center gap-3">
             <div className="flex-1 h-px bg-hud-border/30" />
-            <span className="text-hud-text text-xs font-mono">or</span>
+            <span className="text-hud-text text-xs font-sans">or</span>
             <div className="flex-1 h-px bg-hud-border/30" />
           </div>
 
@@ -264,7 +271,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 className="w-full bg-white/5 border border-hud-border/50 rounded px-3 py-2
-                           text-white text-sm font-mono placeholder-hud-text/50
+                           text-white text-sm font-sans placeholder-hud-text/50
                            focus:outline-none focus:border-hud-green transition-colors"
               />
               <input
@@ -274,12 +281,12 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 className="w-full bg-white/5 border border-hud-border/50 rounded px-3 py-2
-                           text-white text-sm font-mono placeholder-hud-text/50
+                           text-white text-sm font-sans placeholder-hud-text/50
                            focus:outline-none focus:border-hud-green transition-colors"
               />
               {error === '__EMAIL_NOT_CONFIRMED__' ? (
                 <div className="rounded border border-hud-amber/40 bg-hud-amber/5 px-3 py-2.5">
-                  <p className="text-hud-amber text-xs font-mono mb-1.5">
+                  <p className="text-hud-amber text-xs font-sans mb-1.5">
                     ⚠ Your account needs a one-time activation. We've sent a confirmation link to <strong>{email}</strong>.
                     Click it and then sign in again.
                   </p>
@@ -287,21 +294,21 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                     type="button"
                     onClick={handleResendConfirmation}
                     disabled={loading}
-                    className="text-[11px] font-mono text-hud-amber/70 hover:text-hud-amber
+                    className="text-[11px] font-sans text-hud-amber/70 hover:text-hud-amber
                                underline underline-offset-2 transition-colors disabled:opacity-50"
                   >
                     {loading ? 'Sending…' : 'Resend activation email'}
                   </button>
                 </div>
               ) : error ? (
-                <p className="text-red-400 text-xs font-mono">{error}</p>
+                <p className="text-red-400 text-xs font-sans">{error}</p>
               ) : null}
-              {success && <p className="text-hud-green text-xs font-mono">{success}</p>}
+              {success && <p className="text-hud-green text-xs font-sans">{success}</p>}
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full py-2.5 rounded bg-hud-green/10 border border-hud-green/50
-                           hover:bg-hud-green/20 hover:border-hud-green text-hud-green text-sm font-mono
+                           hover:bg-hud-green/20 hover:border-hud-green text-hud-green text-sm font-sans
                            tracking-widest transition-all duration-150 disabled:opacity-50"
               >
                 {loading ? 'SIGNING IN...' : 'SIGN IN'}
@@ -332,7 +339,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 className="w-full bg-white/5 border border-hud-border/50 rounded px-3 py-2
-                           text-white text-sm font-mono placeholder-hud-text/50
+                           text-white text-sm font-sans placeholder-hud-text/50
                            focus:outline-none focus:border-hud-green transition-colors"
               />
               <input
@@ -342,7 +349,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 className="w-full bg-white/5 border border-hud-border/50 rounded px-3 py-2
-                           text-white text-sm font-mono placeholder-hud-text/50
+                           text-white text-sm font-sans placeholder-hud-text/50
                            focus:outline-none focus:border-hud-green transition-colors"
               />
               <input
@@ -352,14 +359,14 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                 value={pwConfirm}
                 onChange={e => setPwConfirm(e.target.value)}
                 className="w-full bg-white/5 border border-hud-border/50 rounded px-3 py-2
-                           text-white text-sm font-mono placeholder-hud-text/50
+                           text-white text-sm font-sans placeholder-hud-text/50
                            focus:outline-none focus:border-hud-green transition-colors"
               />
 
               {/* reCAPTCHA v3 is invisible — no widget shown. Math CAPTCHA fallback when no key */}
               {!RC_SITE_KEY && (
                 <div className="rounded border border-hud-border/40 bg-white/3 px-3 py-2.5">
-                  <p className="text-hud-text text-xs font-mono mb-2">
+                  <p className="text-hud-text text-xs font-sans mb-2">
                     ◈ Human verification:{' '}
                     <span className="text-hud-amber font-bold">{captcha.question} = ?</span>
                   </p>
@@ -370,7 +377,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                     value={captchaInput}
                     onChange={e => setCaptchaInput(e.target.value)}
                     className="w-full bg-white/5 border border-hud-border/50 rounded px-3 py-1.5
-                               text-white text-sm font-mono placeholder-hud-text/50
+                               text-white text-sm font-sans placeholder-hud-text/50
                                focus:outline-none focus:border-hud-amber transition-colors"
                   />
                 </div>
@@ -384,7 +391,7 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                   onChange={e => setAcceptTerms(e.target.checked)}
                   className="mt-0.5 accent-hud-green cursor-pointer shrink-0"
                 />
-                <span className="text-hud-text text-xs font-mono leading-relaxed">
+                <span className="text-hud-text text-xs font-sans leading-relaxed">
                   I accept the{' '}
                   <a href="#" onClick={e => { e.preventDefault(); onOpenLegal?.('terms'); }} className="text-hud-amber hover:underline">Terms of Service</a>
                   {' '}and{' '}
@@ -400,19 +407,19 @@ export default function AuthModal({ onClose, onOpenLegal }) {
                   onChange={e => setNewsletter(e.target.checked)}
                   className="mt-0.5 accent-hud-green cursor-pointer shrink-0"
                 />
-                <span className="text-hud-text text-xs font-mono leading-relaxed">
+                <span className="text-hud-text text-xs font-sans leading-relaxed">
                   Subscribe to the LiveWar3D newsletter — conflict updates & new features
                 </span>
               </label>
 
-              {error   && <p className="text-red-400 text-xs font-mono">{error}</p>}
-              {success && <p className="text-hud-green text-xs font-mono">{success}</p>}
+              {error   && <p className="text-red-400 text-xs font-sans">{error}</p>}
+              {success && <p className="text-hud-green text-xs font-sans">{success}</p>}
 
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full py-2.5 rounded bg-hud-green/10 border border-hud-green/50
-                           hover:bg-hud-green/20 hover:border-hud-green text-hud-green text-sm font-mono
+                           hover:bg-hud-green/20 hover:border-hud-green text-hud-green text-sm font-sans
                            tracking-widest transition-all duration-150 disabled:opacity-50"
               >
                 {loading ? 'CREATING ACCOUNT...' : 'CREATE ACCOUNT'}

@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { useDialog } from '../hooks/useDialog.js';
 import { timeAgo } from '../utils/geoUtils.js';
 
 function getCategoryColor(item) {
@@ -26,6 +27,7 @@ function getCategoryDot(item) {
 }
 
 const NewsClusterModal = ({ items, onSelect, onClose }) => {
+  const dialogRef = useDialog(onClose, { open: !!items?.length });
   if (!items || items.length === 0) return null;
 
   // Sort by publishedAt desc (newest first)
@@ -49,7 +51,12 @@ const NewsClusterModal = ({ items, onSelect, onClose }) => {
       >
       {/* Modal */}
       <div
-        className="hud-panel pointer-events-auto"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${items.length} news reports in this area`}
+        tabIndex={-1}
+        className="hud-panel pointer-events-auto outline-none"
         style={{
           width: 'min(520px, calc(100vw - 24px))',
           maxHeight: '100%',
@@ -62,7 +69,7 @@ const NewsClusterModal = ({ items, onSelect, onClose }) => {
           style={{ background: 'rgba(0,0,0,0.4)' }}>
           <div>
             <div className="hud-title text-xs sm:text-sm text-hud-amber">NEWS CLUSTER</div>
-            <div className="text-white font-mono font-bold text-sm sm:text-base">
+            <div className="text-white font-sans font-bold text-sm sm:text-base">
               {items.length} EVENTS IN THIS AREA
             </div>
           </div>
@@ -88,11 +95,11 @@ const NewsClusterModal = ({ items, onSelect, onClose }) => {
                   {/* Color dot */}
                   <span className={`mt-1.5 shrink-0 w-2 h-2 rounded-full ${dot}`} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-white text-xs sm:text-sm font-mono leading-snug line-clamp-2">
+                    <p className="text-white text-xs sm:text-sm font-sans leading-snug line-clamp-2">
                       {item.title}
                     </p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className="text-hud-amber text-xs font-mono">{item.source}</span>
+                      <span className="text-hud-amber text-xs font-sans">{item.source}</span>
                       {ts && (
                         <span className="text-hud-text text-xs">{timeAgo(ts)}</span>
                       )}
@@ -109,7 +116,7 @@ const NewsClusterModal = ({ items, onSelect, onClose }) => {
         {/* Footer */}
         <div className="px-4 py-2 border-t border-hud-border/50 shrink-0"
           style={{ background: 'rgba(0,0,0,0.3)' }}>
-          <p className="text-hud-text text-xs font-mono text-center">
+          <p className="text-hud-text text-xs font-sans text-center">
             CLICK AN EVENT TO VIEW DETAILS · ESC TO CLOSE
           </p>
         </div>

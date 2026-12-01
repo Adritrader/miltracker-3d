@@ -12,6 +12,8 @@ export default {
         'hud-red': '#ff3b3b',
         'hud-blue': '#00aaff',
         'hud-text': '#8899aa',
+        // Secondary text: ~5.2:1 on the panel background (WCAG AA for small text)
+        'hud-muted': '#7d8ba1',
       },
       fontFamily: {
         // Inter for text, Share Tech Mono for data and HUD labels

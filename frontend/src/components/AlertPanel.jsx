@@ -43,7 +43,7 @@ const AlertItem = ({ alert, onFlyTo }) => {
           {cfg.label}
         </span>
         {alert.source && <span className="text-slate-400 truncate">{alert.source}</span>}
-        <span className="ml-auto text-slate-500 shrink-0" title={fmtUtc(alert.timestamp)}>{timeAgo(alert.timestamp)}</span>
+        <span className="ml-auto text-hud-muted shrink-0" title={fmtUtc(alert.timestamp)}>{timeAgo(alert.timestamp)}</span>
       </div>
 
       <h3 className="font-sans text-[13px] font-semibold text-slate-100 leading-snug">{alert.title}</h3>
@@ -71,7 +71,7 @@ const AlertItem = ({ alert, onFlyTo }) => {
         )}
         {cred != null && (
           <span
-            className="ml-auto text-slate-500 cursor-help"
+            className="ml-auto text-hud-muted cursor-help"
             title={alert.credibilityReasons?.length ? `Credibility: ${alert.credibilityReasons.join(' · ')}` : 'Cross-referenced credibility'}
           >
             credibility <span className="font-semibold" style={{ color: CRED_COLOR(cred) }}>{cred}%</span>
@@ -301,8 +301,8 @@ const AlertPanel = ({ alerts, hotspots = [], aiInsight, aiError = null, geminiEn
               title={locked ? 'Pro feature' : undefined}
             >
               {label}
-              {id === 'alerts' && <span className="text-slate-500 font-normal">{totalCount}</span>}
-              {id === 'hotspots' && !locked && <span className="text-slate-500 font-normal">{hotspots.length}</span>}
+              {id === 'alerts' && <span className="text-hud-muted font-normal">{totalCount}</span>}
+              {id === 'hotspots' && !locked && <span className="text-hud-muted font-normal">{hotspots.length}</span>}
               {locked && <span className="text-[9.5px] font-semibold text-hud-amber/80">PRO</span>}
             </button>
           );
@@ -536,7 +536,7 @@ const AIInsightView = ({ insight }) => (
     <p className="text-slate-200 leading-relaxed">{insight.summary}</p>
     {insight.hotspots?.length > 0 && (
       <div>
-        <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1">Hotspots</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-hud-muted mb-1">Hotspots</div>
         {insight.hotspots.map((h, i) => (
           <div key={i} className="leading-snug mb-0.5">
             <span className="text-hud-amber font-medium">{h.location}</span>
@@ -547,13 +547,13 @@ const AIInsightView = ({ insight }) => (
     )}
     {insight.recommendations?.length > 0 && (
       <div>
-        <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1">Watch list</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-hud-muted mb-1">Watch list</div>
         <ul className="list-disc pl-4 text-slate-300 space-y-0.5">
           {insight.recommendations.map((r, i) => <li key={i}>{r}</li>)}
         </ul>
       </div>
     )}
-    <div className="text-[11px] text-slate-500 pt-1 border-t border-white/[0.06]">
+    <div className="text-[11px] text-hud-muted pt-1 border-t border-white/[0.06]">
       AI-generated from the latest headlines · {insight.model || insight.source} · {timeAgo(insight.timestamp)}
     </div>
   </div>

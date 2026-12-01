@@ -4,7 +4,8 @@
  * Styled to match the LiveWar3D dark military HUD aesthetic.
  */
 
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useDialog } from '../hooks/useDialog.js';
 
 const SITE = 'livewar3d.com';
 const DATE = 'March 9, 2026';
@@ -145,25 +146,25 @@ const TERMS_CONTENT = () => (
 
 const Section = ({ title, children }) => (
   <div className="mb-6">
-    <h3 className="font-mono font-bold text-sm mb-2" style={{ color: '#00ff88' }}>{title}</h3>
+    <h3 className="font-sans font-bold text-sm mb-2" style={{ color: '#00ff88' }}>{title}</h3>
     <div className="space-y-2">{children}</div>
   </div>
 );
 
 const P = ({ children }) => (
-  <p className="font-mono text-xs leading-relaxed" style={{ color: '#c0cfe0' }}>{children}</p>
+  <p className="font-sans text-xs leading-relaxed" style={{ color: '#c0cfe0' }}>{children}</p>
 );
 
 const Li = ({ children }) => (
-  <li className="font-mono text-xs leading-relaxed" style={{ color: '#c0cfe0' }}>{children}</li>
+  <li className="font-sans text-xs leading-relaxed" style={{ color: '#c0cfe0' }}>{children}</li>
 );
 
 const Th = ({ children }) => (
-  <th className="text-left py-1 px-2 font-mono text-xs font-bold">{children}</th>
+  <th className="text-left py-1 px-2 font-sans text-xs font-bold">{children}</th>
 );
 
 const Td = ({ children }) => (
-  <td className="py-1 px-2 font-mono text-xs border-b" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>{children}</td>
+  <td className="py-1 px-2 font-sans text-xs border-b" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>{children}</td>
 );
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -191,12 +192,8 @@ const PAGES = {
 const LegalModal = ({ page, onClose }) => {
   const cfg = PAGES[page];
 
-  // Close on Escape
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  // Escape, focus trap and focus return (only while a known page is open)
+  const dialogRef = useDialog(onClose, { open: !!cfg });
 
   if (!cfg) return null;
   const Content = cfg.content;
@@ -208,7 +205,12 @@ const LegalModal = ({ page, onClose }) => {
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative flex flex-col rounded-lg overflow-hidden w-full"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={cfg.title || 'Legal information'}
+        tabIndex={-1}
+        className="relative flex flex-col rounded-xl overflow-hidden w-full outline-none"
         style={{
           maxWidth: 720,
           maxHeight: '88vh',
@@ -223,16 +225,16 @@ const LegalModal = ({ page, onClose }) => {
           style={{ borderBottom: '1px solid rgba(0,255,136,0.15)', background: 'rgba(0,0,0,0.4)' }}
         >
           <div>
-            <div className="font-mono font-bold text-sm tracking-widest" style={{ color: '#00ff88' }}>
+            <div className="font-sans font-bold text-sm tracking-widest" style={{ color: '#00ff88' }}>
               ⬡ LIVEWAR3D — {cfg.title.toUpperCase()}
             </div>
-            <div className="font-mono text-xs mt-0.5" style={{ color: '#4a6080' }}>
+            <div className="font-sans text-xs mt-0.5" style={{ color: '#4a6080' }}>
               {cfg.subtitle}
             </div>
           </div>
           <button
             onClick={onClose}
-            className="font-mono text-xl leading-none transition-colors hover:text-white ml-4"
+            className="font-sans text-xl leading-none transition-colors hover:text-white ml-4"
             style={{ color: '#4a6080' }}
             title="Close"
           >&times;</button>
@@ -248,12 +250,12 @@ const LegalModal = ({ page, onClose }) => {
           className="shrink-0 flex items-center justify-between px-5 py-2.5"
           style={{ borderTop: '1px solid rgba(0,255,136,0.1)', background: 'rgba(0,0,0,0.3)' }}
         >
-          <span className="font-mono text-xs" style={{ color: '#2a3a50' }}>
+          <span className="font-sans text-xs" style={{ color: '#2a3a50' }}>
             {SITE}
           </span>
           <button
             onClick={onClose}
-            className="font-mono text-xs px-4 py-1 rounded font-bold transition-all hover:opacity-90"
+            className="font-sans text-xs px-4 py-1 rounded font-bold transition-all hover:opacity-90"
             style={{ background: '#00ff88', color: '#050810' }}
           >
             CLOSE

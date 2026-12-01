@@ -764,7 +764,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               </button>
             ) : (
               <button
-                className="hud-btn text-slate-500"
+                className="hud-btn text-hud-muted"
                 title="Pro feature — satellite imagery"
                 onClick={() => onOpenPricing?.()}
               >
@@ -785,7 +785,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
               </button>
             ) : (
               <button
-                className="hud-btn text-slate-500"
+                className="hud-btn text-hud-muted"
                 title="Pro feature — historical trajectory"
                 onClick={() => onOpenPricing?.()}
               >

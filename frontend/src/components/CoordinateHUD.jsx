@@ -24,11 +24,14 @@ const Divider = () => <div className="coord-divider" />;
 
 const Seg = ({ label, value, valueClass = 'text-hud-green', children }) => (
   <div className="flex items-center gap-2 px-3 h-full">
-    {label && <span className="hud-label text-xs">{label}</span>}
+    {label && <span className="font-sans text-[11px] text-hud-muted">{label}</span>}
     {value  && <span className={`font-mono text-xs font-bold ${valueClass}`}>{value}</span>}
     {children}
   </div>
 );
+
+// Small ghost buttons of the status bar
+const BAR_BTN = 'font-sans text-[11px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] text-slate-400 transition-colors duration-150';
 
 const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount = null, conflictCount = 0, connected = false, isMobile = false, onOpenLegal, onNewsletterOpen, speedUnit = 'kt', onToggleSpeedUnit }) => {
   const [coords, setCoords]     = useState(null);   // { lat, lon }
@@ -113,11 +116,11 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
     url.searchParams.set('fly', `${lat},${lon},${alt},${hdg},${ptch}`);
     window.history.replaceState({}, '', url.toString());
     navigator.clipboard.writeText(url.toString())
-      .then(() => setShareMsg('✓ COPIED'))
+      .then(() => setShareMsg('✓ Link copied'))
       .catch(() => {
         // F-M5: clipboard unavailable — show visible feedback, URL already updated in address bar
         console.info('[Share] Clipboard unavailable. URL:', url.toString());
-        setShareMsg('⚠ URL UPDATED');
+        setShareMsg('Link in address bar');
       })
       .finally(() => setTimeout(() => setShareMsg(''), 2500));
   }, [viewer]);
@@ -143,7 +146,7 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
       {/* Mouse cursor coordinates + camera altitude (desktop only) */}
       {!isMobile && (<>
         <Divider />
-        <Seg label="CURSOR">
+        <Seg label="Cursor">
           <span className="font-mono text-[11px] text-hud-green">
             {coords ? fmtCoord(coords.lat, 'N', 'S') : '—'}
           </span>
@@ -152,7 +155,7 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
           </span>
         </Seg>
         <Divider />
-        <Seg label="VIEW ALT" value={fmtAlt(cameraAlt)} valueClass="text-[11px] text-hud-blue" />
+        <Seg label="Altitude" value={fmtAlt(cameraAlt)} valueClass="text-[11px] text-hud-blue" />
       </>)}
 
       {/* Entity counts — mobile only: on desktop the left panel already shows them */}
@@ -182,7 +185,7 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
           href="https://twitter.com/livewar3D"
           target="_blank"
           rel="noopener noreferrer"
-          className="font-sans text-[11px] text-slate-500 hover:text-[#1d9bf0] transition-colors duration-150"
+          className="font-sans text-[11px] text-hud-muted hover:text-[#1d9bf0] transition-colors duration-150"
         >
           @livewar3D on X
         </a>
@@ -196,49 +199,46 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
           {onNewsletterOpen && (
             <button
               onClick={onNewsletterOpen}
-              title="Subscribe to newsletter"
-              className="hud-label text-xs px-2 py-0.5 rounded border border-hud-border/50
-                         hover:border-hud-amber hover:text-hud-amber transition-colors duration-150"
-              style={{ color: 'rgba(74,96,128,0.7)' }}
+              title="Subscribe to the newsletter"
+              aria-label="Subscribe to the newsletter"
+              className={`${BAR_BTN} hover:border-hud-amber/60 hover:text-hud-amber`}
             >
               ✉
             </button>
           )}
           <button
             onClick={resetCamera}
-            title="Reset camera to default view"
-            className="hud-label text-xs px-2 py-0.5 rounded border border-hud-border/50
-                       hover:border-hud-green hover:text-hud-green transition-colors duration-150"
+            title="Reset camera to the default view"
+            className={`${BAR_BTN} hover:border-hud-green/60 hover:text-hud-green`}
           >
-            &#x2299; RESET
+            Reset view
           </button>
           <button
             onClick={shareView}
             title="Copy share link for this exact view"
-            className={`hud-label text-xs px-2 py-0.5 rounded border transition-colors duration-150 ${
+            className={`${BAR_BTN} ${
               shareMsg
-                ? (shareMsg.startsWith('✓') ? 'border-hud-green text-hud-green' : 'border-hud-amber text-hud-amber')
-                : 'border-hud-border/50 hover:border-hud-amber hover:text-hud-amber'
+                ? (shareMsg.startsWith('✓') ? '!border-hud-green/60 !text-hud-green' : '!border-hud-amber/60 !text-hud-amber')
+                : 'hover:border-hud-amber/60 hover:text-hud-amber'
             }`}
           >
-            {shareMsg || '⎘ SHARE'}
+            {shareMsg || 'Share view'}
           </button>          <button
             onClick={onToggleSpeedUnit}
-            title="Toggle speed units: knots / km/h"
-            className="hud-label text-xs px-2 py-0.5 rounded border border-hud-border/50
-                       hover:border-hud-cyan hover:text-hud-cyan transition-colors duration-150
-                       text-hud-amber font-bold"
+            title="Speed unit — click to switch between knots and km/h"
+            aria-label={`Speed unit: ${speedUnit === 'kt' ? 'knots' : 'km/h'} (click to switch)`}
+            className={`${BAR_BTN} !text-hud-amber hover:border-hud-amber/60`}
           >
-            {speedUnit === 'kt' ? 'KT' : 'KM/H'}
+            {speedUnit === 'kt' ? 'kt' : 'km/h'}
           </button>        </div>
       </>)}
 
       {/* UTC Clock */}
       <Divider />
       <div className="flex items-center gap-2 px-3 h-full">
-        <span className="hud-label text-xs">ZULU</span>
-        <span className="font-mono text-xs text-hud-amber font-bold tracking-widest">
-          {utcTime}Z
+        <span className="font-sans text-[11px] text-hud-muted">UTC</span>
+        <span className="font-mono text-xs text-hud-amber font-bold tracking-wider">
+          {utcTime}
         </span>
       </div>
 
@@ -246,17 +246,17 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
       {!isMobile && onOpenLegal && (<>
         <Divider />
         <div className="flex items-center gap-3 px-3 h-full font-sans text-[11px]">
-          <a href="/about.html" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-hud-green transition-colors">About</a>
+          <a href="/about.html" target="_blank" rel="noopener noreferrer" className="text-hud-muted hover:text-hud-green transition-colors">About</a>
           {[['privacy','Privacy'],['cookies','Cookies'],['terms','Terms']].map(([key, label]) => (
             <button
               key={key}
               onClick={() => onOpenLegal(key)}
-              className="text-slate-500 transition-colors hover:text-hud-green"
+              className="text-hud-muted transition-colors hover:text-hud-green"
             >
               {label}
             </button>
           ))}
-          <span className="text-slate-600">
+          <span className="text-hud-muted">
             Protected by{' '}
             <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer"
                className="hover:text-slate-400 transition-colors">reCAPTCHA</a>

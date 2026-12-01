@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useDialog } from '../hooks/useDialog.js';
 import { supabase } from '../utils/supabaseClient.js';
 
 import { BACKEND } from '../utils/config.js';
@@ -11,6 +12,7 @@ import { BACKEND } from '../utils/config.js';
 const SECTION = { ACCOUNT: 'account', SUBSCRIPTION: 'subscription', PREFERENCES: 'preferences' };
 
 export default function AccountPanel({ user, profile, isPro, onClose, onOpenPricing, onOpenNewsletter, onLogout, speedUnit, altUnit, onToggleSpeedUnit, onToggleAltUnit }) {
+  const dialogRef = useDialog(onClose);
   const [section, setSection]       = useState(SECTION.ACCOUNT);
   const [portalLoading, setPortalLoading] = useState(false);
   const [portalError, setPortalError]     = useState('');
@@ -71,7 +73,12 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-hud-border/50 shadow-2xl animate-fade-in overflow-hidden flex flex-col"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Account"
+        tabIndex={-1}
+        className="w-full max-w-lg rounded-2xl border border-hud-border/50 shadow-2xl animate-fade-in overflow-hidden flex flex-col outline-none"
         style={{ background: 'rgba(8,14,26,0.99)', maxHeight: 'min(90vh, 700px)' }}
       >
         {/* ── Header ── */}
@@ -88,16 +95,16 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
             </span>
           )}
           <div className="flex-1 min-w-0">
-            {name && <div className="text-white text-sm font-mono font-semibold truncate">{name}</div>}
-            <div className="text-hud-text/60 text-xs font-mono truncate">{email}</div>
+            {name && <div className="text-white text-sm font-sans font-semibold truncate">{name}</div>}
+            <div className="text-hud-text/60 text-xs font-sans truncate">{email}</div>
             <div className="flex items-center gap-2 mt-1.5">
-              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-sm font-bold uppercase tracking-wider
+              <span className={`text-[10px] font-sans px-2 py-0.5 rounded-sm font-bold uppercase tracking-wider
                 ${isPro
                   ? 'bg-hud-green/20 text-hud-green border border-hud-green/30'
                   : 'bg-hud-border/20 text-hud-text/50 border border-hud-border/30'}`}>
                 {planLabel}
               </span>
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold uppercase tracking-wider
+              <span className={`text-[10px] font-sans px-1.5 py-0.5 rounded font-bold uppercase tracking-wider
                 ${prov === 'google' ? 'bg-blue-500/15 text-blue-300' : 'bg-white/5 text-hud-text/50'}`}>
                 {prov === 'google' ? '⬤ Google' : '✉ Email'}
               </span>
@@ -117,7 +124,7 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
             <button
               key={t.id}
               onClick={() => setSection(t.id)}
-              className={`flex-1 py-3 text-[11px] font-mono tracking-widest uppercase transition-colors duration-150
+              className={`flex-1 py-3 text-[11px] font-sans tracking-widest uppercase transition-colors duration-150
                 ${section === t.id
                   ? 'text-hud-green border-b-2 border-hud-green -mb-px'
                   : 'text-hud-text/40 hover:text-hud-text/70'}`}
@@ -141,7 +148,7 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
                   onClick={() => { onClose(); onOpenNewsletter?.(); }}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-lg
                              border border-hud-amber/30 bg-hud-amber/5
-                             text-xs font-mono text-hud-amber
+                             text-xs font-sans text-hud-amber
                              hover:bg-hud-amber/10 hover:border-hud-amber/60
                              transition-colors duration-150"
                 >
@@ -152,7 +159,7 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
                   onClick={handleLogout}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-lg
                              border border-red-500/20 bg-red-500/5
-                             text-xs font-mono text-red-400
+                             text-xs font-sans text-red-400
                              hover:bg-red-500/10 hover:border-red-400/40
                              transition-colors duration-150"
                 >
@@ -171,13 +178,13 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
                 ${isPro ? 'border-hud-green/40 bg-hud-green/5' : 'border-hud-border/30 bg-white/2'}`}>
                 <div className="flex items-start justify-between mb-3">
                   <div>
-                    <div className="text-[10px] font-mono tracking-widest text-hud-text/40 uppercase mb-1">Current plan</div>
-                    <div className={`text-lg font-mono font-bold ${isPro ? 'text-hud-green' : 'text-white'}`}>
+                    <div className="text-[10px] font-sans tracking-widest text-hud-text/40 uppercase mb-1">Current plan</div>
+                    <div className={`text-lg font-sans font-bold ${isPro ? 'text-hud-green' : 'text-white'}`}>
                       {planLabel}
                     </div>
                   </div>
                   {subStatus && subStatus !== 'inactive' && (
-                    <span className={`text-[10px] font-mono px-2 py-1 rounded font-bold uppercase tracking-wider
+                    <span className={`text-[10px] font-sans px-2 py-1 rounded font-bold uppercase tracking-wider
                       ${subStatus === 'active' || subStatus === 'trialing'
                         ? 'text-hud-green bg-hud-green/15 border border-hud-green/30'
                         : 'text-hud-amber bg-hud-amber/15 border border-hud-amber/30'}`}>
@@ -186,12 +193,12 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
                   )}
                 </div>
                 {isPro && expiresAt && (
-                  <div className="text-[11px] font-mono text-hud-text/40 mb-1">
+                  <div className="text-[11px] font-sans text-hud-text/40 mb-1">
                     Renews on {expiresAt}
                   </div>
                 )}
                 {!isPro && (
-                  <p className="text-[11px] font-mono text-hud-text/40">
+                  <p className="text-[11px] font-sans text-hud-text/40">
                     Upgrade to Pro for unlimited data, AI analysis, history trails, timeline replay and more.
                   </p>
                 )}
@@ -200,11 +207,11 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
               {/* What's included */}
               {isPro && (
                 <div className="space-y-1.5">
-                  <div className="text-[10px] font-mono tracking-widest text-hud-text/30 uppercase mb-2">Included in your plan</div>
+                  <div className="text-[10px] font-sans tracking-widest text-hud-text/30 uppercase mb-2">Included in your plan</div>
                   {['Unlimited news feed', 'All threat alerts', 'AI threat analysis',
                     'Historical flight & ship trails', 'Timeline replay', 'Live conflict cameras',
                     'SITREP capture', 'Advanced analytics'].map((f, i) => (
-                    <div key={i} className="flex items-center gap-2 text-[11px] font-mono text-hud-text/70">
+                    <div key={i} className="flex items-center gap-2 text-[11px] font-sans text-hud-text/70">
                       <span className="text-hud-green shrink-0">✓</span>{f}
                     </div>
                   ))}
@@ -220,14 +227,14 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
                       disabled={portalLoading}
                       className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg
                                  border border-hud-border/40 bg-white/3
-                                 text-xs font-mono text-hud-text/70
+                                 text-xs font-sans text-hud-text/70
                                  hover:bg-white/6 hover:text-white
                                  transition-colors duration-150 disabled:opacity-50"
                     >
                       {portalLoading ? 'Opening portal…' : '⚙ Manage billing & invoices'}
                     </button>
                     {portalError && (
-                      <p className="text-red-400 text-[11px] font-mono mt-2 text-center">{portalError}</p>
+                      <p className="text-red-400 text-[11px] font-sans mt-2 text-center">{portalError}</p>
                     )}
                   </>
                 ) : (
@@ -235,7 +242,7 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
                     onClick={() => { onClose(); onOpenPricing?.(); }}
                     className="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-lg
                                border-2 border-hud-green/60 bg-hud-green/10
-                               text-sm font-mono text-hud-green font-bold tracking-wider uppercase
+                               text-sm font-sans text-hud-green font-bold tracking-wider uppercase
                                hover:bg-hud-green/20 hover:border-hud-green
                                transition-all duration-150"
                   >
@@ -249,7 +256,7 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
           {/* PREFERENCES */}
           {section === SECTION.PREFERENCES && (
             <div className="space-y-4">
-              <div className="text-[10px] font-mono tracking-widest text-hud-text/30 uppercase mb-3">Display units</div>
+              <div className="text-[10px] font-sans tracking-widest text-hud-text/30 uppercase mb-3">Display units</div>
 
               <PrefRow
                 label="Speed unit"
@@ -269,8 +276,8 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
               />
 
               <div className="pt-4 border-t border-hud-border/20">
-                <div className="text-[10px] font-mono tracking-widest text-hud-text/30 uppercase mb-3">Data</div>
-                <div className="text-[11px] font-mono text-hud-text/40 leading-relaxed">
+                <div className="text-[10px] font-sans tracking-widest text-hud-text/30 uppercase mb-3">Data</div>
+                <div className="text-[11px] font-sans text-hud-text/40 leading-relaxed">
                   All map preferences (filters, basemap, tracked entities) are stored locally in your browser.
                   They persist across sessions automatically.
                 </div>
@@ -287,8 +294,8 @@ export default function AccountPanel({ user, profile, isPro, onClose, onOpenPric
 function InfoRow({ label, value }) {
   return (
     <div className="flex items-start justify-between gap-4">
-      <span className="text-[11px] font-mono text-hud-text/40 uppercase tracking-wider shrink-0">{label}</span>
-      <span className="text-xs font-mono text-hud-text/80 text-right">{value}</span>
+      <span className="text-[11px] font-sans text-hud-text/40 uppercase tracking-wider shrink-0">{label}</span>
+      <span className="text-xs font-sans text-hud-text/80 text-right">{value}</span>
     </div>
   );
 }
@@ -296,13 +303,13 @@ function InfoRow({ label, value }) {
 function PrefRow({ label, onToggle, options, current, labels }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <span className="text-[11px] font-mono text-hud-text/40 uppercase tracking-wider">{label}</span>
+      <span className="text-[11px] font-sans text-hud-text/40 uppercase tracking-wider">{label}</span>
       <div className="flex rounded-md border border-hud-border/40 overflow-hidden">
         {options.map(opt => (
           <button
             key={opt}
             onClick={() => { if (current !== opt) onToggle(); }}
-            className={`px-3 py-1.5 text-[11px] font-mono font-bold transition-colors duration-150
+            className={`px-3 py-1.5 text-[11px] font-sans font-bold transition-colors duration-150
               ${current === opt
                 ? 'bg-hud-green/20 text-hud-green'
                 : 'text-hud-text/40 hover:text-hud-text'}`}

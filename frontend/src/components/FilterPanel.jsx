@@ -332,7 +332,7 @@ const Section = ({ id, title, defaultOpen = true, aside = null, children }) => {
                    text-slate-400 hover:text-slate-200 transition-colors"
       >
         <span>{title}</span>
-        {aside && <span className="normal-case tracking-normal font-normal text-slate-500">{aside}</span>}
+        {aside && <span className="normal-case tracking-normal font-normal text-hud-muted">{aside}</span>}
         <span className="ml-auto"><Chevron open={open} /></span>
       </button>
       {open && <div className="px-2 pb-2.5">{children}</div>}
@@ -362,7 +362,7 @@ const Toggle = ({ label, checked, onChange, color = 'hud-green', locked = false,
       </span>
       <span className={`font-sans text-[12.5px] leading-tight ${checked ? 'text-slate-100' : 'text-slate-400'}`}>
         {label}
-        {hint && <span className="block text-[10.5px] text-slate-500">{hint}</span>}
+        {hint && <span className="block text-[10.5px] text-hud-muted">{hint}</span>}
       </span>
       {locked && <ProTag />}
     </button>
@@ -396,13 +396,13 @@ const StatusBlock = ({ aircraftCount, shipCount, liveShipCount, newsCount, confl
       </div>
       <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap mt-2 font-sans text-[11px] text-slate-400">
         <span><span className="text-hud-amber font-semibold">{newsCount}</span> news on map</span>
-        <span className="text-slate-600">·</span>
+        <span className="text-hud-muted">·</span>
         <span><span className="text-orange-400 font-semibold">{conflictCount}</span> events</span>
       </div>
       <div className="flex items-center gap-1.5 mt-1 font-sans text-[11px]">
         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: badge.color }} />
         <span style={{ color: badge.color }}>{badge.label}</span>
-        {lastUpdate?.aircraft && <span className="text-slate-500 ml-auto">updated {timeAgo(lastUpdate.aircraft)}</span>}
+        {lastUpdate?.aircraft && <span className="text-hud-muted ml-auto">updated {timeAgo(lastUpdate.aircraft)}</span>}
       </div>
       <RegionActivity regions={regionActivity} isPro={isPro} onOpenPricing={onOpenPricing} />
     </div>
@@ -445,7 +445,7 @@ const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, isPro = false, 
       <Section id="filters" title="Filters" defaultOpen={false} aside={filtersActive ? '● active' : null}>
         <div className="px-1.5 space-y-2.5">
           <div>
-            <div className="font-sans text-[11px] text-slate-500 mb-1">Alliance / bloc</div>
+            <div className="font-sans text-[11px] text-hud-muted mb-1">Alliance / bloc</div>
             <div className="grid grid-cols-2 gap-1">
               {ALLIANCES.map(opt => {
                 const on = filters.alliance === opt.value;
@@ -468,7 +468,7 @@ const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, isPro = false, 
           </div>
 
           <label className="block">
-            <span className="flex items-center font-sans text-[11px] text-slate-500 mb-1">Country{!isPro && <ProTag />}</span>
+            <span className="flex items-center font-sans text-[11px] text-hud-muted mb-1">Country{!isPro && <ProTag />}</span>
             <select
               value={isPro ? filters.country : 'ALL'}
               onMouseDown={e => { if (!isPro) { e.preventDefault(); onOpenPricing?.(); } }}
@@ -490,7 +490,7 @@ const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, isPro = false, 
           </label>
 
           <label className="block">
-            <span className="flex items-center font-sans text-[11px] text-slate-500 mb-1">Mission type{!isPro && <ProTag />}</span>
+            <span className="flex items-center font-sans text-[11px] text-hud-muted mb-1">Mission type{!isPro && <ProTag />}</span>
             <select
               value={isPro ? (filters.missionType || 'ALL') : 'ALL'}
               onMouseDown={e => { if (!isPro) { e.preventDefault(); onOpenPricing?.(); } }}
@@ -647,9 +647,9 @@ const FilterPanel = ({
 
           <nav className="shrink-0 flex items-center justify-center gap-4 px-3 py-2.5 border-t border-white/[0.06] font-sans text-[11.5px]">
             <a href="/briefings/" className="text-slate-400 hover:text-hud-green">Briefings</a>
-            <a href="/about.html" className="text-slate-500 hover:text-slate-300">About</a>
-            <a href="/privacy.html" className="text-slate-500 hover:text-slate-300">Privacy</a>
-            <a href="/terms.html" className="text-slate-500 hover:text-slate-300">Terms</a>
+            <a href="/about.html" className="text-hud-muted hover:text-slate-300">About</a>
+            <a href="/privacy.html" className="text-hud-muted hover:text-slate-300">Privacy</a>
+            <a href="/terms.html" className="text-hud-muted hover:text-slate-300">Terms</a>
           </nav>
         </div>
       </>
