@@ -1,7 +1,20 @@
 /**
- * textUtils.js — headline cleanup, duplicate detection and keyword geocoding
- * shared by newsService, conflictService and aiDanger.
+ * textUtils.js — headline cleanup, duplicate detection, stable ids and keyword
+ * geocoding shared by newsService, conflictService and aiDanger.
  */
+
+import { createHash } from 'crypto';
+
+/**
+ * Stable id from the FULL key (usually the article URL).
+ * Ids used to be a truncated prefix of the URL — 40 chars of the encoded URL for
+ * news, 18 bytes for alerts — so every article of a site (or of a year path such
+ * as breakingdefense.com/2026/…) shared one id: new articles were dropped as
+ * "already stored" and 22 Times of Israel alerts carried the same id.
+ */
+export function hashId(prefix, key) {
+  return `${prefix}-${createHash('sha1').update(String(key || '')).digest('hex').slice(0, 16)}`;
+}
 
 const NAMED_ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', hellip: '…' };
 

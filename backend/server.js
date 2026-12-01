@@ -8,7 +8,8 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 import { fetchAircraft } from './services/opensky.js';
 import { fetchShips } from './services/vesselFinder.js';
-import { fetchGDELTNews, fetchNewsAPI, fetchRSSFeeds, geocodeNewsItem } from './services/newsService.js';
+import { fetchGDELTNews, fetchNewsAPI, fetchRSSFeeds, geocodeNewsItem, getFeedHealth } from './services/newsService.js';
+import { getGdeltStatus } from './services/gdeltClient.js';
 import { analyzeThreats, analyzeLocalDanger, alertsFromNews, computeHotspots, probeGeminiModel } from './services/aiDanger.js';
 import { aiEnabled, probeOllama, getAIStatus } from './services/llm.js';
 import { classifyPending, classifierEnabled } from './services/newsClassifier.js';
@@ -308,6 +309,7 @@ app.get('/api/status', async (req, res) => {
     commit: (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 7) || undefined,
     database: await checkDbHealth(),
     ai: { ...getAIStatus(), newsReview: classifierEnabled() },
+    sources: { rss: getFeedHealth(), gdelt: getGdeltStatus() },
   });
 });
 

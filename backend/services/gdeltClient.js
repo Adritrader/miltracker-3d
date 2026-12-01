@@ -55,6 +55,13 @@ export function gdeltGet(endpoint, params, label = '') {
   return p;
 }
 
+/** For /api/status: whether GDELT is paused after a 429, and until when. */
+export function getGdeltStatus() {
+  return Date.now() < pausedUntil
+    ? { status: 'rate_limited', until: new Date(pausedUntil).toISOString() }
+    : { status: 'ok' };
+}
+
 /** Run several queries through the queue; returns the non-null results in order. */
 export async function gdeltMany(endpoint, paramList, label = '') {
   const results = await Promise.all(paramList.map((params, i) => gdeltGet(endpoint, params, `${label} #${i + 1}`)));

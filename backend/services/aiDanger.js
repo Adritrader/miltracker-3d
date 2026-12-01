@@ -8,7 +8,7 @@
 
 import { resolveGeminiModel } from './geminiModel.js';
 import { generateJSON, aiEnabled } from './llm.js';
-import { cleanHeadline, headlineKey, createPlaceMatcher, stableJitter } from './textUtils.js';
+import { cleanHeadline, headlineKey, hashId, createPlaceMatcher, stableJitter } from './textUtils.js';
 import { getClassification } from './newsClassifier.js';
 
 /** Call this at startup to log the selected model immediately (see geminiModel.js). */
@@ -368,7 +368,8 @@ export function alertsFromNews(newsItems = [], context = {}) {
       if (ai.kind === 'politics' && severity === 'critical') severity = 'high';
     }
     if (severity === 'low') continue; // skip low-relevance items
-    const id = `news-${Buffer.from(item.url || item.title || '').toString('base64').slice(0, 24)}`;
+    // Hash of the full URL — the old base64 prefix (18 bytes) gave every alert of a site the same id
+    const id = hashId('news', item.url || item.title || '');
 
     // Prefer the place the model read from context; fall back to keyword geocoding
     const aiPlace = ai && (matchAlertLocation(ai.place) || matchAlertLocation(ai.country));

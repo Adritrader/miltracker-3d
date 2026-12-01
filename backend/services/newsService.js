@@ -6,7 +6,8 @@
  */
 
 import fetch from 'node-fetch';
-import { cleanHeadline, createPlaceMatcher, stableJitter } from './textUtils.js';
+import { cleanHeadline, hashId, createPlaceMatcher, stableJitter } from './textUtils.js';
+import { parseFeed } from './rssParser.js';
 import { gdeltMany } from './gdeltClient.js';
 
 
@@ -35,7 +36,7 @@ export async function fetchGDELTNews() {
   console.log(`[GDELT-NEWS] Got ${allArticles.length} raw articles from GDELT`);
 
   return allArticles.map(a => ({
-    id: `gdelt-${encodeURIComponent(a.url || a.title || '').slice(0, 60)}`,
+    id: hashId('gdelt', a.url || a.title),
     source: a.domain || 'GDELT',
     title: cleanHeadline(a.title) || 'No title',
     url: a.url || '',
@@ -51,71 +52,95 @@ export async function fetchGDELTNews() {
   })).filter(a => a.url && isEnglishText(a.title));
 }
 
-// ─── RSS Feeds (free, no key – via rss2json.com) ─────────────────────────────
+// ─── RSS Feeds (read directly; rss2json.com only as a fallback) ───────────────
+// `general: true` = general-news outlet: an item needs a military/security term,
+// a place name alone is not enough ("Taiwan's exports rise", "Israel's oldest
+// actress"). Topical defence/conflict outlets keep the broader filter.
+// Checked 2026-12-01: Reuters' feed no longer exists, Stars and Stripes and the
+// old Kyiv Independent URL answer 404, ISW 403, the old Jerusalem Post feed
+// stopped in June 2025; Military Times (bot challenge), Iran International, i24
+// and The Defense Post now serve HTML pages instead of RSS — replaced or removed.
+// getFeedHealth() (in /api/status) lists failing and stale feeds.
 const RSS_SOURCES = [
-  // Global / NATO
-  { url: 'https://feeds.bbci.co.uk/news/world/rss.xml',                          label: 'BBC World' },
-  // BBC Middle East — dedicated feed, extremely active during Iran war
-  { url: 'https://feeds.bbci.co.uk/news/world/middle_east/rss.xml',              label: 'BBC Middle East' },
-  // BBC Europe / Ukraine
-  { url: 'https://feeds.bbci.co.uk/news/world/europe/rss.xml',                   label: 'BBC Europe' },
-  { url: 'https://www.aljazeera.com/xml/rss/all.xml',                             label: 'Al Jazeera' },
-  { url: 'https://news.usni.org/feed',                                            label: 'USNI News' },
-  { url: 'https://breakingdefense.com/feed/',                                     label: 'Breaking Defense' },
-  { url: 'https://www.thedrive.com/the-war-zone/rss',                             label: 'The War Zone' },
-  { url: 'https://kyivindependent.com/feed/',                                     label: 'Kyiv Independent' },
-  { url: 'https://defensenews.com/arc/outboundfeeds/rss/?outputType=xml',         label: 'Defense News' },
+  // General world news
+  { url: 'https://feeds.bbci.co.uk/news/world/rss.xml',                    label: 'BBC World',        general: true },
+  { url: 'https://feeds.bbci.co.uk/news/world/middle_east/rss.xml',        label: 'BBC Middle East',  general: true },
+  { url: 'https://feeds.bbci.co.uk/news/world/europe/rss.xml',             label: 'BBC Europe',       general: true },
+  { url: 'https://www.aljazeera.com/xml/rss/all.xml',                       label: 'Al Jazeera',       general: true },
+  { url: 'https://www.theguardian.com/world/rss',                           label: 'The Guardian',     general: true },
+  { url: 'https://feeds.skynews.com/feeds/rss/world.xml',                   label: 'Sky News World',   general: true },
+  { url: 'https://www.cbsnews.com/latest/rss/world',                        label: 'CBS News World',   general: true },
+  { url: 'https://rss.dw.com/rdf/rss-en-world',                             label: 'DW',               general: true },
+  { url: 'https://www.france24.com/en/rss',                                 label: 'France 24',        general: true },
+  { url: 'https://news.un.org/feed/subscribe/en/news/all/rss.xml',          label: 'UN News',          general: true },
+  // Defence / conflict outlets
+  { url: 'https://news.usni.org/feed',                                      label: 'USNI News' },
+  { url: 'https://breakingdefense.com/feed/',                               label: 'Breaking Defense' },
+  { url: 'https://www.thedrive.com/the-war-zone/rss',                       label: 'The War Zone' },
+  { url: 'https://defensenews.com/arc/outboundfeeds/rss/?outputType=xml',   label: 'Defense News' },
+  { url: 'https://taskandpurpose.com/feed/',                                label: 'Task & Purpose' },
+  { url: 'https://sofrep.com/feed/',                                        label: 'SOFREP' },
+  { url: 'https://www.navalnews.com/feed/',                                 label: 'Naval News' },
+  { url: 'https://defence-blog.com/feed/',                                  label: 'Defence Blog' },
+  { url: 'https://www.longwarjournal.org/feed',                             label: 'Long War Journal' },
+  { url: 'https://warontherocks.com/feed/',                                 label: 'War on the Rocks' },
+  { url: 'https://foreignpolicy.com/feed/',                                 label: 'Foreign Policy' },
+  { url: 'https://www.atlanticcouncil.org/feed/',                           label: 'Atlantic Council' },
+  { url: 'https://www.bellingcat.com/feed/',                                label: 'Bellingcat' },
+  // Ukraine / Russia
+  { url: 'https://kyivindependent.com/news-archive/rss/',                   label: 'Kyiv Independent' },
+  { url: 'https://www.pravda.com.ua/eng/rss/',                              label: 'Ukrainska Pravda' },
   // Middle East / Iran / Israel
-  { url: 'https://www.timesofisrael.com/feed/',                                   label: 'Times of Israel' },
-  { url: 'https://www.jpost.com/rss/rssfeedsheadlines.aspx',                      label: 'Jerusalem Post' },
-  // Iran International (fixed URL)
-  { url: 'https://www.iranintl.com/rss',                                          label: 'Iran International' },
-  { url: 'https://www.middleeasteye.net/rss',                                     label: 'Middle East Eye' },
-  { url: 'https://warontherocks.com/feed/',                                       label: 'War on the Rocks' },
-  { url: 'https://feeds.reuters.com/reuters/worldNews',                           label: 'Reuters' },
-  { url: 'https://www.al-monitor.com/rss',                                        label: 'Al-Monitor' },
-  { url: 'https://www.i24news.tv/en/rss',                                         label: 'i24 News' },
-  { url: 'https://www.atlanticcouncil.org/feed/',                                 label: 'Atlantic Council' },
-  // Additional English-language military & conflict sources
-  { url: 'https://www.militarytimes.com/rss/news/',                               label: 'Military Times' },
-  { url: 'https://taskandpurpose.com/feed/',                                       label: 'Task & Purpose' },
-  { url: 'https://www.stripes.com/arc/outboundfeeds/rss/?outputType=xml',         label: 'Stars and Stripes' },
-  { url: 'https://www.theguardian.com/world/rss',                                  label: 'The Guardian' },
-  { url: 'https://foreignpolicy.com/feed/',                                        label: 'Foreign Policy' },
-  { url: 'https://www.bellingcat.com/feed/',                                       label: 'Bellingcat' },
-  { url: 'https://feeds.skynews.com/feeds/rss/world.xml',                          label: 'Sky News World' },
-  { url: 'https://www.cbsnews.com/latest/rss/world',                               label: 'CBS News World' },
-  { url: 'https://sofrep.com/feed/',                                                label: 'SOFREP' },
-  { url: 'https://www.understandingwar.org/feed',                                   label: 'ISW' },
+  { url: 'https://www.timesofisrael.com/feed/',                             label: 'Times of Israel',  general: true },
+  { url: 'https://www.jpost.com/rss/rssfeedsfrontpage.aspx',                label: 'Jerusalem Post',   general: true },
+  { url: 'https://www.middleeasteye.net/rss',                               label: 'Middle East Eye' },
+  { url: 'https://www.al-monitor.com/rss',                                  label: 'Al-Monitor' },
+  // Asia-Pacific (Korea, Taiwan, South China Sea had zero coverage before)
+  { url: 'https://en.yna.co.kr/RSS/nk.xml',                                 label: 'Yonhap' },
+  { url: 'https://www.nknews.org/feed/',                                    label: 'NK News' },
+  { url: 'https://www.koreaherald.com/rss/newsAll',                         label: 'Korea Herald',     general: true },
+  { url: 'https://www.taipeitimes.com/xml/index.rss',                       label: 'Taipei Times',     general: true },
+  { url: 'https://thediplomat.com/feed/',                                   label: 'The Diplomat' },
+  { url: 'https://www.scmp.com/rss/4/feed',                                 label: 'SCMP',             general: true },
+  { url: 'https://globalnation.inquirer.net/feed',                          label: 'Inquirer',         general: true },
+  { url: 'https://www.japantimes.co.jp/feed/',                              label: 'Japan Times',      general: true },
+  // Africa
+  { url: 'https://www.dabangasudan.org/en/feed',                            label: 'Radio Dabanga' },
 ];
 
 // Military-relevance keywords — at least one must appear in title/description
-const MIL_KEYWORDS = [
+const MIL_TERMS = [
   'military', 'missile', 'airstrike', 'strike', 'drone', 'warship', 'navy', 'naval',
   'soldiers', 'troops', 'combat', 'attack', 'bomb', 'explosion', 'killed', 'war',
   'conflict', 'pentagon', 'nato', 'weapon', 'aircraft', 'fighter', 'tank', 'artillery',
-  'rocket', 'houthi', 'ukraine', 'russia', 'israel', 'gaza', 'iran', 'taiwan',
-  'north korea', 'china sea', 'submarine', 'carrier', 'air force', 'battalion',
-  // Iran / Israel specifics
-  'irgc', 'idf', 'mossad', 'hezbollah', 'hamas', 'iron dome', 'david\'s sling',
+  'rocket', 'houthi', 'submarine', 'carrier', 'air force', 'battalion', 'coast guard',
+  'irgc', 'idf', 'pla', 'mossad', 'hezbollah', 'hamas', 'iron dome', 'david\'s sling',
   'ballistic', 'hypersonic', 'cruise missile', 'intercept', 'nuclear', 'uranium',
-  'natanz', 'fordow', 'tehran', 'tel aviv', 'haifa', 'beirut', 'damascus',
-  'strait of hormuz', 'persian gulf', 'red sea', 'indian ocean', 'mediterranean',
   'proxy', 'militia', 'Wagner', 'mobiliz', 'offensive', 'ceasefire', 'escalat',
-  'hostage', 'siege', 'blockade', 'evacuat', 'casualt', 'dead', 'wounded',
+  'hostage', 'siege', 'blockade', 'evacuat', 'casualt', 'dead', 'wounded', 'militants',
+  'insurgent', 'defence', 'defense', 'drills', 'incursion',
+];
+// Place names count only for topical outlets
+const MIL_PLACES = [
+  'ukraine', 'russia', 'israel', 'gaza', 'iran', 'taiwan', 'north korea', 'china sea',
+  'natanz', 'fordow', 'tehran', 'tel aviv', 'haifa', 'beirut', 'damascus',
+  'strait of hormuz', 'persian gulf', 'red sea',
 ];
 
 // Whole-word matching: "war" no longer matches "award"/"software", "dead" no longer
 // "deadline", "tank" no longer "think tank". Stems keep only the left boundary.
 const MIL_STEMS = new Set(['mobiliz', 'escalat', 'evacuat', 'casualt']);
-const MIL_PATTERNS = MIL_KEYWORDS.map(kw => {
+const toPattern = (kw) => {
   const k = kw.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(MIL_STEMS.has(kw) ? `(?<![a-z])${k}` : `(?<![a-z])${k}(?:s|es|ed|ing)?(?![a-z])`);
-});
+};
+const TERM_PATTERNS = MIL_TERMS.map(toPattern);
+const PLACE_PATTERNS = MIL_PLACES.map(toPattern);
 
-function isMilitaryRelevant(title, description) {
+function isMilitaryRelevant(title, description, { general = false } = {}) {
   const text = `${title} ${description}`.toLowerCase().replace(/think[- ]tanks?/g, '');
-  return MIL_PATTERNS.some(re => re.test(text));
+  if (TERM_PATTERNS.some(re => re.test(text))) return true;
+  return !general && PLACE_PATTERNS.some(re => re.test(text));
 }
 
 // Reject articles whose title contains non-Latin scripts (Cyrillic, Arabic, CJK, Hebrew,
@@ -123,57 +148,117 @@ function isMilitaryRelevant(title, description) {
 // Also rejects if >12% of characters are non-ASCII (catches Italian/French/etc. slipping through).
 function isEnglishText(text) {
   if (!text) return true;
-  if (/[\u0400-\u04FF\u0600-\u06FF\u4E00-\u9FFF\u3040-\u30FF\u0590-\u05FF\u0900-\u097F\u0E00-\u0E7F\u0370-\u03FF\uAC00-\uD7AF]/.test(text)) return false;
+  if (/[Ѐ-ӿ؀-ۿ一-鿿぀-ヿ֐-׿ऀ-ॿ฀-๿Ͱ-Ͽ가-힯]/.test(text)) return false;
   const nonAscii = (text.match(/[^\u0000-\u007F]/g) || []).length;
   return text.length === 0 || nonAscii / text.length < 0.12;
 }
 
-function extractRSSImage(item) {
-  // B6: only accept https:// URLs — http:// causes mixed-content warnings in the browser
-  // thumbnail field (rss2json)
-  if (item.thumbnail && item.thumbnail.startsWith('https://')) return item.thumbnail;
-  // enclosure
-  if (item.enclosure?.link?.startsWith('https://') &&
-      (item.enclosure.type?.startsWith('image') || /\.(jpg|jpeg|png|webp)/i.test(item.enclosure.link))) {
-    return item.enclosure.link;
+const RSS_UA = 'Mozilla/5.0 (compatible; LiveWar3D-news/1.0; +https://livewar3d.com/about.html)';
+const RSS_MAX_AGE_MS = 72 * 3600_000;   // same as the news store TTL
+const RSS_MAX_ITEMS = 40;               // per feed and poll (NK News lists 300)
+const feedState = new Map();            // url → { etag, lastModified, items, via, ok, error, newest, at }
+
+/** Direct fetch with conditional request: a 304 reuses the items parsed last time. */
+async function readFeedDirect(url) {
+  const prev = feedState.get(url);
+  const headers = { 'User-Agent': RSS_UA, Accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5' };
+  if (prev?.via === 'direct' && prev.items?.length) {
+    if (prev.etag) headers['If-None-Match'] = prev.etag;
+    if (prev.lastModified) headers['If-Modified-Since'] = prev.lastModified;
   }
-  // og:image scraped from content/description HTML
-  const html = item.content || item.description || '';
-  const m = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (m && m[1].startsWith('https://')) return m[1];
-  return null;
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(12000), redirect: 'follow' });
+  if (res.status === 304 && prev?.items?.length) return { items: prev.items, etag: prev.etag, lastModified: prev.lastModified };
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const items = parseFeed(await res.text());
+  if (items.length === 0) throw new Error('no items');
+  return { items, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') };
+}
+
+/** Fallback for feeds that block direct requests. */
+async function readFeedViaRss2json(url) {
+  const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(12000) });
+  if (!res.ok) throw new Error(`rss2json HTTP ${res.status}`);
+  const data = await res.json();
+  if (data.status !== 'ok' || !Array.isArray(data.items)) throw new Error('rss2json: no items');
+  return {
+    items: data.items.filter(i => i.title && i.link).map(i => {
+      // rss2json dates are UTC without a zone ("2026-11-30 19:15:37")
+      const d = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(i.pubDate || '') ? `${i.pubDate.replace(' ', 'T')}Z` : i.pubDate;
+      const ts = Date.parse(d);
+      const img = [i.thumbnail, i.enclosure?.link].find(u => typeof u === 'string' && u.startsWith('https://'));
+      return {
+        title: cleanHeadline(i.title),
+        link: i.link,
+        description: cleanHeadline(String(i.description || '').replace(/<[^>]+>/g, ' ')).slice(0, 300),
+        publishedAt: Number.isFinite(ts) ? new Date(ts).toISOString() : null,
+        image: img || null,
+      };
+    }),
+  };
 }
 
 export async function fetchRSSFeeds() {
   const results = [];
+  const cutoff = Date.now() - RSS_MAX_AGE_MS;
   await Promise.allSettled(RSS_SOURCES.map(async (src) => {
+    let feed;
+    let via = 'direct';
     try {
-      const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.url)}`;
-      const res = await fetch(apiUrl, { signal: AbortSignal.timeout(12000) });
-      if (!res.ok) { console.warn(`[RSS] ${res.status} for ${src.label}`); return; }
-      const data = await res.json();
-      if (data.status !== 'ok' || !Array.isArray(data.items)) return;
-
-      for (const item of data.items) {
-        if (!item.title || !item.link) continue;
-        if (!isMilitaryRelevant(item.title, item.description || '')) continue;
-        if (!isEnglishText(item.title)) continue;
-        const imageUrl = extractRSSImage(item);
-        results.push({
-          id: `rss-${src.label.replace(/\s/g,'-')}-${encodeURIComponent(item.link).slice(0, 40)}`,
-          source: src.label,
-          title: cleanHeadline(item.title),
-          url: item.link,
-          description: cleanHeadline(item.description?.replace(/<[^>]+>/g, ' ') || '').slice(0, 200),
-          publishedAt: item.pubDate ? new Date(item.pubDate).toISOString() : new Date().toISOString(),
-          imageUrl,
-          lat: null, lon: null,
-          type: 'news',
-        });
+      feed = await readFeedDirect(src.url);
+    } catch (direct) {
+      try {
+        feed = await readFeedViaRss2json(src.url);
+        via = 'rss2json';
+      } catch (fallback) {
+        feedState.set(src.url, { ...feedState.get(src.url), ok: false, error: `${direct.message}; ${fallback.message}`, at: new Date().toISOString() });
+        console.warn(`[RSS] ${src.label} unavailable (${direct.message}; ${fallback.message})`);
+        return;
       }
-    } catch (e) { console.warn(`[RSS] Error fetching ${src.label}:`, e.message); }
+    }
+    const dated = feed.items.map(i => Date.parse(i.publishedAt)).filter(Number.isFinite);
+    const newest = dated.length ? Math.max(...dated) : null;
+    feedState.set(src.url, {
+      ...feed, via, ok: true, error: null, label: src.label,
+      newest: newest ? new Date(newest).toISOString() : null, at: new Date().toISOString(),
+    });
+
+    const recent = feed.items
+      .filter(i => !i.publishedAt || Date.parse(i.publishedAt) >= cutoff)
+      .slice(0, RSS_MAX_ITEMS);
+    for (const item of recent) {
+      if (!isEnglishText(item.title)) continue;
+      if (!isMilitaryRelevant(item.title, item.description, { general: src.general })) continue;
+      results.push({
+        id: hashId('rss', item.link),
+        source: src.label,
+        title: cleanHeadline(item.title),
+        url: item.link,
+        description: cleanHeadline(item.description).slice(0, 200),
+        // Undated items get "now" (rare: all feeds checked carry dates)
+        publishedAt: item.publishedAt || new Date().toISOString(),
+        imageUrl: item.image,
+        lat: null, lon: null,
+        type: 'news',
+      });
+    }
   }));
   return results;
+}
+
+/**
+ * Per-feed health for /api/status — a dead or frozen feed used to go unnoticed
+ * for months (Reuters' feed was gone, the Jerusalem Post one stopped in 2025).
+ */
+export function getFeedHealth() {
+  const staleMs = 7 * 24 * 3600_000;
+  const rows = RSS_SOURCES.map(s => ({ label: s.label, ...(feedState.get(s.url) || {}) }));
+  return {
+    total: rows.length,
+    ok: rows.filter(r => r.ok).length,
+    viaFallback: rows.filter(r => r.ok && r.via === 'rss2json').map(r => r.label),
+    failing: rows.filter(r => r.ok === false).map(r => r.label),
+    stale: rows.filter(r => r.ok && r.newest && Date.now() - Date.parse(r.newest) > staleMs).map(r => r.label),
+  };
 }
 
 // ─── NewsAPI ──────────────────────────────────────────────────────────────────
@@ -189,7 +274,7 @@ export async function fetchNewsAPI() {
   const data = await res.json();
 
   return (data?.articles || []).map(a => ({
-    id: `newsapi-${encodeURIComponent(a.url || '').slice(0, 40)}`,
+    id: hashId('newsapi', a.url),
     source: a.source?.name || 'NewsAPI',
     title: cleanHeadline(a.title) || 'No title',
     url: a.url || '',
