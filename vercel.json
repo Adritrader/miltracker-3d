@@ -24,6 +24,18 @@
       "handle": "filesystem"
     },
     {
+      "src": "/pro/?",
+      "dest": "/pro.html"
+    },
+    {
+      "src": "/admin/?",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "no-store"
+      },
+      "dest": "/index.html"
+    },
+    {
       "src": "/briefings/?",
       "dest": "/briefings/index.html"
     },

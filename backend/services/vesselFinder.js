@@ -18,6 +18,7 @@ import fetch from 'node-fetch';
 import { getAisShips } from './aisLive.js';
 
 const TIMEOUT_MS = 10_000;
+const SHOW_MAX_AGE_MS = 3 * 3600_000;   // same window as aisLive.js
 
 // Raw AIS text fields (destination, name) are fixed-width and '@'-padded at the
 // protocol level; some feeds forward that padding/garbage un-normalised. Strip
@@ -162,7 +163,12 @@ export async function fetchShips() {
     const prev = byMmsi.get(s.mmsi);
     if (!prev || Date.parse(s.lastSeen) > Date.parse(prev.lastSeen)) byMmsi.set(s.mmsi, s);
   }
-  const ships = [...byMmsi.values()];
+  // Same age limit for every feed: a position older than 3 h is not "live"
+  const now = Date.now();
+  const ships = [...byMmsi.values()].filter(s => {
+    const t = Date.parse(s.lastSeen || '');
+    return !Number.isFinite(t) || now - t <= SHOW_MAX_AGE_MS;
+  });
   console.log(`[Ships] ${ships.length} warships with live AIS (aisstream ${live.length}, ${results.map(r => r.status === 'fulfilled' ? `${r.value.name} ${r.value.ships.length}` : '').filter(Boolean).join(', ') || 'Nordic feeds down'})`);
   return ships;
 }

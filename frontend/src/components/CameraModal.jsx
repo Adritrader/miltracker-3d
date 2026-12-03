@@ -97,7 +97,7 @@ const CameraModal = ({ camera, onClose }) => {
 
         {/* Footer: provenance + fallback */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 border-t border-white/10 text-[12px] font-sans text-slate-400">
-          <span>{kind.note}</span>
+          <span>{camera.note || kind.note}</span>
           {camera.source && <span>Stream: <span className="text-slate-200">{camera.source}</span> on YouTube</span>}
           {checked && <span>Confirmed live {checked}</span>}
           {camera.watchUrl && (

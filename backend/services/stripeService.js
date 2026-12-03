@@ -154,23 +154,97 @@ export async function linkSubscriptionToUser(sub, userId) {
   if (customerId) await stripe.customers.update(customerId, { metadata: { supabase_user_id: userId } });
 }
 
-/** Every paid subscription with its customer email (admin report). */
-export async function listPaidSubscriptions() {
+const toIso = (sec) => (sec ? new Date(sec * 1000).toISOString() : null);
+
+function subscriptionRow(s) {
+  const item = s.items?.data?.[0];
+  const unit = item?.price?.unit_amount;
+  return {
+    subscriptionId: s.id,
+    status: s.status,
+    email: s.customer?.email || null,
+    interval: item?.price?.recurring?.interval || null,
+    intervalCount: item?.price?.recurring?.interval_count || 1,
+    amount: unit != null ? (unit * (item.quantity || 1)) / 100 : null,
+    currency: item?.price?.currency || null,
+    created: toIso(s.created),
+    periodEnd: planFromSubscription(s).plan_expires_at,
+    cancelAtPeriodEnd: !!s.cancel_at_period_end,
+    canceledAt: toIso(s.canceled_at),
+    endedAt: toIso(s.ended_at),
+    linkedUserId: s.metadata?.supabase_user_id || null,
+  };
+}
+
+/** Every subscription, any status, with its customer email (admin panel). */
+export async function listSubscriptions() {
   if (!stripe) return [];
   const out = [];
   for await (const s of stripe.subscriptions.list({ status: 'all', limit: 100, expand: ['data.customer'] })) {
-    if (!PAID_STATUSES.includes(s.status)) continue;
-    const item = s.items?.data?.[0];
+    out.push(subscriptionRow(s));
+  }
+  return out;
+}
+
+/** Every paid subscription with its customer email (admin report). */
+export async function listPaidSubscriptions() {
+  return (await listSubscriptions()).filter(s => PAID_STATUSES.includes(s.status));
+}
+
+const sinceFilter = (since) => (since ? { created: { gte: Math.floor(new Date(since).getTime() / 1000) } } : {});
+
+/** Paid invoices since a date: what customers were actually charged. */
+export async function listPaidInvoices(since) {
+  if (!stripe) return [];
+  const out = [];
+  for await (const inv of stripe.invoices.list({ status: 'paid', limit: 100, ...sinceFilter(since) })) {
+    if (!inv.amount_paid) continue;
     out.push({
-      subscriptionId: s.id,
-      status: s.status,
-      email: s.customer?.email || null,
-      interval: item?.price?.recurring?.interval || null,
-      amount: item?.price?.unit_amount != null ? item.price.unit_amount / 100 : null,
-      currency: item?.price?.currency || null,
-      periodEnd: planFromSubscription(s).plan_expires_at,
-      cancelAtPeriodEnd: !!s.cancel_at_period_end,
-      linkedUserId: s.metadata?.supabase_user_id || null,
+      id: inv.id,
+      amount: inv.amount_paid / 100,
+      currency: inv.currency,
+      paidAt: toIso(inv.status_transitions?.paid_at || inv.created),
+      email: inv.customer_email || null,
+      reason: inv.billing_reason || null,
+      subscriptionId: typeof inv.subscription === 'string' ? inv.subscription : inv.subscription?.id || null,
+    });
+  }
+  return out;
+}
+
+/** Refunds since a date (subtracted from the monthly revenue). */
+export async function listRefunds(since) {
+  if (!stripe) return [];
+  const out = [];
+  for await (const r of stripe.refunds.list({ limit: 100, ...sinceFilter(since) })) {
+    if (r.status !== 'succeeded' && r.status !== 'pending') continue;
+    out.push({ id: r.id, amount: r.amount / 100, currency: r.currency, created: toIso(r.created) });
+  }
+  return out;
+}
+
+// Money movements that are not income or costs: moving the balance to the bank
+const NOT_REVENUE = new Set(['payout', 'payout_reversal', 'transfer', 'transfer_reversal', 'topup', 'topup_reversal']);
+
+/**
+ * Balance transactions since a date, in the currency they settle in (what
+ * reaches the Stripe balance): charges with their fee, refunds, disputes,
+ * Stripe's own fees (Billing, Tax…). Payouts and transfers are left out.
+ */
+export async function listBalanceTransactions(since) {
+  if (!stripe) return [];
+  const out = [];
+  for await (const t of stripe.balanceTransactions.list({ limit: 100, ...sinceFilter(since) })) {
+    const category = t.reporting_category || t.type;
+    if (NOT_REVENUE.has(category) || NOT_REVENUE.has(t.type)) continue;
+    out.push({
+      id: t.id,
+      created: toIso(t.created),
+      category,
+      amount: t.amount / 100,
+      fee: t.fee / 100,
+      net: t.net / 100,
+      currency: t.currency,
     });
   }
   return out;

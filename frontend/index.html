@@ -22,6 +22,8 @@
           ad_personalization: 'denied'
         });
       })();
+      // The admin panel (/admin) is not a visitor page: keep it out of GA4
+      if (/^\/admin\/?$/.test(location.pathname)) window['ga-disable-G-9TWFX4C3K2'] = true;
       gtag('js', new Date());
       gtag('config', 'G-9TWFX4C3K2');
     </script>
@@ -131,7 +133,8 @@
         "target": "https://livewar3d.com"
       },
       "sameAs": [
-        "https://twitter.com/livewar3d"
+        "https://twitter.com/livewar3d",
+        "https://www.youtube.com/@LiveWar3DNews"
       ]
     }
     </script>
@@ -191,7 +194,8 @@
       "url": "https://livewar3d.com",
       "logo": "https://livewar3d.com/icon-512.png",
       "sameAs": [
-        "https://twitter.com/livewar3d"
+        "https://twitter.com/livewar3d",
+        "https://www.youtube.com/@LiveWar3DNews"
       ]
     }
     </script>

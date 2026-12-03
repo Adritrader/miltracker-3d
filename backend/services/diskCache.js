@@ -32,6 +32,8 @@ const CACHE_TTLS = {
   aircraft_intel:  7 * 24 * 60 * 60_000, // 7 days — AI aircraft identifications
   news_ai_class:   3 * 24 * 60 * 60_000, // 3 days — AI headline reviews (news TTL is 72 h)
   history:         2 * 60 * 60_000,    // 2 hours — position tracker ring buffer (A4)
+  site_banner:     30 * 24 * 60 * 60_000, // 30 days — admin announcement bar (also in app_settings)
+  ship_tracks:     6 * 60 * 60_000,     // 6 hours — ship routes from AIS reports (shipTracks.js)
 };
 
 /**

@@ -1,16 +1,71 @@
 /**
  * ShipLayer – renders warships as animated Cesium billboard entities
- * with a fading historical trail showing each ship's trajectory.
+ * with a trail showing each ship's recent route.
+ *
+ * Trails come from the server (/api/ships/tracks: every point with the time of
+ * its AIS report) plus the reports received since. Only the last continuous
+ * stretch is drawn — a gap of more than 45 min or a jump faster than 45 kn
+ * starts a new one — so a ship that leaves receiver coverage and comes back
+ * elsewhere is never joined by a straight line across land.
  */
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import * as Cesium from 'cesium';
 import { SHIP_SVG, getShipColor } from '../utils/icons.js';
 import { isValidCoord } from '../utils/geoUtils.js';
 import { resolveCountry } from '../utils/militaryFilter.js';
-import { saveTrails as idbSaveTrails, loadTrails as idbLoadTrails } from '../utils/trailStore.js';
+import { deleteTrails } from '../utils/trailStore.js';
+import { BACKEND } from '../utils/config.js';
 
-const MAX_TRAIL_POINTS = 60;         // ~30 min of history at 30-s intervals
+const MAX_TRAIL_POINTS = 240;
+const TRACK_MAX_MS = 6 * 3600_000;   // same window as backend/services/shipTracks.js
+const GAP_MS = 45 * 60_000;
+const MAX_KNOTS = 45;
+const TRACKS_REFRESH_MS = 3 * 60_000;
+const AGE_LABEL_MIN = 30;            // label shows "· 45 min ago" past this
+const STALE_MIN = 60;                // icon dimmed past this: not a live position
+
+function distKm(a, b) {
+  const r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r;
+  const dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Points [{t, lat, lon}] → the newest stretch with no gap and no impossible jump. */
+function lastStretch(pts) {
+  let start = pts.length - 1;
+  while (start > 0) {
+    const a = pts[start - 1];
+    const b = pts[start];
+    const dt = b.t - a.t;
+    if (dt > GAP_MS) break;
+    const km = distKm(a, b);
+    if (dt <= 0 ? km > 0.15 : km / 1.852 / (dt / 3600_000) > MAX_KNOTS) break;
+    start--;
+  }
+  return pts.slice(Math.max(0, start));
+}
+
+/** Server route + reports received since, in time order, one point per time. */
+function mergeTrack(server = [], live = []) {
+  const byTime = new Map();
+  for (const p of server) byTime.set(p.t, p);
+  for (const p of live) byTime.set(p.t, p);
+  return [...byTime.values()].sort((a, b) => a.t - b.t).slice(-MAX_TRAIL_POINTS);
+}
+
+function ageMinutes(ship) {
+  const t = Date.parse(ship.lastSeen || '');
+  return Number.isFinite(t) ? Math.max(0, (Date.now() - t) / 60_000) : null;
+}
+
+function ageText(min) {
+  if (min < 60) return `${Math.round(min)} min ago`;
+  const h = min / 60;
+  return `${h < 10 ? h.toFixed(1).replace(/\.0$/, '') : Math.round(h)} h ago`;
+}
 
 // Duration (ms) over which entity position is linearly interpolated.
 // Ships move slowly so a 20-second lerp window is smooth and realistic.
@@ -33,66 +88,63 @@ function getCachedShipIcon(heading, color) {
   return _shipIconCache.get(key);
 }
 
-// Ship trail point mapper: IndexedDB {x,y,z} → Cesium.Cartesian3
-const shipPointFromDB = p => new Cesium.Cartesian3(p.x, p.y, p.z);
-
-// Badge for several ships at one spot (see clustering in getDS)
+// Badge for several ships at one spot (see clustering in getDS): a hull glyph
+// and the exact count, so it reads as "ships" (not aircraft or news) and the
+// number is real (1–99). Click opens the list of ships in it (Globe3D → App).
 const _clusterIcons = new Map();
 function shipClusterIcon(n) {
-  const key = n > 9 ? '9+' : String(n);
-  if (!_clusterIcons.has(key)) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="rgba(5,8,16,0.9)" stroke="#38bdf8" stroke-width="2"/><text x="15" y="16" text-anchor="middle" dominant-baseline="middle" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="12" fill="#e0f2fe">${key}</text></svg>`;
-    _clusterIcons.set(key, `data:image/svg+xml,${encodeURIComponent(svg)}`);
+  const text = n > 99 ? '99+' : String(n);
+  if (!_clusterIcons.has(text)) {
+    const w = 26 + text.length * 8;
+    const h = 24;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`
+      + `<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="7" fill="rgba(5,8,16,0.92)" stroke="#38bdf8" stroke-width="2"/>`
+      + '<path d="M6 13 H19 L16.5 17 H8.5 Z" fill="#38bdf8"/><path d="M12 7 V13 M12 8 L16 11 H12" stroke="#38bdf8" stroke-width="1.4" fill="none"/>'
+      + `<text x="${22 + (text.length * 8) / 2}" y="${h / 2 + 0.5}" text-anchor="middle" dominant-baseline="middle" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="12" fill="#e0f2fe">${text}</text></svg>`;
+    _clusterIcons.set(text, { image: `data:image/svg+xml,${encodeURIComponent(svg)}`, width: w, height: h });
   }
-  return _clusterIcons.get(key);
+  return _clusterIcons.get(text);
 }
 
 const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, trackedList = null, replayMode = false, historyTrack = {} }) => {
   const entityMapRef   = useRef(new Map());
   const trailEntityRef = useRef(new Map());
-  const trailPointsRef = useRef(new Map());
+  const livePtsRef     = useRef(new Map());   // id → [{t, lat, lon}] reports received in this tab
+  const serverTrackRef = useRef(new Map());   // id → [{t, lat, lon}] from /api/ships/tracks
+  const trailSigRef    = useRef(new Map());   // id → signature of the drawn trail
   const prevIdsRef     = useRef(new Set());
   const dsCache        = useRef({}); // name → CustomDataSource (O(1) lookup)
-  const saveTimerRef   = useRef(null); // debounce IDB writes (10s)
-
-  // Load persisted trails from IndexedDB on mount
-  useEffect(() => {
-    let cancelled = false;
-    idbLoadTrails('ship', shipPointFromDB).then(stored => {
-      if (cancelled || stored.size === 0) return;
-      const cur = trailPointsRef.current;
-      for (const [id, pts] of stored.entries()) {
-        const existing = cur.get(id);
-        if (!existing || existing.length === 0) {
-          cur.set(id, pts);
-        } else {
-          const merged = [...pts, ...existing].slice(-MAX_TRAIL_POINTS);
-          cur.set(id, merged);
-        }
-      }
-    });
-    return () => { cancelled = true; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Flush trails to IndexedDB immediately when page hides/closes
-  useEffect(() => {
-    const flush = () => {
-      clearTimeout(saveTimerRef.current);
-      if (trailPointsRef.current.size > 0) idbSaveTrails('ship', trailPointsRef.current);
-    };
-    const onVisChange = () => { if (document.visibilityState === 'hidden') flush(); };
-    document.addEventListener('visibilitychange', onVisChange);
-    window.addEventListener('beforeunload', flush);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisChange);
-      window.removeEventListener('beforeunload', flush);
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tracksVersion, setTracksVersion] = useState(0);
 
   // LOD constants — ships are always visible regardless of zoom level
   const MAX_RANGE   = 2e7;                    // 20 000 km (full-globe visibility)
   const LABEL_RANGE = isMobile ? 1.2e6 : 3e6;
   const TRAIL_RANGE = isMobile ? 0 : 2.5e6;  // disable trails on mobile
+
+  // Ship trails used to be saved in IndexedDB without report times; drawing
+  // them joined old and new positions with straight lines. Remove them once.
+  useEffect(() => { deleteTrails('ship'); }, []);
+
+  // Routes from the server (every point with its AIS report time)
+  useEffect(() => {
+    if (!visible || TRAIL_RANGE === 0) return undefined;
+    let stop = false;
+    const load = () => fetch(`${BACKEND}/api/ships/tracks`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(body => {
+        if (stop || !body || typeof body !== 'object') return;
+        const m = new Map();
+        for (const [id, pts] of Object.entries(body)) {
+          if (Array.isArray(pts)) m.set(id, pts.map(([ts, lat, lon]) => ({ t: ts * 1000, lat, lon })));
+        }
+        serverTrackRef.current = m;
+        setTracksVersion(v => v + 1);
+      })
+      .catch(() => { /* offline: keep the live trail */ });
+    load();
+    const timer = setInterval(load, TRACKS_REFRESH_MS);
+    return () => { stop = true; clearInterval(timer); };
+  }, [visible, TRAIL_RANGE]);
 
   const getDS = useCallback((name) => {
     if (!viewer || viewer.isDestroyed()) return null;
@@ -112,9 +164,10 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
           cluster.label.show = false;
           cluster.billboard.id = cluster.label.id;   // Cesium puts the member list on the label only
           cluster.billboard.show = true;
-          cluster.billboard.image = shipClusterIcon(entities.length);
-          cluster.billboard.width = 30;
-          cluster.billboard.height = 30;
+          const icon = shipClusterIcon(entities.length);
+          cluster.billboard.image = icon.image;
+          cluster.billboard.width = icon.width;
+          cluster.billboard.height = icon.height;
           cluster.billboard.verticalOrigin = Cesium.VerticalOrigin.CENTER;
           cluster.billboard.disableDepthTestDistance = Number.POSITIVE_INFINITY;
         });
@@ -217,7 +270,8 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
           if (trailEnt) trailDS.entities.remove(trailEnt);
           entityMapRef.current.delete(id);
           trailEntityRef.current.delete(id);
-          trailPointsRef.current.delete(id);
+          livePtsRef.current.delete(id);
+          trailSigRef.current.delete(id);
         }
       }
       prevIdsRef.current = currentIds;
@@ -239,6 +293,7 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
       const cBaseline      = Cesium.Color.fromCssColorString('#8aa4b8').withAlpha(0.75);
       const tintLive       = Cesium.Color.WHITE;
       const tintBaseline   = new Cesium.Color(1, 1, 1, 0.45);
+      const now            = Date.now();
 
       // Add / update ships + trails
       for (const ship of ships) {
@@ -253,38 +308,41 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
         const rawFlag    = ship.flag || ship.country || '';
         const resolved   = rawFlag ? resolveCountry(rawFlag) : null;
         const countryTag = (resolved && resolved.code !== '??') ? `[${resolved.code}]` : '';
-        const shipLabel  = [countryTag, ship.name || id, ship.isBaseline && '(last known)'].filter(Boolean).join(' ');
-        const tint       = ship.isBaseline && !isTracked ? tintBaseline : tintLive;
-        const labelColor = isTracked ? cTracked : ship.isBaseline ? cBaseline : cShip;
+        // How old the AIS report is: warships report irregularly and leave
+        // receiver coverage, so a position can be minutes or hours old
+        const age        = ageMinutes(ship);
+        const stale      = age != null && age > STALE_MIN;
+        const ageTag     = age != null && age > AGE_LABEL_MIN ? `· ${ageText(age)}` : '';
+        const shipLabel  = [countryTag, ship.name || id, ship.isBaseline && '(last known)', ageTag].filter(Boolean).join(' ');
+        const tint       = (ship.isBaseline || stale) && !isTracked ? tintBaseline : tintLive;
+        const labelColor = isTracked ? cTracked : (ship.isBaseline || stale) ? cBaseline : cShip;
 
-        // ── Trail history ───────────────────────────────────────────────────
-        if (!trailPointsRef.current.has(id)) trailPointsRef.current.set(id, []);
-        const pts  = trailPointsRef.current.get(id);
-        const last = pts[pts.length - 1];
-        // Minimum movement: 200 m (filters GPS jitter while at anchor)
-        const moved = !last || Cesium.Cartesian3.distance(last, position) > 200;
-        if (moved) {
-          pts.push(position);
-          if (pts.length > MAX_TRAIL_POINTS) pts.splice(0, pts.length - MAX_TRAIL_POINTS);
+        // ── Trail: server route + reports received since ────────────────────
+        const reportT = Date.parse(ship.lastSeen || '');
+        let live = livePtsRef.current.get(id);
+        if (!live) { live = []; livePtsRef.current.set(id, live); }
+        if (Number.isFinite(reportT) && (!live.length || reportT > live[live.length - 1].t)) {
+          live.push({ t: reportT, lat: ship.lat, lon: ship.lon });
+          while (live.length && (now - live[0].t > TRACK_MAX_MS || live.length > MAX_TRAIL_POINTS)) live.shift();
         }
+        const stretch = TRAIL_RANGE > 0 ? lastStretch(mergeTrack(serverTrackRef.current.get(String(id)), live)) : [];
+        const sig = stretch.length ? `${stretch.length}:${stretch[0].t}:${stretch[stretch.length - 1].t}` : '';
+        const changed = trailSigRef.current.get(id) !== sig;
+        trailSigRef.current.set(id, sig);
 
         const cesiumColor = Cesium.Color.fromCssColorString(color);
 
         // ── Polyline trail ──────────────────────────────────────────────────
-        if (TRAIL_RANGE > 0 && pts.length >= 2) {
+        if (stretch.length >= 2) {
+          const pts = stretch.map(p => Cesium.Cartesian3.fromDegrees(p.lon, p.lat, 0));
           if (trailEntityRef.current.has(id)) {
-            // Only rebuild positions when trail actually grew (ship moved).
-            // Without this guard, every update recreates a ConstantProperty
-            // and copies the whole pts array even when the ship is at anchor.
-            if (moved) {
-              trailEntityRef.current.get(id).polyline.positions =
-                new Cesium.ConstantProperty(pts.slice());
-            }
+            // Rebuild only when the drawn stretch changed (not on every update at anchor)
+            if (changed) trailEntityRef.current.get(id).polyline.positions = new Cesium.ConstantProperty(pts);
           } else {
             const te = trailDS.entities.add({
               id: `ship-trail-${id}`,
               polyline: {
-                positions: new Cesium.ConstantProperty(pts.slice()),
+                positions: new Cesium.ConstantProperty(pts),
                 width: 1.5,
                 material: new Cesium.PolylineGlowMaterialProperty({
                   glowPower: 0.10,
@@ -297,7 +355,8 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
             });
             trailEntityRef.current.set(id, te);
           }
-        } else if (TRAIL_RANGE === 0 && trailEntityRef.current.has(id)) {
+        } else if (trailEntityRef.current.has(id)) {
+          // Mobile (no trails), or the ship has only one point since its last gap
           trailDS.entities.remove(trailEntityRef.current.get(id));
           trailEntityRef.current.delete(id);
         }
@@ -376,11 +435,8 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
     } finally {
       shipDS.entities.resumeEvents();
       trailDS.entities.resumeEvents();
-      // Persist trails to IndexedDB (debounced 5s)
-      clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = setTimeout(() => idbSaveTrails('ship', trailPointsRef.current), 15_000);
     }
-  }, [viewer, ships, visible, trackedList, isMobile, getDS]);
+  }, [viewer, ships, visible, trackedList, isMobile, getDS, tracksVersion]);
 
   return null;
 };

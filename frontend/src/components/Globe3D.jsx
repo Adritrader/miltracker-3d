@@ -87,8 +87,11 @@ function buildImageryProvider(basemap) {
 // ("TypeError: Cannot read properties of undefined (reading 'tilingScheme')").
 const IMAGERY_PROVIDER = buildImageryProvider('dark');
 
-const Globe3D = ({ onViewerReady, onEntityClick, spaceView = false, basemap = 'dark', children }) => {
+const Globe3D = ({ onViewerReady, onEntityClick, onClusterClick, spaceView = false, basemap = 'dark', children }) => {
   const viewerRef = useRef(null);
+  // Read through a ref: the init effect below must not re-run when it changes
+  const clusterClickRef = useRef(onClusterClick);
+  clusterClickRef.current = onClusterClick;
   const cameraInitialized = useRef(false);
   const imageryInitialized = useRef(false);   // guard: prevents re-init on spurious re-calls
   const [globeReady, setGlobeReady] = useState(false);
@@ -211,7 +214,15 @@ const Globe3D = ({ onViewerReady, onEntityClick, spaceView = false, basemap = 'd
         // click opens the next one.
         const pos = picked.primitive?.position;
         const members = picked.id.filter(e => e?._milData);
-        if (members.length && viewer.camera.positionCartographic.height < 30_000) {
+        if (members.length && clusterClickRef.current) {
+          // App shows the list of ships in the badge
+          const c = pos ? Cesium.Cartographic.fromCartesian(pos) : null;
+          clusterClickRef.current(members.map(e => e._milData), {
+            x: click.position.x, y: click.position.y,
+            lat: c ? Cesium.Math.toDegrees(c.latitude) : null,
+            lon: c ? Cesium.Math.toDegrees(c.longitude) : null,
+          });
+        } else if (members.length && viewer.camera.positionCartographic.height < 30_000) {
           const key = members.map(e => e.id).join(',');
           clusterCycle.i = clusterCycle.key === key ? clusterCycle.i + 1 : 0;
           clusterCycle.key = key;

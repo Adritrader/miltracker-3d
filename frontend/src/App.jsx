@@ -25,6 +25,8 @@ import NewsPanel from './components/NewsPanel.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import CoordinateHUD from './components/CoordinateHUD.jsx';
 import NewsClusterModal from './components/NewsClusterModal.jsx';
+import ShipClusterList from './components/ShipClusterList.jsx';
+import { useOwnChannel } from './hooks/useOwnChannel.js';
 import MapLayerSwitcher from './components/MapLayerSwitcher.jsx';
 import TrackingPanel from './components/TrackingPanel.jsx';
 import TimelinePanel from './components/TimelinePanel.jsx';
@@ -47,6 +49,7 @@ const CameraModal = lazy(() => import('./components/CameraModal.jsx'));
 const LegalModal = lazy(() => import('./components/LegalModal.jsx'));
 const AuthModal = lazy(() => import('./components/AuthModal.jsx'));
 const NewsletterModal = lazy(() => import('./components/NewsletterModal.jsx'));
+import SiteBanner from './components/SiteBanner.jsx';
 const AccountPanel = lazy(() => import('./components/AccountPanel.jsx'));
 
 const RC_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY || '';
@@ -85,6 +88,7 @@ function App() {
   const [selectedEntity, setSelectedEntity] = useState(null);
   const [entityViews, setEntityViews] = useState(0); // entity cards opened this visit (gates the promo)
   const [newsCluster, setNewsCluster] = useState(null); // array of news items for cluster modal
+  const [shipCluster, setShipCluster] = useState(null); // { ships, x, y, lat, lon } — ships in a clicked badge
   // F1: restore filters from localStorage; merge with DEFAULT_FILTERS so new keys always have a value
   const [filters, setFilters] = useState(() => {
     try {
@@ -118,7 +122,24 @@ function App() {
   const [legalPage, setLegalPage] = useState(null); // 'privacy' | 'cookies' | 'terms'
   const [authOpen, setAuthOpen] = useState(false);
   const [newsletterOpen, setNewsletterOpen] = useState(false);
-  const [pricingOpen, setPricingOpen] = useState(false);
+  // /pro page buttons link to /?upgrade=annual|monthly: open the pricing modal
+  const [pricingOpen, setPricingOpen] = useState(() => {
+    try { return ['annual', 'monthly', '1'].includes(new URLSearchParams(window.location.search).get('upgrade')); }
+    catch { return false; }
+  });
+  const [pricingPlan] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get('upgrade') === 'monthly' ? 'monthly' : 'annual'; }
+    catch { return 'annual'; }
+  });
+  const [pricingFromProPage, setPricingFromProPage] = useState(pricingOpen);
+  useEffect(() => {
+    // Drop ?upgrade= so a reload does not reopen the modal
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('upgrade')) {
+      url.searchParams.delete('upgrade');
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, []);
   const [accountOpen, setAccountOpen] = useState(false);
   const [checkoutBanner, setCheckoutBanner] = useState(() => {
     // Show success/cancel banner if redirected back from Stripe Checkout
@@ -376,6 +397,7 @@ function App() {
   }, []);
 
   const handleEntityClick = useCallback((entity) => {
+    setShipCluster(null);
     // §0.18: news-cluster entities now carry _milData with type='news-cluster'
     // so Globe3D's single handler can route them here instead of NewsLayer's own handler
     if (entity?.type === 'news-cluster') {
@@ -394,6 +416,29 @@ function App() {
       : e.type || 'other';
     track('select_content', { content_type: kind, item_id: String(e.icao24 || e.mmsi || e.id || '').slice(0, 64) });
   }, [selectedEntity]);
+
+  // Ship badge: list its ships; picking one opens its card
+  const handleShipCluster = useCallback((ships, at) => {
+    setShipCluster({ ships, ...at });
+  }, []);
+  const handleShipClusterZoom = useCallback(() => {
+    const v = viewerRef.current;
+    const c = shipCluster;
+    if (c && v && !v.isDestroyed() && c.lat != null) {
+      const h = Math.max(v.camera.positionCartographic.height * 0.2, 3_000);
+      v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(c.lon, c.lat, h), duration: 1 });
+    }
+    setShipCluster(null);
+  }, [shipCluster]);
+  const closeShipCluster = useCallback(() => setShipCluster(null), []);
+
+  // Our YouTube channel: anyone can watch it in the map while it broadcasts
+  const ownChannel = useOwnChannel();
+  const [ownLiveOpen, setOwnLiveOpen] = useState(false);
+  const handleWatchLive = useCallback(() => {
+    setOwnLiveOpen(true);
+    track('watch_live', { channel: 'LiveWar3D News' });
+  }, []);
 
   const handleNewsSelect = useCallback((newsItem) => {
     setSelectedEntity(newsItem);
@@ -531,7 +576,7 @@ function App() {
       <div className="scan-overlay" aria-hidden="true" />
 
       {/* 3D Globe */}
-      <Globe3D onViewerReady={handleViewerReady} onEntityClick={handleEntityClick} spaceView={spaceView} basemap={basemap}>
+      <Globe3D onViewerReady={handleViewerReady} onEntityClick={handleEntityClick} onClusterClick={handleShipCluster} spaceView={spaceView} basemap={basemap}>
         {/* Data layers — each wrapped in ErrorBoundary so a crash in one layer doesn't kill the globe */}
         <ErrorBoundary name="AircraftLayer" silent>
         <AircraftLayer
@@ -783,6 +828,16 @@ function App() {
         />
       )}
 
+      {shipCluster && (
+        <ShipClusterList
+          cluster={shipCluster}
+          onPick={handleEntityClick}
+          onZoom={handleShipClusterZoom}
+          onClose={closeShipCluster}
+          isMobile={isMobile}
+        />
+      )}
+
       {/* Toasts for rare airborne aircraft (bombers, emergency squawks…) */}
       <NotableFlights aircraft={filteredAircraft} onSelect={handleNotableSelect} isMobile={isMobile} />
 
@@ -845,6 +900,8 @@ function App() {
         onNewsletterOpen={handleOpenNewsletter}
         speedUnit={speedUnit}
         onToggleSpeedUnit={handleToggleSpeedUnit}
+        channelLive={!!ownChannel?.live}
+        onWatchLive={handleWatchLive}
       />
 
       {/* Full blocking overlay — only when there's truly nothing cached to show */}
@@ -873,6 +930,18 @@ function App() {
       )}
 
       </div>{/* end UI overlay wrapper (uiHidden) */}
+
+      {/* Our channel's live broadcast — free for everyone */}
+      {ownLiveOpen && ownChannel?.live && (
+        <Suspense fallback={null}>
+        <CameraModal
+          camera={{ name: ownChannel.name, location: 'Our channel on YouTube', kind: 'tv', conflictZone: 'tv',
+            feedType: 'IFRAME', feedUrl: ownChannel.feedUrl, watchUrl: ownChannel.watchUrl, source: ownChannel.name, checkedAt: ownChannel.checkedAt,
+            note: 'Our own YouTube channel.' }}
+          onClose={() => setOwnLiveOpen(false)}
+        />
+        </Suspense>
+      )}
 
       {/* Camera live viewer modal */}
       {selectedCamera && isPro && (
@@ -920,7 +989,9 @@ function App() {
       {/* Pricing / upgrade modal (opened manually) */}
       {pricingOpen && (
         <PromoModal
-          onClose={() => setPricingOpen(false)}
+          onClose={() => { setPricingOpen(false); setPricingFromProPage(false); }}
+          initialPlan={pricingFromProPage ? pricingPlan : 'annual'}
+          source={pricingFromProPage ? 'pro_page' : undefined}
           authUser={authUser}
           onOpenAuth={() => { setPricingOpen(false); setAuthOpen(true); }}
         />
@@ -963,6 +1034,9 @@ function App() {
           <button onClick={() => setDeepLinkMissing(null)} aria-label="Dismiss" className="ml-4 opacity-60 hover:opacity-100">×</button>
         </div>
       )}
+
+      {/* Announcement bar set in /admin (hidden while another top banner shows) */}
+      <SiteBanner isPro={isPro} hidden={uiHidden || !!checkoutBanner || !!deepLinkMissing} />
 
       {/* Newsletter subscription modal */}
       {newsletterOpen && (

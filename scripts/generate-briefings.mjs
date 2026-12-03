@@ -296,6 +296,7 @@ const HEADER = `<header>
   <nav>
     <a href="/">Live Map</a>
     <a href="/briefings/">Briefings</a>
+    <a href="/pro">Pro</a>
     <a href="/about.html">About</a>
   </nav>
 </header>`;
@@ -455,6 +456,7 @@ function sitemap(dates) {
     url('/', DATE, 'hourly', '1.0', img),
     url('/briefings/', DATE, 'daily', '0.9'),
     ...ZONES.filter(z => z.page).map(z => url(`/${z.page}`, DATE, 'daily', '0.9')),
+    url('/pro', fileDate('pro.html', '2026-12-03'), 'monthly', '0.8'),
     url('/about.html', fileDate('about.html', '2026-07-29'), 'monthly', '0.6'),
     url('/privacy.html', fileDate('privacy.html', '2026-07-29'), 'yearly', '0.3'),
     url('/terms.html', fileDate('terms.html', '2026-07-29'), 'yearly', '0.3'),

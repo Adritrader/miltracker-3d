@@ -523,3 +523,13 @@ GRANT  EXECUTE ON FUNCTION analytics_fleet_composition(INT), analytics_aircraft_
   analytics_news_by_source(INT), analytics_alerts_by_severity(INT) TO service_role;
 
 -- profiles keeps its "Users can read own profile" policy (frontend plan check)
+
+-- ──────────────────────────────────────────────────────────────────────────
+-- App settings (admin panel: announcement bar) — same as 007_app_settings.sql
+-- ──────────────────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.app_settings (
+  key         text        PRIMARY KEY,
+  value       jsonb,
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;

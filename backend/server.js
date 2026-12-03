@@ -11,6 +11,7 @@ import helmet from 'helmet';
 import { fetchAircraft } from './services/opensky.js';
 import { fetchShips } from './services/vesselFinder.js';
 import { startAisLive, saveAisState, aisStatus } from './services/aisLive.js';
+import { recordShipTracks, getShipTracks, loadShipTracks, saveShipTracks } from './services/shipTracks.js';
 import { fetchGDELTNews, fetchNewsAPI, fetchRSSFeeds, geocodeNewsItem, getFeedHealth } from './services/newsService.js';
 import { getGdeltStatus } from './services/gdeltClient.js';
 import { analyzeThreats, analyzeLocalDanger, alertsFromNews, computeHotspots, probeGeminiModel } from './services/aiDanger.js';
@@ -21,14 +22,15 @@ import { loadCache, saveCache } from './services/diskCache.js';
 import { fetchConflictEvents } from './services/conflictService.js';
 import { recordSnapshot, getReplay, getTimeRange, saveHistory } from './services/positionTracker.js';
 import { enrichWithCarrierOps } from './services/carrierAirWing.js';
-import { getCameras, startCameraHealth, cameraSummary } from './services/cameraService.js';
-import { maybeTweetAlert, tweetNow, tweetingStatus } from './services/twitterService.js';
-import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, analyticsOverview, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, listAuthUsers, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
+import { getCameras, startCameraHealth, cameraSummary, ownChannelStatus, startOwnChannelCheck } from './services/cameraService.js';
+import { maybeTweetAlert, tweetingStatus } from './services/twitterService.js';
+import { createAdminRouter } from './routes/admin.js';
+import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, analyticsOverview, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
 import { identifyAircraft, enrichBatchWithIntel, getCachedIntel, getIntelCacheStats } from './services/aiAircraftIntel.js';
 import { getAircraftPhoto } from './services/aircraftPhotos.js';
-import { requirePro, attachViewer, isAdminEmail, forgetPlan, refreshPlan } from './services/access.js';
+import { requirePro, attachViewer, isAdminUser, forgetPlan, refreshPlan } from './services/access.js';
 import { recordRegionActivity, getRegionActivity } from './services/regionActivity.js';
-import { isStripeEnabled, createCheckoutSession, createPortalSession, constructWebhookEvent, planFromSubscription, listPaidSubscriptions } from './services/stripeService.js';
+import { isStripeEnabled, createCheckoutSession, createPortalSession, constructWebhookEvent, planFromSubscription } from './services/stripeService.js';
 
 
 const ALLOWED_ORIGINS = (origin, cb) => {
@@ -57,6 +59,7 @@ const ALLOWED_ORIGINS = (origin, cb) => {
 const app = express();
 app.set('trust proxy', 1); // S4: respect X-Forwarded-For behind Railway proxy so rate-limiter uses real client IP
 const httpServer = createServer(app);
+const SERVER_STARTED_AT = new Date();
 const io = new Server(httpServer, {
   cors: { origin: ALLOWED_ORIGINS, methods: ['GET', 'POST'] },
   maxHttpBufferSize: 5e6, // 5 MB — prevents silent disconnects with large payloads (A5)
@@ -337,12 +340,23 @@ app.get('/api/status', async (req, res) => {
 
 app.get('/api/aircraft', (req, res) => res.json(cache.aircraft));
 app.get('/api/ships',    (req, res) => res.json(cache.ships));
+// Recent route of each ship on the map: last continuous stretch, [[tSec, lat, lon], ...]
+app.get('/api/ships/tracks', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json(getShipTracks(cache.ships.map(s => s.mmsi || s.id)));
+});
 app.get('/api/news',     (req, res) => res.json(cache.news));
 app.get('/api/alerts',   (req, res) => res.json(cache.alerts));
 app.get('/api/hotspots', (req, res) => res.json(cache.hotspots));
 app.get('/api/conflicts',(req, res) => res.json(cache.conflicts));
 // Pro only (checked on the server — it used to be hidden only in the browser)
 app.get('/api/cameras', requirePro, (req, res) => res.json(getCameras()));
+
+// Our YouTube channel: is it broadcasting now? (public — the map shows a LIVE button)
+app.get('/api/live-channel', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json(ownChannelStatus());
+});
 // Timeline replay (Pro): last hour of positions in the compact format of
 // positionTracker.js — gzip by the compression middleware (~9 MB → well under 1 MB)
 app.get('/api/timeline', requirePro, (req, res) => {
@@ -656,22 +670,8 @@ app.get('/api/analytics/alerts-by-severity', requirePro, async (req, res) => {
   }
 });
 
-// ─── Admin: manual tweet trigger ─────────────────────────────────────────────
-app.post('/api/admin/tweet', async (req, res) => {
-  const secret = req.headers['x-admin-secret'];
-  if (!secret || secret !== process.env.ADMIN_SECRET) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-  try {
-    // Pick most recent critical alert, or post a generic launch tweet
-    const alert = cache.alerts.find(a => a.severity === 'critical') || null;
-    await tweetNow(alert);
-    res.json({ ok: true, tweeted: alert?.title || 'Generic launch tweet' });
-  } catch (err) {
-    console.error('[Admin] tweet error:', err.message);
-    res.status(500).json({ error: 'Failed to post tweet' });
-  }
-});
+// ─── Admin panel API + public announcement bar (routes/admin.js) ────────────
+app.use(createAdminRouter({ getAlerts: () => cache.alerts, startedAt: SERVER_STARTED_AT }));
 
 // ─── reCAPTCHA v2 server-side verification ───────────────────────────────────
 app.post('/api/auth/verify-recaptcha', async (req, res) => {
@@ -735,10 +735,10 @@ async function requireAuth(req, res, next) {
   next();
 }
 
-// isAdminEmail (permanent Pro, server-side ADMIN_EMAILS) lives in services/access.js
+// isAdminUser (permanent Pro: ADMIN_EMAILS + verified email) lives in services/access.js
 
 app.get('/api/profile', requireAuth, async (req, res) => {
-  const isAdmin = isAdminEmail(req.user.email);
+  const isAdmin = isAdminUser(req.user);
   // Re-check the plan on every profile load (login, account panel): a paying
   // customer whose profile row is missing gets it restored from Stripe here
   const isPro = await refreshPlan(req.user).catch(() => false);
@@ -790,42 +790,6 @@ app.post('/api/stripe/checkout', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('[Stripe] checkout error:', err.message);
     res.status(500).json({ error: 'Failed to create checkout session' });
-  }
-});
-
-// ─── Admin: paying subscribers and whether their account has Pro ─────────────
-// For each paid Stripe subscription: does a LiveWar3D account with that email
-// exist in this Supabase project, and does it have Pro? Customers without an
-// account (signed up in the previous project) must register again with the
-// same email; Pro is then restored on login (services/access.js).
-app.get('/api/admin/subscribers', requireAuth, async (req, res) => {
-  if (!isAdminEmail(req.user.email)) return res.status(403).json({ error: 'Admins only' });
-  if (!isStripeEnabled()) return res.status(503).json({ error: 'Payments not configured' });
-  try {
-    const [subs, users] = await Promise.all([listPaidSubscriptions(), listAuthUsers()]);
-    const byEmail = new Map(users.filter(u => u.email).map(u => [u.email.toLowerCase(), u]));
-    const rows = [];
-    for (const s of subs) {
-      const u = s.email ? byEmail.get(s.email.toLowerCase()) : null;
-      let profilePro = false;
-      if (u) { try { const p = await getProfile(u.id); profilePro = p?.plan === 'pro'; } catch { /* no row */ } }
-      rows.push({
-        email: s.email, status: s.status, interval: s.interval, amount: s.amount, currency: s.currency,
-        periodEnd: s.periodEnd, cancelAtPeriodEnd: s.cancelAtPeriodEnd,
-        hasAccount: !!u, emailVerified: !!(u?.email_confirmed_at || u?.confirmed_at),
-        profilePro, linkedToAccount: !!u && s.linkedUserId === u.id,
-      });
-    }
-    res.set('Cache-Control', 'private, no-store');
-    res.json({
-      paidSubscriptions: rows.length,
-      withPro: rows.filter(r => r.profilePro).length,
-      withoutAccount: rows.filter(r => !r.hasAccount).length,
-      rows,
-    });
-  } catch (err) {
-    console.error('[Admin] subscribers error:', err.message);
-    res.status(500).json({ error: 'Failed to build the report' });
   }
 });
 
@@ -919,6 +883,7 @@ async function pollAircraft() {
 async function pollShips() {
   try {
     const ships = await fetchShips();
+    recordShipTracks(ships);   // routes with report times (services/shipTracks.js)
     cache.ships = ships;
     cache.lastShipUpdate = new Date().toISOString();
     const shipHash = hashArr(ships);
@@ -1191,6 +1156,8 @@ httpServer.listen(PORT, () => {
   if (cache.news.length) recomputeAlerts({ tweet: false, archive: false });
 
   // Initial fetch (the AIS stream starts first: ships appear as reports arrive)
+  loadShipTracks();
+  setInterval(saveShipTracks, 5 * 60_000);
   startAisLive();
   pollAircraft();
   pollShips();
@@ -1202,6 +1169,7 @@ httpServer.listen(PORT, () => {
   console.log(`[AI] Providers: ${getAIStatus().providers.join(' → ') || 'none (rule-based only)'}; news review: ${classifierEnabled() ? 'on' : 'off'}`);
   probeOllama();
   startCameraHealth();
+  startOwnChannelCheck();
   if (process.env.GEMINI_API_KEY) probeGeminiModel(process.env.GEMINI_API_KEY);
   // If no cached insight, allow the analysis on the very first news poll (no stagger).
   // If an insight already exists from disk cache, stagger by 5 min to avoid quota burn on rapid redeploys.
@@ -1234,6 +1202,7 @@ async function shutdown(signal) {
   // Flush the timeline buffer (otherwise up to 5 min of replay history is lost per redeploy)
   try { saveHistory(); } catch (err) { console.error('[Server] history flush failed:', err.message); }
   try { saveAisState(); } catch (err) { console.error('[Server] AIS state flush failed:', err.message); }
+  try { saveShipTracks(); } catch (err) { console.error('[Server] ship tracks flush failed:', err.message); }
   // Stop accepting new HTTP/WebSocket connections
   io.close(() => console.log('[Server] Socket.io closed'));
   httpServer.close(() => {

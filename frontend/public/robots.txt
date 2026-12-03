@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin
 
 # ── AI crawlers — explicitly allowed (site is free OSINT content, built to be cited) ──
 User-agent: GPTBot

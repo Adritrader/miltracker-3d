@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Google Analytics (same Consent Mode v2 defaults as the live map) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-9TWFX4C3K2"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    (function () {
+      var analytics = 'denied';
+      try {
+        var c = JSON.parse(localStorage.getItem('lw3d_cookie_consent') || 'null');
+        if (c && c.analytics === true) analytics = 'granted';
+      } catch (e) {}
+      gtag('consent', 'default', {
+        analytics_storage: analytics, ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'
+      });
+    })();
+    gtag('js', new Date());
+    gtag('config', 'G-9TWFX4C3K2');
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LiveWar3D Pro — History, Timeline Replay, Live Cameras &amp; AI Analysis</title>
+  <meta name="description" content="LiveWar3D Pro adds flight and ship history, timeline replay, live conflict cameras and 24/7 news TV, AI threat analysis, watch-zone alerts, SITREP reports and CSV export to the free live military map. $9.99/month or $79.99/year." />
+  <link rel="canonical" href="https://livewar3d.com/pro" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#050810" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="LiveWar3D" />
+  <meta property="og:title" content="LiveWar3D Pro — the full picture behind the live map" />
+  <meta property="og:description" content="History, timeline replay, live cameras, AI analysis and alerts on top of the free live military map." />
+  <meta property="og:url" content="https://livewar3d.com/pro" />
+  <meta property="og:image" content="https://livewar3d.com/images/pro/live-map.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@livewar3d" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "name": "LiveWar3D Pro",
+    "description": "Pro plan of LiveWar3D, the live 3D military tracking map: flight and ship history, timeline replay, live cameras, AI threat analysis, watch-zone alerts, SITREP reports and CSV export.",
+    "brand": { "@type": "Brand", "name": "LiveWar3D" },
+    "image": "https://livewar3d.com/images/pro/live-map.jpg",
+    "url": "https://livewar3d.com/pro",
+    "offers": [
+      { "@type": "Offer", "name": "Monthly", "price": "9.99", "priceCurrency": "USD", "availability": "https://schema.org/InStock", "url": "https://livewar3d.com/?upgrade=monthly",
+        "priceSpecification": { "@type": "UnitPriceSpecification", "price": "9.99", "priceCurrency": "USD", "billingDuration": "P1M" } },
+      { "@type": "Offer", "name": "Annual", "price": "79.99", "priceCurrency": "USD", "availability": "https://schema.org/InStock", "url": "https://livewar3d.com/?upgrade=annual",
+        "priceSpecification": { "@type": "UnitPriceSpecification", "price": "79.99", "priceCurrency": "USD", "billingDuration": "P1Y" } }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      { "@type": "Question", "name": "Is the live map still free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Live military aircraft, warships, conflict events and danger zones stay free, with no account needed. Pro adds history, replay, cameras, AI analysis and alerts." } },
+      { "@type": "Question", "name": "How do I pay?", "acceptedAnswer": { "@type": "Answer", "text": "By card through Stripe. Your card details go to Stripe and never reach LiveWar3D's servers." } },
+      { "@type": "Question", "name": "Can I cancel?", "acceptedAnswer": { "@type": "Answer", "text": "Yes, at any time from Account → Manage billing & invoices. There is no minimum term." } },
+      { "@type": "Question", "name": "Where does the data come from?", "acceptedAnswer": { "@type": "Answer", "text": "Public sources only: ADS-B and AIS transponder networks, NASA FIRMS, GDELT, ACLED and news feeds. Aircraft and ships that switch their transponders off are not shown." } }
+    ]
+  }
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif; background: #050810; color: #c0cfe0; line-height: 1.6; }
+    a { color: #00e5ff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header { border-bottom: 1px solid rgba(0,229,255,0.15); background: rgba(0,229,255,0.04); }
+    .bar { max-width: 1100px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .logo { font-weight: 700; color: #00e5ff; letter-spacing: 0.06em; }
+    nav a { margin-left: 18px; color: #8a9bb0; font-size: 0.92rem; }
+    nav a[aria-current="page"] { color: #fff; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+    .hero { display: grid; grid-template-columns: 1fr; gap: 36px; padding: 56px 0 40px; text-align: center; }
+    .eyebrow { color: #00ff88; font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
+    h1 { color: #fff; font-size: clamp(1.9rem, 4.2vw, 2.9rem); line-height: 1.15; font-weight: 800; margin: 12px auto 16px; max-width: 820px; }
+    .lead { color: #9aabbf; font-size: 1.1rem; max-width: 680px; margin: 0 auto; }
+    .ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+    .btn { display: inline-block; padding: 13px 26px; border-radius: 8px; font-weight: 700; font-size: 1rem; transition: opacity .15s; }
+    .btn:hover { text-decoration: none; opacity: .88; }
+    .btn-primary { background: #00ff88; color: #04140c; }
+    .btn-ghost { border: 1px solid rgba(255,255,255,0.22); color: #e2e8f0; }
+    .fine { color: #6f8197; font-size: 0.85rem; margin-top: 12px; }
+    .shot { border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 30px 80px rgba(0,0,0,0.55); width: 100%; height: auto; display: block; }
+    figure figcaption { color: #6f8197; font-size: 0.82rem; margin-top: 8px; text-align: center; }
+    section { padding: 48px 0; }
+    h2 { color: #fff; font-size: 1.6rem; font-weight: 750; margin-bottom: 8px; }
+    .sub { color: #8a9bb0; margin-bottom: 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+    .card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 20px; }
+    .card h3 { color: #e8f1fb; font-size: 1.02rem; margin-bottom: 6px; }
+    .card p { color: #8a9bb0; font-size: 0.93rem; }
+    .card .ico { font-size: 1.3rem; display: block; margin-bottom: 8px; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: center; }
+    .split ul { list-style: none; }
+    .split li { padding: 8px 0 8px 28px; position: relative; color: #b5c3d3; }
+    .split li::before { content: '✓'; position: absolute; left: 0; color: #00ff88; font-weight: 700; }
+    .card-shot { max-width: 420px; margin: 0 auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    th, td { padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: left; }
+    th { color: #8a9bb0; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    td:nth-child(2), td:nth-child(3), th:nth-child(2), th:nth-child(3) { text-align: center; width: 130px; }
+    td:nth-child(3) { color: #00ff88; font-weight: 600; }
+    td:nth-child(2) { color: #6f8197; }
+    .table-wrap { overflow-x: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; }
+    .prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 340px)); gap: 20px; justify-content: center; }
+    .price { position: relative; border-radius: 14px; padding: 28px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); text-align: center; }
+    .price.best { border-color: rgba(0,255,136,0.5); background: rgba(0,255,136,0.05); }
+    .badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: #00ff88; color: #04140c; font-size: 0.75rem; font-weight: 800; padding: 3px 12px; border-radius: 99px; letter-spacing: 0.05em; }
+    .price h3 { color: #e8f1fb; font-size: 1.05rem; }
+    .amount { color: #fff; font-size: 2.4rem; font-weight: 800; margin: 10px 0 2px; }
+    .amount small { font-size: 1rem; color: #8a9bb0; font-weight: 500; }
+    .price p { color: #8a9bb0; font-size: 0.9rem; min-height: 2.8em; }
+    .price .btn { margin-top: 16px; width: 100%; }
+    .faq details { border-bottom: 1px solid rgba(255,255,255,0.08); padding: 16px 0; }
+    .faq summary { color: #e8f1fb; font-weight: 600; cursor: pointer; }
+    .faq details p { color: #8a9bb0; margin-top: 8px; }
+    .final { text-align: center; padding: 56px 0 72px; }
+    footer { border-top: 1px solid rgba(255,255,255,0.08); padding: 24px; text-align: center; color: #4a5568; font-size: 0.85rem; }
+    footer a { color: #8a9bb0; margin: 0 8px; }
+    @media (max-width: 800px) {
+      .split { grid-template-columns: 1fr; }
+      nav a { margin-left: 12px; }
+      td:nth-child(2), td:nth-child(3), th:nth-child(2), th:nth-child(3) { width: 80px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <a href="/" class="logo">LIVEWAR3D</a>
+    <nav>
+      <a href="/">Live Map</a>
+      <a href="/briefings/">Briefings</a>
+      <a href="/pro" aria-current="page">Pro</a>
+      <a href="/about.html">About</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <div class="eyebrow">LiveWar3D Pro</div>
+      <h1>The live map shows where they are. Pro shows where they've been — and tells you when they move.</h1>
+      <p class="lead">History, timeline replay, live conflict cameras, AI threat analysis and watch-zone alerts, on top of the free live map of military aircraft and warships.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="/?upgrade=annual">Get Pro — $79.99/year</a>
+        <a class="btn btn-ghost" href="/?upgrade=monthly">Monthly — $9.99</a>
+      </div>
+      <p class="fine">Secure payment by Stripe · cancel any time · the live map stays free</p>
+    </div>
+    <figure>
+      <img class="shot" src="/images/pro/live-map.jpg" width="1600" height="900"
+           alt="LiveWar3D live map over Europe and the Middle East: military aircraft and warships, conflict and danger zones, and the threat alerts panel" />
+      <figcaption>The live map, as anyone sees it for free. Pro unlocks the panels and layers marked PRO.</figcaption>
+    </figure>
+  </div>
+
+  <section>
+    <h2>What Pro adds</h2>
+    <p class="sub">Everything in the free map, plus:</p>
+    <div class="grid">
+      <div class="card"><span class="ico" aria-hidden="true">⏪</span><h3>Timeline replay</h3><p>Scrub back through the last hour of aircraft and ship movements on the globe.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🧭</span><h3>Flight &amp; ship history</h3><p>Trails and altitude/speed profiles for up to 7 days, not just the last 6 hours.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">📺</span><h3>Live cameras &amp; 24/7 news TV</h3><p>Webcams from conflict regions and live news channels, checked every 30 minutes so dead streams are hidden.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🤖</span><h3>AI threat analysis</h3><p>A running AI brief of the global situation, and AI identification of individual aircraft: unit, mission, base.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🛎</span><h3>Watch zones</h3><p>Pick zones and roles — bombers, ISR, tankers, fighters, drones — and get an alert when one enters.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">📰</span><h3>Unlimited news, alerts &amp; tracking</h3><p>The full news feed pinned on the globe, every threat alert, and as many tracked aircraft and ships as you want.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">📄</span><h3>SITREP reports</h3><p>A situation report of the current picture, and a clean capture of the map to share.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">📊</span><h3>Analytics &amp; CSV export</h3><p>Fleet composition, activity by hour, top aircraft, conflicts by zone — and aircraft and ship lists in CSV.</p></div>
+    </div>
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>Every aircraft, in detail</h2>
+      <p class="sub">The aircraft card is free. Pro adds the AI identification and longer history behind it.</p>
+      <ul>
+        <li>Type, role, registration, country and squawk</li>
+        <li>Altitude and speed profile of the flight</li>
+        <li>AI intel: likely squadron, role and home base, with a confidence level</li>
+        <li>Trail of the last 7 days and replay on the globe</li>
+        <li>Track as many aircraft and ships as you want</li>
+      </ul>
+    </div>
+    <figure class="card-shot">
+      <img class="shot" src="/images/pro/aircraft-card.jpg" width="884" height="1085"
+           alt="Aircraft card of a Royal Air Force A400M Atlas: callsign, registration, type, role, altitude, speed, squawk and a six-hour altitude and speed profile" />
+      <figcaption>A live aircraft card (photo left out).</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Free and Pro</h2>
+    <p class="sub">The live picture stays free. Pro is for following it over time.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Feature</th><th>Free</th><th>Pro</th></tr></thead>
+        <tbody>
+          <tr><td>Live military aircraft (ADS-B)</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Live warship tracking</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Conflict events and danger zones on the globe</td><td>✓</td><td>✓</td></tr>
+          <tr><td>News feed</td><td>5 items</td><td>Unlimited</td></tr>
+          <tr><td>Threat alerts</td><td>3 alerts</td><td>Unlimited</td></tr>
+          <tr><td>Tracked aircraft &amp; ships</td><td>2 (account)</td><td>Unlimited</td></tr>
+          <tr><td>Country &amp; mission filters</td><td>—</td><td>✓</td></tr>
+          <tr><td>Regional activity vs 24 h</td><td>—</td><td>✓</td></tr>
+          <tr><td>AI threat analysis</td><td>—</td><td>✓</td></tr>
+          <tr><td>Historical flight &amp; ship trails</td><td>6 h</td><td>7 days</td></tr>
+          <tr><td>Timeline replay</td><td>—</td><td>✓</td></tr>
+          <tr><td>Live cameras &amp; 24/7 news TV</td><td>—</td><td>✓</td></tr>
+          <tr><td>SITREP report &amp; capture</td><td>—</td><td>✓</td></tr>
+          <tr><td>Watch zones with live alerts</td><td>—</td><td>✓</td></tr>
+          <tr><td>CSV export (aircraft &amp; ships)</td><td>—</td><td>✓</td></tr>
+          <tr><td>Advanced analytics dashboard</td><td>—</td><td>✓</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <h2 style="text-align:center">Pricing</h2>
+    <p class="sub" style="text-align:center">One plan, two ways to pay. Prices in US dollars.</p>
+    <div class="prices">
+      <div class="price">
+        <h3>Monthly</h3>
+        <div class="amount">$9.99<small>/month</small></div>
+        <p>Billed every month. Cancel any time.</p>
+        <a class="btn btn-ghost" href="/?upgrade=monthly">Choose monthly</a>
+      </div>
+      <div class="price best">
+        <span class="badge">BEST VALUE</span>
+        <h3>Annual</h3>
+        <div class="amount">$79.99<small>/year</small></div>
+        <p>$6.67 a month — you save $39.89 a year compared with monthly.</p>
+        <a class="btn btn-primary" href="/?upgrade=annual">Choose annual</a>
+      </div>
+    </div>
+    <p class="fine" style="text-align:center">You'll be asked to log in or create a free account first, so the plan is attached to it.</p>
+  </section>
+
+  <section class="faq">
+    <h2>Questions</h2>
+    <details><summary>Is the live map still free?</summary><p>Yes. Live military aircraft, warships, conflict events and danger zones stay free, with no account needed. Pro adds history, replay, cameras, AI analysis and alerts.</p></details>
+    <details><summary>How do I pay?</summary><p>By card through Stripe. Your card details go to Stripe and never reach LiveWar3D's servers.</p></details>
+    <details><summary>Can I cancel?</summary><p>Yes, at any time from Account → Manage billing &amp; invoices. There is no minimum term. Refunds follow Stripe's refund policies and applicable consumer law (see the <a href="/terms.html">terms</a>).</p></details>
+    <details><summary>Where does the data come from?</summary><p>Public sources only: ADS-B and AIS transponder networks, NASA FIRMS, GDELT, ACLED and news feeds. Aircraft and ships that switch their transponders off are not shown, and coverage depends on volunteer receivers. It is for information, not for navigation or operational decisions.</p></details>
+    <details><summary>I already paid but don't see Pro.</summary><p>Log in with the same email you paid with — Pro is restored automatically. If it still doesn't show, write to <a href="mailto:info@livewar3d.com">info@livewar3d.com</a>.</p></details>
+  </section>
+
+  <div class="final">
+    <h2>Follow the picture, not just the moment</h2>
+    <div class="ctas">
+      <a class="btn btn-primary" href="/?upgrade=annual">Get Pro — $79.99/year</a>
+      <a class="btn btn-ghost" href="/">Open the free live map</a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <p>&copy; 2026 LiveWar3D. All rights reserved.</p>
+  <p style="margin-top:8px;">
+    <a href="/">Live Map</a>
+    <a href="/pro">Pro</a>
+    <a href="/about.html">About</a>
+    <a href="/privacy.html">Privacy Policy</a>
+    <a href="/terms.html">Terms of Use</a>
+    <a href="mailto:info@livewar3d.com">Contact</a>
+    <a href="https://www.youtube.com/@LiveWar3DNews" rel="noopener noreferrer">YouTube</a>
+    <a href="https://twitter.com/livewar3d" rel="noopener noreferrer">X</a>
+  </p>
+</footer>
+</body>
+</html>

@@ -1065,7 +1065,7 @@ export async function getProfile(userId) {
   if (!supabaseAdmin) throw new Error('Database not configured');
   const { data, error } = await supabaseAdmin
     .from('profiles')
-    .select('id, plan, stripe_customer_id, plan_expires_at, subscription_status')
+    .select('id, plan, stripe_customer_id, stripe_subscription_id, plan_expires_at, subscription_status')
     .eq('id', userId)
     .single();
   if (error) throw error;
@@ -1095,7 +1095,7 @@ export async function upsertProfile(userId, fields) {
   const { data, error } = await supabaseAdmin
     .from('profiles')
     .upsert({ id: userId, ...safe }, { onConflict: 'id' })
-    .select('id, plan, stripe_customer_id, plan_expires_at, subscription_status')
+    .select('id, plan, stripe_customer_id, stripe_subscription_id, plan_expires_at, subscription_status')
     .single();
   if (error) throw error;
   return data;
@@ -1109,8 +1109,70 @@ export async function listAuthUsers() {
     const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw error;
     const users = data?.users || [];
-    for (const u of users) out.push({ id: u.id, email: u.email, email_confirmed_at: u.email_confirmed_at, confirmed_at: u.confirmed_at });
+    for (const u of users) {
+      out.push({
+        id: u.id, email: u.email, email_confirmed_at: u.email_confirmed_at, confirmed_at: u.confirmed_at,
+        created_at: u.created_at || null, last_sign_in_at: u.last_sign_in_at || null,
+        provider: u.app_metadata?.provider || null,
+      });
+    }
     if (users.length < 1000) break;
   }
   return out;
+}
+
+/** Every profile row (admin panel: plan of each user). */
+export async function listProfiles() {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const out = [];
+  for (let from = 0; from < 100_000; from += 1000) {
+    const { data, error } = await supabaseAdmin
+      .from('profiles')
+      .select('id, plan, subscription_status, plan_expires_at, stripe_subscription_id, stripe_customer_id')
+      .range(from, from + 999);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+/** Newsletter subscribers (count only). */
+export async function countNewsletter() {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { count, error } = await supabaseAdmin
+    .from('newsletter_subscribers')
+    .select('id', { count: 'exact', head: true });
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/** Send the sign-up confirmation email again (admin panel). */
+export async function resendSignupConfirmation(email) {
+  if (!authClient) throw new Error('Auth not configured');
+  const { error } = await authClient.auth.resend({
+    type: 'signup',
+    email,
+    options: { emailRedirectTo: process.env.FRONTEND_URL || 'https://livewar3d.com' },
+  });
+  if (error) throw error;
+}
+
+// ─── App settings (key → JSON), e.g. the site-wide banner ──────────────────
+// Table from migrations/007_app_settings.sql; backend-only (RLS, no policies).
+
+export async function getSetting(key) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { data, error } = await supabaseAdmin
+    .from('app_settings').select('value').eq('key', key).maybeSingle();
+  if (error) throw error;
+  return data ? data.value : undefined;
+}
+
+export async function setSetting(key, value) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { error } = await supabaseAdmin
+    .from('app_settings')
+    .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  if (error) throw error;
 }

@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
+
+// /admin: the owner's panel, loaded only on that path (no globe, no ads)
+const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
+const isAdminPath = /^\/admin\/?$/.test(window.location.pathname);
 
 // A tab left open across a deploy asks for lazy chunks whose hashed filenames
 // no longer exist. Reload once to pick up the new build instead of crashing;
@@ -17,5 +21,7 @@ window.addEventListener('vite:preloadError', (event) => {
 });
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <App />
+  isAdminPath
+    ? <Suspense fallback={null}><AdminApp /></Suspense>
+    : <App />
 );

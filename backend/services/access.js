@@ -14,12 +14,12 @@
 
 import { supabaseClient, getProfile, upsertProfile, isEnabled as supabaseEnabled } from './supabaseStore.js';
 import { isStripeEnabled, findPaidSubscriptionByEmail, linkSubscriptionToUser, planFromSubscription } from './stripeService.js';
+import { profileIsPro } from './plan.js';
 
 const TOKEN_TTL_MS = 5 * 60_000;
 const PLAN_TTL_MS = 60_000;
 const STRIPE_RECHECK_MS = 10 * 60_000;   // a free user is looked up in Stripe at most every 10 min
 const MAX_ENTRIES = 5000;
-const ACTIVE_STATUSES = new Set(['active', 'trialing', 'past_due']);
 
 const tokenCache = new Map(); // token → { user, at }
 const planCache = new Map();  // userId → { isPro, at }
@@ -48,6 +48,9 @@ async function userFromToken(token) {
 // Email ownership must be proven before a subscription is matched by email:
 // otherwise anyone could sign up with a customer's address and inherit Pro.
 const emailVerified = (user) => !!(user?.email_confirmed_at || user?.confirmed_at);
+
+/** Admin = an ADMIN_EMAILS address whose ownership Supabase has verified. */
+export const isAdminUser = (user) => isAdminEmail(user?.email) && emailVerified(user);
 
 /**
  * A logged-in user without a Pro profile who nevertheless pays: restore the
@@ -79,13 +82,13 @@ export async function syncFromStripe(user, deps = {}) {
 }
 
 async function isProUser(user) {
-  if (isAdminEmail(user.email)) return true;
+  if (isAdminUser(user)) return true;
   const hit = planCache.get(user.id);
   if (hit && Date.now() - hit.at < PLAN_TTL_MS) return hit.isPro;
   let isPro = false;
   try {
     const p = await getProfile(user.id);
-    isPro = p?.plan === 'pro' && ACTIVE_STATUSES.has(p?.subscription_status || '');
+    isPro = profileIsPro(p);   // also false once plan_expires_at is well past (lost renewal webhook, expired manual grant)
   } catch {
     isPro = false;   // no profile row / database down → not Pro (admins are handled above)
   }
@@ -123,6 +126,15 @@ async function resolve(req) {
 
 export async function attachViewer(req, res, next) {
   await resolve(req);
+  next();
+}
+
+/** Admin pages and actions: a logged-in user whose email is in ADMIN_EMAILS. */
+export async function requireAdmin(req, res, next) {
+  await resolve(req);
+  if (!req.user) return res.status(401).json({ error: 'Log in first', code: 'AUTH_REQUIRED' });
+  if (!isAdminUser(req.user)) return res.status(403).json({ error: 'Admins only', code: 'ADMIN_REQUIRED' });
+  res.set('Cache-Control', 'private, no-store');
   next();
 }
 

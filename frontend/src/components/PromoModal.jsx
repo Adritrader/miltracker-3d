@@ -37,8 +37,8 @@ const COMPARE = [
   { label: 'Advanced analytics dashboard',      free: '—',          pro: '✓'            },
 ];
 
-export default function PromoModal({ authUser, onClose, onOpenAuth }) {
-  const [annual, setAnnual]   = useState(true);
+export default function PromoModal({ authUser, onClose, onOpenAuth, initialPlan = 'annual', source }) {
+  const [annual, setAnnual]   = useState(initialPlan !== 'monthly');
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState('');
 
@@ -52,7 +52,7 @@ export default function PromoModal({ authUser, onClose, onOpenAuth }) {
   // Escape, focus trap and focus return
   const dialogRef = useDialog(onClose);
 
-  useEffect(() => { track('open_pricing', { logged_in: !!authUser }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { track('open_pricing', { logged_in: !!authUser, ...(source ? { source } : {}) }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleUpgrade = async () => {
     if (!authUser) {

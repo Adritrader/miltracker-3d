@@ -172,14 +172,20 @@ async function apiCheck(ids, key) {
   } catch (err) { console.warn('[Cameras] YouTube API error:', err.message); return null; }
 }
 
-/** Current broadcast of a channel (youtube.com/channel/<id>/live), or null. */
+/**
+ * Current broadcast of a channel (youtube.com/channel/<id>/live): its video id,
+ * null when the page loaded but shows no broadcast, undefined when the page
+ * could not be read (network error, consent or bot-check page).
+ */
 async function channelLiveId(channelId) {
   try {
     const r = await fetch(`https://www.youtube.com/channel/${channelId}/live`, { headers: PAGE_HEADERS, signal: AbortSignal.timeout(12_000) });
-    if (!r.ok) return null;
+    if (!r.ok) return undefined;
     const html = await r.text();
-    return (html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/) || [])[1] || null;
-  } catch { return null; }
+    const id = (html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/) || [])[1];
+    if (id) return id;
+    return /<link rel="canonical" href="https:\/\/www\.youtube\.com\/(channel\/|@)/.test(html) ? null : undefined;
+  } catch { return undefined; }
 }
 
 function verdict(check) {
@@ -264,4 +270,52 @@ export function getCameras() {
       checkedAt: s.checkedAt,
     }];
   });
+}
+
+// ── Our own channel ──────────────────────────────────────────────────────────
+// LiveWar3D News on YouTube. Not a Pro camera: everyone sees a "LIVE" button
+// while it broadcasts, and a link to the channel otherwise. Checked every 5 min
+// (one page request; one API unit while a broadcast is found).
+export const OWN_CHANNEL = {
+  id: 'UC8yy4C12UOxf2vVkfBKpopA',
+  name: 'LiveWar3D News',
+  url: 'https://www.youtube.com/@LiveWar3DNews',
+};
+const own = { live: false, videoId: null, checkedAt: null };
+
+export async function checkOwnChannel() {
+  const id = await channelLiveId(OWN_CHANNEL.id);
+  if (id === undefined) return ownChannelStatus();          // page not readable: keep the last answer
+  if (id === null) {
+    Object.assign(own, { live: false, videoId: null, checkedAt: new Date().toISOString() });
+    return ownChannelStatus();
+  }
+  // /live also points at a scheduled (not yet started) broadcast: confirm it is on air
+  const key = process.env.YOUTUBE_API_KEY;
+  const check = key ? (await apiCheck([id], key))?.[id] : await pageCheck(id);
+  if (!check) return ownChannelStatus();
+  const v = verdict(check);
+  Object.assign(own, { live: v.status === 'live', videoId: v.status === 'live' ? id : null, checkedAt: new Date().toISOString() });
+  return ownChannelStatus();
+}
+
+export function ownChannelStatus() {
+  return {
+    name: OWN_CHANNEL.name,
+    channelUrl: OWN_CHANNEL.url,
+    live: own.live,
+    videoId: own.videoId,
+    feedUrl: own.live ? `https://www.youtube-nocookie.com/embed/${own.videoId}?autoplay=1&mute=1&playsinline=1&rel=0` : null,
+    watchUrl: own.live ? `https://www.youtube.com/watch?v=${own.videoId}` : null,
+    checkedAt: own.checkedAt,
+  };
+}
+
+let ownTimer = null;
+export function startOwnChannelCheck({ firstDelayMs = 5_000, everyMs = 5 * 60_000 } = {}) {
+  if (ownTimer || process.env.CAMERA_CHECK === '0') return;
+  const run = () => checkOwnChannel().catch(err => console.warn('[Channel] check failed:', err.message));
+  setTimeout(run, firstDelayMs);
+  ownTimer = setInterval(run, everyMs);
+  ownTimer.unref?.();
 }

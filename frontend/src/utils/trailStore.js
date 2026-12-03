@@ -116,3 +116,21 @@ export async function pruneOldTrails() {
     await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
   } catch { /* silent */ }
 }
+
+/**
+ * Delete every stored trail of one type (ships: trails saved before they
+ * carried report times; see ShipLayer.jsx).
+ */
+export async function deleteTrails(type) {
+  try {
+    const db  = await getDB();
+    const tx  = db.transaction(STORE, 'readwrite');
+    const idx = tx.objectStore(STORE).index('type');
+    const req = idx.openCursor(IDBKeyRange.only(type));
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) { cursor.delete(); cursor.continue(); }
+    };
+    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  } catch { /* silent */ }
+}

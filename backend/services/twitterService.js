@@ -60,7 +60,7 @@ function severityEmoji(severity) {
   }
 }
 
-function buildTweetText(alert) {
+export function buildTweetText(alert) {
   const emoji = severityEmoji(alert.severity);
   const severity = alert.severity.toUpperCase();
   const title = alert.title?.slice(0, 140) || 'Breaking military alert';

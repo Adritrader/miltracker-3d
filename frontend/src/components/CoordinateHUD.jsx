@@ -5,6 +5,19 @@
 
 import React, { useEffect, useState, useRef, useCallback, memo } from 'react';
 import * as Cesium from 'cesium';
+import { OWN_CHANNEL_URL } from '../hooks/useOwnChannel.js';
+
+// Red pill shown while our YouTube channel is broadcasting
+const LivePill = ({ onClick, compact }) => (
+  <button
+    onClick={onClick}
+    title="Watch LiveWar3D News live"
+    className="inline-flex items-center gap-1.5 px-2 h-[20px] rounded-full border border-red-400/50 bg-red-500/15 text-[11px] font-sans font-semibold text-red-200 hover:bg-red-500/25 transition-colors"
+  >
+    <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" aria-hidden="true" />
+    {compact ? 'LIVE' : 'LIVE now · LiveWar3D News'}
+  </button>
+);
 
 function fmtAlt(m) {
   if (!m || m <= 0) return '—';
@@ -33,7 +46,7 @@ const Seg = ({ label, value, valueClass = 'text-hud-green', children }) => (
 // Small ghost buttons of the status bar
 const BAR_BTN = 'font-sans text-[11px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] text-slate-400 transition-colors duration-150';
 
-const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount = null, conflictCount = 0, connected = false, isMobile = false, onOpenLegal, onNewsletterOpen, speedUnit = 'kt', onToggleSpeedUnit }) => {
+const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount = null, conflictCount = 0, connected = false, isMobile = false, onOpenLegal, onNewsletterOpen, speedUnit = 'kt', onToggleSpeedUnit, channelLive = false, onWatchLive }) => {
   const [coords, setCoords]     = useState(null);   // { lat, lon }
   const [cameraAlt, setCamAlt]  = useState(null);
   const [utcTime, setUtcTime]   = useState('');
@@ -175,12 +188,25 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
         <span className="font-mono text-xs text-hud-text">
           ◆ <span className="text-orange-400 font-bold">{conflictCount}</span>
         </span>
+        {channelLive && onWatchLive && <LivePill onClick={onWatchLive} compact />}
       </div>
       </>)}
 
-      {/* Spacer + X link (desktop only) */}
+      {/* Spacer + our channels (desktop only) */}
       {!isMobile && (
-      <div className="flex-1 flex items-center justify-center h-full select-none">
+      <div className="flex-1 flex items-center justify-center gap-4 h-full select-none">
+        {channelLive && onWatchLive ? (
+          <LivePill onClick={onWatchLive} />
+        ) : (
+          <a
+            href={OWN_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-sans text-[11px] text-hud-muted hover:text-[#ff4e45] transition-colors duration-150"
+          >
+            LiveWar3D News on YouTube
+          </a>
+        )}
         <a
           href="https://twitter.com/livewar3D"
           target="_blank"
