@@ -11,8 +11,8 @@ import { supabase } from '../utils/supabaseClient.js';
 import { track, rememberCheckout, PLAN_VALUES } from '../utils/track.js';
 
 import { BACKEND } from '../utils/config.js';
+import { readConsent } from '../utils/consent.js';
 const DELAY_MS   = 1500;   // short pause after the card closes
-const COOKIE_CONSENT_KEY = 'lw3d_cookie_consent'; // set by CookieBanner
 const STORAGE_KEY = 'milt_promo_seen';
 
 const PRICE_MONTHLY  = import.meta.env.VITE_STRIPE_PRICE_MONTHLY || '';
@@ -301,7 +301,7 @@ export function PromoModalTrigger({ authUser, isPro, onOpenAuth, ready = false }
     // uncaught throw here would unmount the whole app (no boundary above it)
     try {
       if (localStorage.getItem(STORAGE_KEY)) return;
-      if (!localStorage.getItem(COOKIE_CONSENT_KEY)) return; // banner still up
+      if (!readConsent()) return; // cookie banner still up
     } catch { return; }
 
     const timer = setTimeout(() => {

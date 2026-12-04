@@ -60,25 +60,48 @@ function severityEmoji(severity) {
   }
 }
 
+const SITE = 'https://livewar3d.com';
+const UTM = 'utm_source=x&utm_medium=social';
+// X shortens every link to t.co: it counts as 23 characters whatever its length
+const X_URL_LEN = 23;
+const xLength = (text) => text.replace(/https?:\/\/\S+/g, 'x'.repeat(X_URL_LEN)).length;
+
+/** The live map opened over the event (?fly=lat,lon,altitude), tagged for Google Analytics. */
+export function alertLink(alert) {
+  const lat = Number(alert?.lat);
+  const lon = Number(alert?.lon);
+  const fly = Number.isFinite(lat) && Number.isFinite(lon) && alert.lat != null && alert.lon != null
+    ? `fly=${lat.toFixed(2)},${lon.toFixed(2)},900000&` : '';
+  return `${SITE}/?${fly}${UTM}&utm_campaign=alert`;
+}
+
 export function buildTweetText(alert) {
   const emoji = severityEmoji(alert.severity);
-  const severity = alert.severity.toUpperCase();
-  const title = alert.title?.slice(0, 140) || 'Breaking military alert';
+  const severity = String(alert.severity || '').toUpperCase();
   const location = alert.country
     ? `📍 ${alert.country}`
     : (alert.lat != null ? `📍 ${Number(alert.lat).toFixed(2)}°, ${Number(alert.lon).toFixed(2)}°` : '');
-
-  const parts = [
+  const build = (title) => [
     `${emoji} [${severity}] ${title}`,
     location,
     '',
-    '🌐 Live tracking: https://livewar3d.com',
+    `🌐 On the live map: ${alertLink(alert)}`,
     '',
     '#LiveWar3D #BreakingNews #MilitaryTracking',
-  ].filter(l => l !== undefined);
+  ].filter(l => l !== undefined).join('\n');
 
-  return parts.join('\n').slice(0, 280);
+  // Shorten the headline (never the link) until X's count fits in 280
+  const full = String(alert.title || 'Breaking military alert');
+  let n = Math.min(full.length, 140);
+  let text = build(n < full.length ? `${full.slice(0, n).trimEnd()}…` : full);
+  while (xLength(text) > 280 && n > 20) {
+    n -= 10;
+    text = build(`${full.slice(0, n).trimEnd()}…`);
+  }
+  return text;
 }
+
+export const INTRO_TWEET = `🌐 LiveWar3D is now live — real-time military aircraft, naval vessels & conflict alerts worldwide.\n\n${SITE}/pro?${UTM}&utm_campaign=intro\n\n#LiveWar3D #MilitaryTracking #BreakingNews`;
 
 // Fetch a static satellite map image centered on lat/lon (free OSM-based service)
 async function fetchMapImage(lat, lon) {
@@ -164,7 +187,7 @@ export async function tweetNow(alert = null) {
 
   const text = alert
     ? buildTweetText(alert)
-    : `🌐 LiveWar3D is now live — real-time military aircraft, naval vessels & conflict alerts worldwide.\n\nhttps://livewar3d.com\n\n#LiveWar3D #MilitaryTracking #BreakingNews`;
+    : INTRO_TWEET;
 
   await postTweet(xClient, text, alert?.lat, alert?.lon);
   if (alert) {

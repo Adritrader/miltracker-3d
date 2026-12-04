@@ -63,6 +63,32 @@ test('severity: kinetic events are critical, commentary and politics are not', (
   for (const [title, want] of cases) assert.equal(classifySeverity(title), want, title);
 });
 
+test('credibility: only combat or surveillance aircraft nearby count, not transports', () => {
+  const news = [{ title: 'Russian strike kills 3 in Kyiv', url: 'https://example.com/a', source: 'Example', publishedAt: '2026-12-04T10:00:00Z' }];
+  const near = (aircraftType) => ({ lat: 50.45, lon: 30.52, aircraftType, on_ground: false });
+  const reasons = (aircraft) => alertsFromNews(news, { aircraft })[0].credibilityReasons.join(' | ');
+  assert.doesNotMatch(reasons([near('C17'), near('H60'), near('TEX2')]), /aircraft nearby/);
+  assert.match(reasons([near('F16'), near('C17')]), /1 combat\/ISR aircraft nearby/);
+  assert.doesNotMatch(reasons([{ ...near('F16'), on_ground: true }]), /aircraft nearby/);
+});
+
+test('severity: defence news is not a conflict alert; the war as background is not an event', () => {
+  // Live headlines the old rules made critical or high (2026-12-04)
+  const cases = [
+    ['4 killed as Kyiv mall takes a direct Russian hit', 'critical'],
+    ['Ukraine war latest: Russia bombards Kyiv Oblast with drones on third day of terror, kills 6 people', 'critical'],
+    ['Zelensky: Ukraine needs more F-16s to shoot down jet-powered Shahed drones', 'high'],
+    ['US-led military coalition is deploying to Gaza, Army general says', 'high'],
+    ['Five ways European defense has changed since Russia’s invasion of Ukraine', 'low'],
+    ['Norway Officially Selects AW101 Merlin Anti-Submarine Warfare Helicopters', 'medium'],
+    ['Department of Air Force Updates Sexual Assault Policy to Improve Protections', 'medium'],
+    ['Ukrainian heavy ground robot LOKO approved for military use – photos', 'medium'],
+    ['2 soldiers killed in noncombat vehicle accident in Jordan', 'medium'],
+    ['Senegal navy rescues 1,350 migrants from nine boats', 'medium'],
+  ];
+  for (const [title, want] of cases) assert.equal(classifySeverity(title), want, title);
+});
+
 test('alerts: one alert per syndicated story', () => {
   const t = 'Doctors Without Borders condemns Israeli strike that killed 2 Gaza staff';
   const news = [

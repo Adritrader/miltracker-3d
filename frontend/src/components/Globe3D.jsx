@@ -87,11 +87,8 @@ function buildImageryProvider(basemap) {
 // ("TypeError: Cannot read properties of undefined (reading 'tilingScheme')").
 const IMAGERY_PROVIDER = buildImageryProvider('dark');
 
-const Globe3D = ({ onViewerReady, onEntityClick, onClusterClick, spaceView = false, basemap = 'dark', children }) => {
+const Globe3D = ({ onViewerReady, onEntityClick, spaceView = false, basemap = 'dark', children }) => {
   const viewerRef = useRef(null);
-  // Read through a ref: the init effect below must not re-run when it changes
-  const clusterClickRef = useRef(onClusterClick);
-  clusterClickRef.current = onClusterClick;
   const cameraInitialized = useRef(false);
   const imageryInitialized = useRef(false);   // guard: prevents re-init on spurious re-calls
   const [globeReady, setGlobeReady] = useState(false);
@@ -196,7 +193,9 @@ const Globe3D = ({ onViewerReady, onEntityClick, onClusterClick, spaceView = fal
     }
 
     // ── Click handler ──────────────────────────────────────────────────────
-    const clusterCycle = { key: '', i: 0 };   // which ship of a same-spot cluster opened last
+    // Ships moored side by side at a naval base are drawn on top of each
+    // other: clicking the same pile again opens the next ship in it.
+    const pile = { key: '', i: 0 };
     viewer.screenSpaceEventHandler.setInputAction((click) => {
       // Always clear Cesium's internal selectedEntity to prevent any blue
       // selection-indicator flash (even with selectionIndicator={false} a
@@ -205,35 +204,17 @@ const Globe3D = ({ onViewerReady, onEntityClick, onClusterClick, spaceView = fal
 
       // Use a wider pick area on touch devices to compensate for finger imprecision
       const isTouchDevice = navigator.maxTouchPoints > 0;
-      const picked = isTouchDevice
-        ? viewer.scene.pick(click.position, 16, 16)
-        : viewer.scene.pick(click.position);
-      if (Cesium.defined(picked) && Array.isArray(picked.id)) {
-        // A cluster badge (several ships at one berth): zoom in until they separate.
-        // Ships at the very same position never separate, so close in, each
-        // click opens the next one.
-        const pos = picked.primitive?.position;
-        const members = picked.id.filter(e => e?._milData);
-        if (members.length && clusterClickRef.current) {
-          // App shows the list of ships in the badge
-          const c = pos ? Cesium.Cartographic.fromCartesian(pos) : null;
-          clusterClickRef.current(members.map(e => e._milData), {
-            x: click.position.x, y: click.position.y,
-            lat: c ? Cesium.Math.toDegrees(c.latitude) : null,
-            lon: c ? Cesium.Math.toDegrees(c.longitude) : null,
-          });
-        } else if (members.length && viewer.camera.positionCartographic.height < 30_000) {
-          const key = members.map(e => e.id).join(',');
-          clusterCycle.i = clusterCycle.key === key ? clusterCycle.i + 1 : 0;
-          clusterCycle.key = key;
-          onEntityClick?.(members[clusterCycle.i % members.length]._milData);
-        } else if (pos) {
-          const c = Cesium.Cartographic.fromCartesian(pos);
-          viewer.camera.flyTo({
-            destination: Cesium.Cartesian3.fromRadians(c.longitude, c.latitude, Math.max(viewer.camera.positionCartographic.height * 0.25, 4_000)),
-            duration: 1.0,
-          });
+      const box = isTouchDevice ? 16 : 3;
+      const picked = viewer.scene.pick(click.position, box, box);
+      if (picked?.id?._milData?.type_entity === 'ship') {
+        const ships = [picked.id];
+        for (const p of viewer.scene.drillPick(click.position, 12, box, box)) {
+          if (p.id?._milData?.type_entity === 'ship' && !ships.includes(p.id)) ships.push(p.id);
         }
+        const key = ships.map(e => e.id).sort().join(',');
+        pile.i = ships.length > 1 && pile.key === key ? pile.i + 1 : 0;
+        pile.key = key;
+        onEntityClick?.(ships[pile.i % ships.length]._milData);
       } else if (Cesium.defined(picked) && Cesium.defined(picked.id)) {
         const entity = picked.id;
         if (entity._milData) {

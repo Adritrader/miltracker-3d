@@ -25,7 +25,6 @@ import NewsPanel from './components/NewsPanel.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import CoordinateHUD from './components/CoordinateHUD.jsx';
 import NewsClusterModal from './components/NewsClusterModal.jsx';
-import ShipClusterList from './components/ShipClusterList.jsx';
 import { useOwnChannel } from './hooks/useOwnChannel.js';
 import MapLayerSwitcher from './components/MapLayerSwitcher.jsx';
 import TrackingPanel from './components/TrackingPanel.jsx';
@@ -88,7 +87,6 @@ function App() {
   const [selectedEntity, setSelectedEntity] = useState(null);
   const [entityViews, setEntityViews] = useState(0); // entity cards opened this visit (gates the promo)
   const [newsCluster, setNewsCluster] = useState(null); // array of news items for cluster modal
-  const [shipCluster, setShipCluster] = useState(null); // { ships, x, y, lat, lon } — ships in a clicked badge
   // F1: restore filters from localStorage; merge with DEFAULT_FILTERS so new keys always have a value
   const [filters, setFilters] = useState(() => {
     try {
@@ -397,7 +395,6 @@ function App() {
   }, []);
 
   const handleEntityClick = useCallback((entity) => {
-    setShipCluster(null);
     // §0.18: news-cluster entities now carry _milData with type='news-cluster'
     // so Globe3D's single handler can route them here instead of NewsLayer's own handler
     if (entity?.type === 'news-cluster') {
@@ -417,20 +414,6 @@ function App() {
     track('select_content', { content_type: kind, item_id: String(e.icao24 || e.mmsi || e.id || '').slice(0, 64) });
   }, [selectedEntity]);
 
-  // Ship badge: list its ships; picking one opens its card
-  const handleShipCluster = useCallback((ships, at) => {
-    setShipCluster({ ships, ...at });
-  }, []);
-  const handleShipClusterZoom = useCallback(() => {
-    const v = viewerRef.current;
-    const c = shipCluster;
-    if (c && v && !v.isDestroyed() && c.lat != null) {
-      const h = Math.max(v.camera.positionCartographic.height * 0.2, 3_000);
-      v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(c.lon, c.lat, h), duration: 1 });
-    }
-    setShipCluster(null);
-  }, [shipCluster]);
-  const closeShipCluster = useCallback(() => setShipCluster(null), []);
 
   // Our YouTube channel: anyone can watch it in the map while it broadcasts
   const ownChannel = useOwnChannel();
@@ -576,7 +559,7 @@ function App() {
       <div className="scan-overlay" aria-hidden="true" />
 
       {/* 3D Globe */}
-      <Globe3D onViewerReady={handleViewerReady} onEntityClick={handleEntityClick} onClusterClick={handleShipCluster} spaceView={spaceView} basemap={basemap}>
+      <Globe3D onViewerReady={handleViewerReady} onEntityClick={handleEntityClick} spaceView={spaceView} basemap={basemap}>
         {/* Data layers — each wrapped in ErrorBoundary so a crash in one layer doesn't kill the globe */}
         <ErrorBoundary name="AircraftLayer" silent>
         <AircraftLayer
@@ -825,16 +808,6 @@ function App() {
           items={newsCluster}
           onSelect={handleNewsSelect}
           onClose={() => setNewsCluster(null)}
-        />
-      )}
-
-      {shipCluster && (
-        <ShipClusterList
-          cluster={shipCluster}
-          onPick={handleEntityClick}
-          onZoom={handleShipClusterZoom}
-          onClose={closeShipCluster}
-          isMobile={isMobile}
         />
       )}
 

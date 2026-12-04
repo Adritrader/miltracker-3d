@@ -1,45 +1,63 @@
 /**
- * CookieBanner – GDPR/CCPA-compliant cookie consent bar.
- * Stores consent in localStorage under 'lw3d_cookie_consent'.
- * Provides links to Privacy Policy, Cookie Policy and Terms of Service.
+ * CookieBanner – GDPR/CCPA cookie consent bar.
+ * The choice is stored by utils/consent.js. Analytics (Google Analytics) and
+ * advertising (Monetag, free accounts) only start after the visitor allows
+ * them; "Change my choice" in the Cookie Policy opens the bar again.
  */
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { readConsent, saveConsent, OPEN_SETTINGS_EVENT } from '../utils/consent.js';
 
-const STORAGE_KEY = 'lw3d_cookie_consent';
+const CATEGORIES = [
+  {
+    id: 'essential',
+    title: 'Essential',
+    color: '#00ff88',
+    desc: 'Needed for the site to work: your map settings, tracked aircraft and ships, sign-in and this choice. Always on.',
+  },
+  {
+    id: 'analytics',
+    title: 'Analytics',
+    color: '#00e5ff',
+    desc: 'Google Analytics: which pages and features are used, so we know what to improve. Google sets its own cookies.',
+  },
+  {
+    id: 'ads',
+    title: 'Advertising',
+    color: '#ffb020',
+    desc: 'Free accounts see ads from Monetag, which may use cookies or similar identifiers to show and count them. Pro has no ads.',
+  },
+];
 
 const CookieBanner = ({ onOpenLegal }) => {
   const [visible, setVisible] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [choice, setChoice] = useState({ analytics: false, ads: false });
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (!stored) setVisible(true);
-    } catch {
+    if (!readConsent()) setVisible(true);
+    const reopen = () => {
+      const c = readConsent();
+      setChoice({ analytics: !!c?.analytics, ads: !!c?.ads });
+      setExpanded(true);
       setVisible(true);
-    }
+    };
+    window.addEventListener(OPEN_SETTINGS_EVENT, reopen);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, reopen);
   }, []);
 
-  const accept = (all) => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        essential: true,
-        analytics: all,
-        timestamp: Date.now(),
-      }));
-    } catch { /* ignore */ }
-    // Tell Google Analytics about the choice (Consent Mode default is "denied", see index.html)
-    try {
-      window.gtag?.('consent', 'update', { analytics_storage: all ? 'granted' : 'denied' });
-    } catch { /* ignore */ }
+  const save = (c) => {
+    saveConsent(c);
     setVisible(false);
+    setExpanded(false);
   };
 
   if (!visible) return null;
 
   return (
     <div
+      role="region"
+      aria-label="Cookie choices"
       className="fixed bottom-0 left-0 right-0 z-[300] pointer-events-auto"
       style={{
         background: 'rgba(5,8,16,0.97)',
@@ -57,14 +75,15 @@ const CookieBanner = ({ onOpenLegal }) => {
           <div className="min-w-0">
             <p className="font-sans text-[12.5px]" style={{ color: '#c0cfe0', lineHeight: '1.6' }}>
               <span className="font-semibold" style={{ color: '#00ff88' }}>LiveWar3D</span>
-              {' '}uses essential cookies to operate this service, and optional analytics cookies to improve it.
+              {' '}uses essential storage to work. With your permission we also use analytics cookies and, on free accounts, advertising cookies.
               {' '}
               <button
                 onClick={() => setExpanded(v => !v)}
+                aria-expanded={expanded}
                 className="underline transition-colors"
                 style={{ color: '#00e5ff' }}
               >
-                {expanded ? 'Show less ▴' : 'More info ▾'}
+                {expanded ? 'Show less ▴' : 'Choose ▾'}
               </button>
             </p>
 
@@ -91,7 +110,7 @@ const CookieBanner = ({ onOpenLegal }) => {
         {/* CTA buttons */}
         <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
           <button
-            onClick={() => accept(false)}
+            onClick={() => save({ analytics: false, ads: false })}
             className="flex-1 sm:flex-none font-sans text-[13px] font-medium px-4 py-2 rounded-lg border transition-all hover:opacity-80"
             style={{
               color: '#c0cfe0',
@@ -102,7 +121,7 @@ const CookieBanner = ({ onOpenLegal }) => {
             Essential only
           </button>
           <button
-            onClick={() => accept(true)}
+            onClick={() => save({ analytics: true, ads: true })}
             className="flex-1 sm:flex-none font-sans text-[13px] px-4 py-2 rounded-lg font-semibold transition-all hover:opacity-90"
             style={{
               background: '#00ff88',
@@ -115,38 +134,50 @@ const CookieBanner = ({ onOpenLegal }) => {
         </div>
       </div>
 
-      {/* ── Expanded detail ────────────────────────────────────────────── */}
+      {/* ── Per-category choice ───────────────────────────────────────── */}
       {expanded && (
         <div
           className="max-w-7xl mx-auto px-4 pb-3"
           style={{ borderTop: '1px solid rgba(0,255,136,0.1)' }}
         >
-          <div className="grid sm:grid-cols-2 gap-2 mt-2">
-            {[
-              {
-                title: 'ESSENTIAL COOKIES',
-                color: '#00ff88',
-                desc: 'Required for the application to function: session preferences (filters, basemap, tracked entities). Cannot be disabled.',
-              },
-              {
-                title: 'ANALYTICS COOKIES',
-                color: '#00e5ff',
-                desc: 'Anonymous usage data to understand how users interact with the globe and improve the experience. No personal data is collected.',
-              },
-            ].map(({ title, color, desc }) => (
-              <div
-                key={title}
-                className="rounded p-2.5"
-                style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${color}22` }}
-              >
-                <div className="font-sans text-[12.5px] font-bold mb-1" style={{ color }}>
-                  {title}
-                </div>
-                <p className="font-sans text-[12.5px]" style={{ color: '#8a9bb0', lineHeight: '1.5' }}>
-                  {desc}
-                </p>
-              </div>
-            ))}
+          <div className="grid sm:grid-cols-3 gap-2 mt-2">
+            {CATEGORIES.map(({ id, title, color, desc }) => {
+              const fixed = id === 'essential';
+              const on = fixed || choice[id];
+              return (
+                <label
+                  key={id}
+                  className={`rounded p-2.5 flex gap-2.5 ${fixed ? '' : 'cursor-pointer'}`}
+                  style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${color}22` }}
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 shrink-0"
+                    style={{ accentColor: color }}
+                    checked={on}
+                    disabled={fixed}
+                    onChange={e => setChoice(c => ({ ...c, [id]: e.target.checked }))}
+                  />
+                  <span>
+                    <span className="block font-sans text-[12.5px] font-bold mb-1" style={{ color }}>
+                      {title}{fixed ? ' (always on)' : ''}
+                    </span>
+                    <span className="block font-sans text-[12.5px]" style={{ color: '#8a9bb0', lineHeight: '1.5' }}>
+                      {desc}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="flex justify-end mt-2">
+            <button
+              onClick={() => save(choice)}
+              className="font-sans text-[13px] font-medium px-4 py-2 rounded-lg border transition-all hover:opacity-80"
+              style={{ color: '#e6edf5', borderColor: 'rgba(0,229,255,0.4)', background: 'rgba(0,229,255,0.08)' }}
+            >
+              Save my choice
+            </button>
           </div>
         </div>
       )}

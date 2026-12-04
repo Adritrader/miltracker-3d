@@ -1,5 +1,7 @@
 /**
- * AdBanner — Monetag ads, shown ONLY to free-tier users.
+ * AdBanner — Monetag ads, shown ONLY to free-tier users who allowed
+ * advertising cookies in the cookie banner (utils/consent.js). Without that
+ * choice no ad script is loaded (EU ePrivacy/GDPR).
  *
  * The script is injected dynamically here so Pro users never load it.
  * This component is only rendered when !isPro (see App.jsx).
@@ -15,7 +17,8 @@
  * Cesium render crash, so never enable it there.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { hasAdConsent, CONSENT_EVENT } from '../utils/consent.js';
 
 const DEFAULT_TAGS = [
   { src: 'https://nap5k.com/tag.min.js', zone: '11485282' }, // In-Page Push
@@ -37,7 +40,17 @@ const isMobileDevice = () =>
   typeof window !== 'undefined' && (window.matchMedia?.('(max-width: 767px)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
 
 export default function AdBanner() {
+  const [allowed, setAllowed] = useState(hasAdConsent);
+
+  // The visitor can answer (or change) the cookie banner at any time
   useEffect(() => {
+    const onChoice = (e) => setAllowed(e.detail?.ads === true);
+    window.addEventListener(CONSENT_EVENT, onChoice);
+    return () => window.removeEventListener(CONSENT_EVENT, onChoice);
+  }, []);
+
+  useEffect(() => {
+    if (!allowed) return undefined;
     const tags = configuredTags().filter(t => !(t.desktopOnly && isMobileDevice()));
     const timer = setTimeout(() => {
       for (const { src, zone } of tags) {
@@ -55,13 +68,13 @@ export default function AdBanner() {
 
     return () => {
       clearTimeout(timer);
-      // Remove scripts if user upgrades to Pro mid-session
+      // Remove scripts if the user upgrades to Pro or withdraws consent mid-session
       for (const { zone } of tags) {
         const el = document.querySelector(`script[data-zone="${zone}"]`);
         if (el) el.remove();
       }
     };
-  }, []);
+  }, [allowed]);
 
   // Monetag manages its own ad placement — no DOM node needed here
   return null;

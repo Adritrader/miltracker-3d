@@ -170,7 +170,8 @@ export function distKm(lat1, lon1, lat2, lon2) {
 // made 44 of 79 live alerts critical — opinion pieces and politics included.
 
 // Specific kinetic events
-const KINETIC_RE = /\b(air ?strikes?|missile (strikes?|attacks?|barrage|salvo|launch(es)?|fire)|ballistic missiles?|cruise missiles?|hypersonic missiles?|drone (strikes?|attacks?|swarms?)|kamikaze drones?|shaheds?|rocket (fire|attacks?|barrage)|rockets? (fired|launched)|bomb(ing|ings|ed)|shell(ing|ed)|artillery (fire|strikes?|barrage)|explosions?|blasts? (at|in|near|on|hits?|kills?|rocks?)|intercept(ed|s|ion)?|shot down|(downs?|downed) (over )?[\d,]+|invasion|invad(ed|es|ing)|ground (offensive|assault|incursion)|naval battle|sank|sunk|torpedo(ed)?)\b/i;
+// ("invasion" alone is not here: "since Russia's invasion" is background, not an event)
+const KINETIC_RE = /\b(air ?strikes?|missile (strikes?|attacks?|barrage|salvo|launch(es)?|fire)|ballistic missiles?|cruise missiles?|hypersonic missiles?|drone (strikes?|attacks?|swarms?)|kamikaze drones?|shaheds?|rocket (fire|attacks?|barrage)|rockets? (fired|launched)|bomb(ing|ings|ed)|bombard(s|ed|ing|ment)?|shell(ing|ed)|artillery (fire|strikes?|barrage)|explosions?|blasts? (at|in|near|on|hits?|kills?|rocks?)|direct (\w+ )?hit|intercept(ed|s|ion)?|shot down|(downs?|downed) (over )?[\d,]+|launch(es|ed)? (an? )?invasion|invad(ed|es|ing)|ground (offensive|assault|incursion)|naval battle|sank|sunk|torpedo(ed)?)\b/i;
 // Generic attack verbs: only kinetic together with a military actor/asset or casualties
 const ATTACK_VERB_RE = /\b(attack(ed|s|ing)?|strikes?|struck|stormed|raid(ed|s)?|ambush(ed)?|fired on|opened fire)\b/i;
 const CASUALTY_RE = /\b(killed|kills|dead|deaths?|died|casualties|fatalities|wounded|injured|death toll)\b/i;
@@ -180,6 +181,16 @@ const HOT_PLACE_RE = /\b(iran(ian)?s?|israel(i)?s?|gaza(ns?)?|leban(on|ese)|syri
 // Commentary, explainers, politics: lower by one level / cap at medium
 const OPINION_RE = /^(opinion|analysis|explainer|editorial|commentary|podcast|watch|video|in pictures|interview|letters?)\b|\b(op-ed|opinion)\b|\?\s*$|\b(must|should) (be|end|stop|not)\b|\bunderstanding\b|\blessons\b|\bthe case (for|against)\b|^(why|how|what) /i;
 const NON_KINETIC_RE = /\b(talks|negotiat\w*|elections?|vote[sd]?|summit|diplomat\w*|meets?|meeting|visits?|budget|contracts?|procurement|lawmakers?|bill|court|trial|arrest(s|ed)?|sentenced|appoint\w*|resign\w*|nominat\w*|says he|says she)\b/i;
+// A military headline is "high" only inside a conflict: a hot place, an armed
+// group, or escalation. Otherwise it is defence news (a navy picks a
+// helicopter, an air force updates a policy) and stays medium.
+const ARMED_GROUP_RE = /\b(idf|irgc|hezbollah|hamas|houthis?|quds force|wagner|militants?|militias?|insurgents?|rebels?|jihadists?|isis|al-shabaab)\b/i;
+const ESCALATION_RE = /\b(deploy(s|ed|ing|ment)?|clash(es|ed)?|incursions?|intrusions?|build-?up|mobiliz\w*|blockade|siege|hostages?|threat(s|en|ens|ened)?|ultimatum|standoff|violat\w*|seiz(e|ed|es|ure)|captur(e|ed|es)|scrambl\w*|airspace)\b/i;
+// The means of war rather than an event: requests, purchases, programmes
+const CAPABILITY_RE = /\b(needs?|wants?|asks? for|calls? for|seeks?|requests?|approv(ed|es)|selects?|orders?|purchases?|buys?|acquires?|unveils?|showcases?|prototypes?|concepts?|programs?|programmes?|production|deliveries|recruit\w*|polic(y|ies)|establish(es|ed)?)\b/i;
+const ACCIDENT_RE = /\b(non-?combat|accident(al|ally|s)?|mishap)\b/i;
+// The war as background or a listicle: "since Russia's invasion", "Five ways …"
+const BACKGROUND_RE = /\b(since|after|years? (of|into))\b.{0,40}\b(invasion|war)\b|^(\d+|two|three|four|five|six|seven|eight|nine|ten) (ways|things|reasons|takeaways|lessons|charts|maps)\b/i;
 
 const SPONSORED_RE = /\b(sponsored( content)?|advertorial|partner content|paid post)\b/i;
 
@@ -194,15 +205,22 @@ export function classifySeverity(title = '', description = '') {
   // ("Hippo kills tourist" passed the old rules as critical)
   const conflictContext = MILITARY_RE.test(full) || HOT_PLACE_RE.test(full);
   const casualty = CASUALTY_RE.test(t) && conflictContext;
+  const inConflict = HOT_PLACE_RE.test(t) || ARMED_GROUP_RE.test(t);
 
   let level;
   const kineticInTitle = KINETIC_RE.test(t) || (ATTACK_VERB_RE.test(t) && (MILITARY_RE.test(t) || casualty));
   if (kineticInTitle) level = 'critical';
-  else if (casualty || MILITARY_RE.test(t) || KINETIC_RE.test(full)) level = 'high';
-  else if (MEDIUM_RE.test(t) || HOT_PLACE_RE.test(t) || MILITARY_RE.test(full)) level = 'medium';
+  else if (casualty) level = ACCIDENT_RE.test(t) ? 'medium' : 'high';
+  else if (MILITARY_RE.test(t) && (inConflict || ESCALATION_RE.test(t))) level = 'high';
+  else if (KINETIC_RE.test(full) && inConflict) level = 'high';
+  else if (MILITARY_RE.test(t) || MEDIUM_RE.test(t) || HOT_PLACE_RE.test(t) || MILITARY_RE.test(full)) level = 'medium';
   else level = 'low';
 
-  if (OPINION_RE.test(t)) level = DOWNGRADE[level];
+  if (OPINION_RE.test(t) || BACKGROUND_RE.test(t)) level = DOWNGRADE[level];
+  if (!casualty && CAPABILITY_RE.test(t)) {
+    if (level === 'critical') level = 'high';            // "Ukraine needs more F-16s to shoot down Shaheds"
+    else if (level === 'high') level = 'medium';         // "robot approved for military use"
+  }
   if (!kineticInTitle && NON_KINETIC_RE.test(t) && (level === 'critical' || level === 'high')) level = 'medium';
   return level;
 }
@@ -211,6 +229,21 @@ export function classifySeverity(title = '', description = '') {
 // Computes a 0–95% credibility score for each alert by cross-referencing
 // multiple independent data sources. OSINT is never 100% certain.
 const SEVERITY_BASE = { critical: 40, high: 30, medium: 20, low: 10 };
+
+// Fighters, bombers, ISR/AEW, drones and tankers by ICAO type code — the same
+// lists as ROLE_PATTERNS in frontend/src/utils/militaryFilter.js (keep in step).
+const OPS_AIRCRAFT_RES = [
+  /^(K35[ERT]|KC135|KC10|KC46|K46|KC767|IL78|A310MRTT|MRTT|KC30|KC2|KC390|KC130|K130|VC10)$/,
+  /^(E3[A-Z]{0,2}|E2|E2[CD]|E6|E6B|E7|E737|E8|E4|E4B|R135|RC135|RC35|P8|P8A|P3|P3C|EP3|U2|U2S|A50|IL20|IL38|TU142|TU214R|EC130|E390|GLF5|GL5T|SENT|B350|DH8E|EP3E|C12|MC12|ATLA|ATL2|P1|SH60R?)$/,
+  /^(Q1|Q4|Q9|MQ1|MQ9|RQ4|RQ4B|MQ4|MQ4C|HRON|TB2|AKNC|MQ25|RQ170|Q25|WK45|UAV)$/,
+  /^(B52H?|B1B?|B2A?|B21|TU95|TU160|T160|TU22|T22M|H6K?|H6N|SU24|SU34)$/,
+  /^(F5|F14|F15[A-Z]{0,2}|F16[A-Z]?|F18[A-Z]?|FA18|F22|F35[ABC]?|F117|A10C?|AV8B?|HAR|EUFI|EF19|TPHR|TYPH|RFAL|RAFA|GRIF|JAS3|JAS39|GRPE|TOR|TORN|M2000|MIR2|MG29|MIG29|MG31|MIG31|SU25|SU27|SU30|SU33|SU35|SU57|J10|J11|J15|J16|J20|J31|JF17|KF21|EA18|EA18G|EA6B)$/,
+];
+export function isOpsAircraft(a) {
+  if (!a || a.on_ground) return false;
+  const code = String(a.aircraftType || '').trim().toUpperCase().replace(/[-\s]/g, '');
+  return !!code && OPS_AIRCRAFT_RES.some(re => re.test(code));
+}
 
 function computeCredibility(alert, { allAlerts = [], aircraft = [], ships = [], conflicts = [] } = {}) {
   let score = SEVERITY_BASE[alert.severity] || 10;
@@ -257,14 +290,15 @@ function computeCredibility(alert, { allAlerts = [], aircraft = [], ships = [], 
     reasons.push(`${nearbyFirms.length} thermal/conflict events nearby`);
   }
 
-  // +10 — Military aircraft within 150km
+  // +10 — Combat or surveillance aircraft airborne within 150km (a transport
+  // or trainer passing by says nothing about an attack)
   const nearbyAC = aircraft.filter(a =>
-    a.lat != null && a.lon != null &&
+    a.lat != null && a.lon != null && isOpsAircraft(a) &&
     distKm(alert.lat, alert.lon, a.lat, a.lon) < 150
   );
   if (nearbyAC.length > 0) {
     score += 10;
-    reasons.push(`${nearbyAC.length} military aircraft nearby`);
+    reasons.push(`${nearbyAC.length} combat/ISR aircraft nearby`);
   }
 
   // +10 — Warships within 100km

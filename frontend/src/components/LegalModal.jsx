@@ -6,9 +6,11 @@
 
 import React from 'react';
 import { useDialog } from '../hooks/useDialog.js';
+import { openCookieSettings } from '../utils/consent.js';
 
 const SITE = 'livewar3d.com';
-const DATE = 'March 9, 2026';
+const DATE = 'March 9, 2026';            // Terms of Use
+const PRIVACY_DATE = 'December 4, 2026';  // Privacy and Cookie policies
 const EMAIL = 'legal@livewar3d.com';
 
 // ── Content ───────────────────────────────────────────────────────────────────
@@ -16,42 +18,45 @@ const EMAIL = 'legal@livewar3d.com';
 const PRIVACY_CONTENT = () => (
   <>
     <Section title="1. Who We Are">
-      <P>LiveWar3D (<b>livewar3d.com</b>) is a public, free-to-use military situation-awareness platform. We aggregate publicly available data from open sources (ADS-B feeds, AIS transponders, GDELT news, NASA FIRMS) and present it on an interactive 3D globe.</P>
+      <P>LiveWar3D (<b>livewar3d.com</b>) is a public military situation-awareness platform. We aggregate publicly available data from open sources (ADS-B feeds, AIS transponders, news, NASA FIRMS) and present it on an interactive 3D globe.</P>
       <P>Contact: <a href={`mailto:${EMAIL}`} className="underline" style={{ color: '#00e5ff' }}>{EMAIL}</a></P>
     </Section>
     <Section title="2. Data We Collect">
-      <P>We collect minimal data required to operate the service:</P>
       <ul className="list-disc list-inside space-y-1 mt-1">
-        <Li><b>Locally stored preferences</b> — filters, basemap selection and tracked entities are saved in your browser's <code>localStorage</code>. This data never leaves your device.</Li>
-        <Li><b>Cookie consent record</b> — when you accept or decline cookies we store that choice locally in <code>localStorage</code>.</Li>
-        <Li><b>Anonymous analytics</b> — if you accept analytics cookies, we may collect aggregated, anonymized data such as page views, session duration and feature interactions. No personally identifiable information (PII) is stored.</Li>
+        <Li><b>Account (optional)</b> — if you create an account we store your email address and, unless you sign in with Google, a password handled by our authentication provider (Supabase; we never see the password). We also keep your plan (free or Pro) and when the account was created.</Li>
+        <Li><b>Payments (Pro)</b> — processed by Stripe. We never see or store card details. Stripe tells us your customer ID, the name and email given at checkout, your subscription status and the payments made, so we can turn Pro on and off.</Li>
+        <Li><b>Newsletter</b> — your email address, if you subscribe.</Li>
+        <Li><b>Preferences in your browser</b> — map filters, map style, tracked aircraft and ships, watch zones and your cookie choice are kept in your browser's <code>localStorage</code>. They are not sent to us.</Li>
+        <Li><b>Analytics (only if you allow it)</b> — Google Analytics records the pages you view and the features you use (for example opening an aircraft card or starting a checkout), your approximate location (country, city) and your device and browser. If you do not allow it, Google Analytics runs without cookies.</Li>
+        <Li><b>Advertising (free accounts, only if you allow it)</b> — ads are served by Monetag, which may use cookies or similar identifiers and receives your IP address and device details to show and count ads. Pro accounts never load ads.</Li>
+        <Li><b>Spam protection</b> — when you create an account, Google reCAPTCHA checks that you are not a bot, using information about your device and how you use the page.</Li>
         <Li><b>Server logs</b> — our backend (hosted on Railway) may log IP addresses in standard access logs for security and debugging purposes. Logs are retained for a maximum of 30 days.</Li>
       </ul>
     </Section>
-    <Section title="3. Data We Do NOT Collect">
+    <Section title="3. What We Do Not Do">
       <ul className="list-disc list-inside space-y-1">
-        <Li>We do not collect names, email addresses, or any registration data — no account is required.</Li>
-        <Li>We do not sell, share, or trade any data with third parties.</Li>
-        <Li>We do not use advertising networks or behavioural tracking.</Li>
+        <Li>The live map works without an account.</Li>
+        <Li>We do not sell your personal data. We share it only with the service providers below, to run the site.</Li>
+        <Li>We do not load analytics or advertising cookies unless you allow them.</Li>
       </ul>
     </Section>
-    <Section title="4. Third-Party Data Sources">
-      <P>The application displays data from the following public sources:</P>
+    <Section title="4. Service Providers">
       <ul className="list-disc list-inside space-y-1 mt-1">
-        <Li>ADS-B flight data: <b>adsb.lol</b>, <b>adsb.fi</b> (public cooperative network)</Li>
-        <Li>AIS vessel data: public AIS aggregators</Li>
-        <Li>News events: <b>GDELT Project</b> (gdeltproject.org)</Li>
-        <Li>Fire / hotspot data: <b>NASA FIRMS</b> (firms.modaps.eosdis.nasa.gov)</Li>
-        <Li>Live cameras: publicly accessible YouTube live streams and EarthCam feeds</Li>
+        <Li><b>Supabase</b> — accounts, sign-in and database</Li>
+        <Li><b>Stripe</b> — payments for Pro</Li>
+        <Li><b>Google</b> — Analytics (if you allow it), reCAPTCHA, optional sign-in with Google</Li>
+        <Li><b>Monetag</b> — ads for free accounts (if you allow advertising)</Li>
+        <Li><b>Railway</b> and <b>Vercel</b> — hosting of our server and website</Li>
+        <Li><b>YouTube / EarthCam</b> — live video, only when you open a camera or our channel</Li>
       </ul>
-      <P>We do not control these sources and are not responsible for their content or availability.</P>
+      <P>The map shows data from public sources: ADS-B (<b>adsb.lol</b>, <b>adsb.fi</b>), AIS (<b>aisstream.io</b> and public coastal authorities), news (<b>GDELT</b> and news outlets' RSS feeds) and fire data (<b>NASA FIRMS</b>). We do not control these sources and are not responsible for their content or availability.</P>
     </Section>
     <Section title="5. Your Rights (GDPR / CCPA)">
-      <P>You have the right to: access any data we hold about you; request deletion; withdraw cookie consent at any time by clearing your browser's localStorage; lodge a complaint with your local data protection authority.</P>
+      <P>You have the right to: access any data we hold about you; request correction or deletion, including of your account; withdraw analytics or advertising consent at any time (Cookie Policy → "Change my cookie choice"); lodge a complaint with your local data protection authority.</P>
       <P>To exercise any of these rights, contact us at <a href={`mailto:${EMAIL}`} className="underline" style={{ color: '#00e5ff' }}>{EMAIL}</a>.</P>
     </Section>
     <Section title="6. Data Retention">
-      <P>Browser-stored preferences are kept until you clear them or uninstall the PWA. Server access logs are deleted after 30 days. We do not maintain any external database of user data.</P>
+      <P>Browser-stored preferences are kept until you clear them or uninstall the app. Server access logs are deleted after 30 days. Account data is kept while the account exists and for 30 days after it is deleted. Payment records are kept by Stripe and for as long as tax law requires. Newsletter addresses are kept until you ask us to remove them.</P>
     </Section>
     <Section title="7. Security">
       <P>All traffic is encrypted via HTTPS/WSS. The backend implements CORS restrictions, rate limiting, and input validation. We follow OWASP best practices.</P>
@@ -62,10 +67,10 @@ const PRIVACY_CONTENT = () => (
   </>
 );
 
-const COOKIES_CONTENT = () => (
+const COOKIES_CONTENT = ({ onClose }) => (
   <>
     <Section title="1. What Are Cookies">
-      <P>Cookies and similar technologies (such as <code>localStorage</code>) are small pieces of data stored in your browser. LiveWar3D uses <code>localStorage</code> (client-side storage) rather than HTTP cookies, so no data is transmitted to our servers with each request.</P>
+      <P>Cookies and similar technologies (such as <code>localStorage</code>) are small pieces of data stored in your browser. LiveWar3D itself keeps its settings in <code>localStorage</code>; Google Analytics and Monetag set cookies only if you allow them.</P>
     </Section>
     <Section title="2. Essential Storage (Always Active)">
       <P>These are required for the application to function correctly:</P>
@@ -76,22 +81,32 @@ const COOKIES_CONTENT = () => (
           </tr>
         </thead>
         <tbody style={{ color: '#8a9bb0' }}>
-          <tr><Td><code>milt_filters</code></Td><Td>Your selected map filters (aircraft, ships, etc.)</Td><Td>Until cleared</Td></tr>
-          <tr><Td><code>milt_basemap</code></Td><Td>Selected map style (dark, satellite, etc.)</Td><Td>Until cleared</Td></tr>
-          <tr><Td><code>milt_tracked</code></Td><Td>Your tracked aircraft / vessels</Td><Td>Until cleared</Td></tr>
-          <tr><Td><code>lw3d_cookie_consent</code></Td><Td>Your cookie consent preference</Td><Td>Until cleared</Td></tr>
+          <tr><Td><code>milt_filters</code>, <code>milt_basemap</code></Td><Td>Map filters and map style</Td><Td>Until cleared</Td></tr>
+          <tr><Td><code>milt_tracked</code>, <code>lw3d_watch_v1</code></Td><Td>Tracked aircraft and ships, watch zones</Td><Td>Until cleared</Td></tr>
+          <tr><Td><code>sb-…-auth-token</code></Td><Td>Keeps you signed in (only with an account)</Td><Td>Until you sign out</Td></tr>
+          <tr><Td><code>lw3d_cookie_consent</code></Td><Td>Your cookie choice</Td><Td>Until cleared</Td></tr>
         </tbody>
       </table>
     </Section>
-    <Section title="3. Analytics Storage (Optional)">
-      <P>Only activated if you choose "Accept All". These collect aggregated, anonymous usage statistics to help us improve the application. No PII is involved.</P>
-      <P>You can withdraw this consent at any time by clearing your browser's localStorage or by re-visiting the cookie banner (clear <code>lw3d_cookie_consent</code> from DevTools → Application → Local Storage).</P>
+    <Section title="3. Analytics (Optional)">
+      <P>Only if you allow analytics: Google Analytics sets <code>_ga</code> and <code>_ga_*</code> cookies, kept for up to 2 years, to count visits and the features used. Without your permission it runs without cookies.</P>
     </Section>
-    <Section title="4. Third-Party Embeds">
-      <P>When you open a live camera feed (YouTube, EarthCam), that service may set its own cookies subject to its own privacy policy. We do not control these cookies. Camera feeds are only loaded on explicit user action (clicking a camera pin).</P>
+    <Section title="4. Advertising (Optional, Free Accounts)">
+      <P>Only if you allow advertising: free accounts load ads from Monetag, which may set its own cookies or use similar identifiers. Pro accounts never load ads.</P>
     </Section>
-    <Section title="5. Managing Cookies">
-      <P>You can clear all LiveWar3D storage at any time via your browser's developer tools (Application → Local Storage → livewar3d.com → Clear All). This will reset all preferences and consent choices.</P>
+    <Section title="5. Third-Party Embeds">
+      <P>When you open a live camera feed or our channel (YouTube, EarthCam), that service may set its own cookies subject to its own privacy policy. These feeds only load when you open them.</P>
+    </Section>
+    <Section title="6. Change Your Choice">
+      <P>You can change or withdraw your choice at any time.</P>
+      <button
+        type="button"
+        onClick={() => { onClose?.(); openCookieSettings(); }}
+        className="mt-1 font-sans text-[13px] font-medium px-4 py-2 rounded-lg border transition-all hover:opacity-80"
+        style={{ color: '#e6edf5', borderColor: 'rgba(0,229,255,0.4)', background: 'rgba(0,229,255,0.08)' }}
+      >
+        Change my cookie choice
+      </button>
     </Section>
   </>
 );
@@ -172,12 +187,12 @@ const Td = ({ children }) => (
 const PAGES = {
   privacy: {
     title: 'Privacy Policy',
-    subtitle: `Last updated: ${DATE}`,
+    subtitle: `Last updated: ${PRIVACY_DATE}`,
     content: PRIVACY_CONTENT,
   },
   cookies: {
     title: 'Cookie Policy',
-    subtitle: `Last updated: ${DATE}`,
+    subtitle: `Last updated: ${PRIVACY_DATE}`,
     content: COOKIES_CONTENT,
   },
   terms: {
@@ -242,7 +257,7 @@ const LegalModal = ({ page, onClose }) => {
 
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <Content />
+          <Content onClose={onClose} />
         </div>
 
         {/* Footer */}

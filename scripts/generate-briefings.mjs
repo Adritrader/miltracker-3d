@@ -309,11 +309,15 @@ const FOOTER = `<footer>
 // Monetag In-Page Push (same zone as the app's free tier). Static pages carry no
 // WebGL, so the mobile render-crash concern that keeps Popunder out of the app
 // does not apply here. Override with MONETAG_ZONE / MONETAG_SRC; MONETAG_ZONE=off removes it.
+// The ad loads only after the visitor allows advertising: /consent.js shows the
+// cookie choice and injects the Monetag tag (EU ePrivacy/GDPR).
 const AD_ZONE = process.env.MONETAG_ZONE ?? '11485282';
 const AD_SRC = process.env.MONETAG_SRC || 'https://nap5k.com/tag.min.js';
 const AD_TAG = AD_ZONE && AD_ZONE !== 'off'
-  ? `<script src="${AD_SRC}" data-zone="${AD_ZONE}" data-cfasync="false" async></script>`
-  : '';
+  ? `<script src="/consent.js" data-ad-src="${AD_SRC}" data-ad-zone="${AD_ZONE}" defer></script>`
+  : '<script src="/consent.js" defer></script>';
+// Pages generated before the cookie choice loaded Monetag directly
+const DIRECT_AD_RE = /\n?[ \t]*<script src="https:\/\/[^"]+" data-zone="\d+" data-cfasync="false" async><\/script>/g;
 
 function pageShell({ title, description, canonical, jsonLd, body }) {
   return `<!DOCTYPE html>
@@ -436,7 +440,8 @@ ${zoneBlock({ ...zone, name: `Latest situation — ${fmtDate(DATE)}` }, zd, brie
     out = out.replace('<main>', () => `<main>\n${block}\n`);
   }
   if (!out.includes('.live-brief{')) out = out.replace('</style>', () => `    ${BRIEF_CSS}\n  </style>`);
-  if (AD_TAG && !out.includes(`data-zone="${AD_ZONE}"`)) out = out.replace('</head>', () => `  ${AD_TAG}\n</head>`);
+  out = out.replace(DIRECT_AD_RE, '');
+  if (!out.includes('src="/consent.js"')) out = out.replace('</head>', () => `  ${AD_TAG}\n</head>`);
   out = out.replace(/"dateModified":\s*"[^"]*"/, `"dateModified": "${DATE}"`);
   out = out.replace(/<span>Updated:[^<]*<\/span>/, `<span>Updated: ${esc(fmtDate(DATE))}</span>`);
   // The old pages still carry dead Ezoic/AdSense placeholder comments

@@ -88,24 +88,6 @@ function getCachedShipIcon(heading, color) {
   return _shipIconCache.get(key);
 }
 
-// Badge for several ships at one spot (see clustering in getDS): a hull glyph
-// and the exact count, so it reads as "ships" (not aircraft or news) and the
-// number is real (1–99). Click opens the list of ships in it (Globe3D → App).
-const _clusterIcons = new Map();
-function shipClusterIcon(n) {
-  const text = n > 99 ? '99+' : String(n);
-  if (!_clusterIcons.has(text)) {
-    const w = 26 + text.length * 8;
-    const h = 24;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`
-      + `<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="7" fill="rgba(5,8,16,0.92)" stroke="#38bdf8" stroke-width="2"/>`
-      + '<path d="M6 13 H19 L16.5 17 H8.5 Z" fill="#38bdf8"/><path d="M12 7 V13 M12 8 L16 11 H12" stroke="#38bdf8" stroke-width="1.4" fill="none"/>'
-      + `<text x="${22 + (text.length * 8) / 2}" y="${h / 2 + 0.5}" text-anchor="middle" dominant-baseline="middle" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="12" fill="#e0f2fe">${text}</text></svg>`;
-    _clusterIcons.set(text, { image: `data:image/svg+xml,${encodeURIComponent(svg)}`, width: w, height: h });
-  }
-  return _clusterIcons.get(text);
-}
-
 const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, trackedList = null, replayMode = false, historyTrack = {} }) => {
   const entityMapRef   = useRef(new Map());
   const trailEntityRef = useRef(new Map());
@@ -153,25 +135,6 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
     }
     if (!dsCache.current[name]) {
       const ds = new Cesium.CustomDataSource(name);
-      // Ships moored together at a naval base (real AIS: Haakonsvern, Kiel, Toulon…)
-      // would draw a pile of overlapping icons and labels: merge icons that
-      // actually overlap into one badge with the count. Click zooms in.
-      if (name === 'ships') {
-        ds.clustering.enabled = true;
-        ds.clustering.pixelRange = 18;
-        ds.clustering.minimumClusterSize = 2;
-        ds.clustering.clusterEvent.addEventListener((entities, cluster) => {
-          cluster.label.show = false;
-          cluster.billboard.id = cluster.label.id;   // Cesium puts the member list on the label only
-          cluster.billboard.show = true;
-          const icon = shipClusterIcon(entities.length);
-          cluster.billboard.image = icon.image;
-          cluster.billboard.width = icon.width;
-          cluster.billboard.height = icon.height;
-          cluster.billboard.verticalOrigin = Cesium.VerticalOrigin.CENTER;
-          cluster.billboard.disableDepthTestDistance = Number.POSITIVE_INFINITY;
-        });
-      }
       dsCache.current[name] = ds;
       viewer.dataSources.add(ds);
     }
@@ -192,6 +155,78 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
       }
     };
   }, [viewer]);
+
+  // ── Name placement ─────────────────────────────────────────────────────────
+  // Ships moored together at a naval base would print their names on top of
+  // each other. A name is shown only where it does not cover one already
+  // placed — tracked ships first, then live reports, stale ones last — so
+  // every ship keeps its icon and zooming in brings the other names back.
+  const trackedRef = useRef(trackedList);
+  trackedRef.current = trackedList;
+  const placeLabelsRef = useRef(false);   // set when ships change: place names again
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed()) return undefined;
+    const scene = viewer.scene;
+    const fontPx = isMobile ? 17 : 14;
+    const nearScale = isMobile ? 1.4 : 1.1;
+    const near2 = 5e4 * 5e4;
+    const far2 = LABEL_RANGE * LABEL_RANGE;
+    // Same curve as Cesium's scaleByDistance (czm_nearFarScalar), with the label's NearFarScalar
+    const scaleAt = (d2) => nearScale * (1 - Math.pow(Math.min(1, Math.max(0, (d2 - near2) / (far2 - near2))), 0.2));
+    const lastView = new Cesium.Matrix4();
+    const scratch = new Cesium.Cartesian2();
+    let lastRun = 0;
+
+    const setShown = (e, v) => {
+      if (e._nameShown !== v) { e.label.show = v; e._nameShown = v; }
+    };
+    const rank = (e) => {
+      const d = e._milData || {};
+      if (trackedRef.current?.has(d.mmsi || d.id)) return 0;
+      const age = ageMinutes(d);
+      return d.isBaseline || (age != null && age > STALE_MIN) ? 2 : 1;
+    };
+
+    const place = () => {
+      const cam = viewer.camera.positionWC;
+      const occluder = new Cesium.EllipsoidalOccluder(Cesium.Ellipsoid.WGS84, cam);
+      const time = viewer.clock.currentTime;
+      const cands = [];
+      for (const e of entityMapRef.current.values()) {
+        if (!e.label) continue;
+        const pos = e.position?.getValue(time);
+        if (!pos) continue;
+        const d2 = Cesium.Cartesian3.distanceSquared(cam, pos);
+        const c = d2 < far2 && occluder.isPointVisible(pos) && scene.cartesianToCanvasCoordinates(pos, scratch);
+        if (!c) { setShown(e, true); continue; }   // too far or out of sight: Cesium hides it anyway
+        const s = scaleAt(d2);
+        const text = e.label.text?.getValue(time) || '';
+        const w = (text.length * fontPx * 0.6 + 10) * s;
+        const h = (fontPx * 1.25 + 6) * s;
+        cands.push({ e, r: rank(e), id: e.id, x0: c.x - w / 2, x1: c.x + w / 2, y0: c.y + 22, y1: c.y + 22 + h });
+      }
+      cands.sort((a, b) => a.r - b.r || (a.id < b.id ? -1 : 1));
+      const placed = [];
+      for (const b of cands) {
+        const free = !placed.some(p => b.x0 < p.x1 + 2 && b.x1 > p.x0 - 2 && b.y0 < p.y1 + 1 && b.y1 > p.y0 - 1);
+        if (free) placed.push(b);
+        setShown(b.e, free);
+      }
+    };
+
+    const onRender = () => {
+      const now = performance.now();
+      if (now - lastRun < 200) return;
+      const moved = !Cesium.Matrix4.equalsEpsilon(viewer.camera.viewMatrix, lastView, 1e-7);
+      if (!moved && !placeLabelsRef.current) return;
+      Cesium.Matrix4.clone(viewer.camera.viewMatrix, lastView);
+      placeLabelsRef.current = false;
+      lastRun = now;
+      place();
+    };
+    scene.postRender.addEventListener(onRender);
+    return () => { if (!scene.isDestroyed()) scene.postRender.removeEventListener(onRender); };
+  }, [viewer, isMobile, LABEL_RANGE]);
 
   // visibility is managed inside the main render loop below
 
@@ -435,6 +470,7 @@ const ShipLayer = ({ viewer, ships, visible, onSelect, isMobile = false, tracked
     } finally {
       shipDS.entities.resumeEvents();
       trailDS.entities.resumeEvents();
+      placeLabelsRef.current = true;
     }
   }, [viewer, ships, visible, trackedList, isMobile, getDS, tracksVersion]);
 
