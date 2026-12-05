@@ -52,7 +52,4 @@ export function groupDays(rows, by, { sum = [], last = [] } = {}) {
   return out;
 }
 
-/** Show about `target` axis labels whatever the number of columns. */
-export const tickEvery = (n, target = 12) => Math.max(1, Math.ceil(n / target));
-
 export const PERIOD_NAME = { day: 'day', week: 'week', month: 'month' };

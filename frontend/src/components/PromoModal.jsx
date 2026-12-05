@@ -98,7 +98,7 @@ export default function PromoModal({ authUser, onClose, onOpenAuth, initialPlan 
 
   return (
     <div
-      className="fixed inset-0 z-[300] flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[300] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       style={{ background: 'rgba(5,8,16,0.93)', backdropFilter: 'blur(12px)' }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
@@ -114,15 +114,15 @@ export default function PromoModal({ authUser, onClose, onOpenAuth, initialPlan 
         {/* Close */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 w-8 h-8 flex items-center justify-center rounded-full
+          className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-9 h-9 sm:w-8 sm:h-8 flex items-center justify-center rounded-full
                      text-white/50 hover:text-white hover:bg-white/10 transition-all text-base"
           aria-label="Close"
         >✕</button>
 
         {/* ── HERO ── */}
-        <div className="px-8 pt-7 pb-5 text-center"
+        <div className="px-5 sm:px-8 pt-6 sm:pt-7 pb-5 text-center"
              style={{ background: 'linear-gradient(180deg, rgba(0,255,136,0.07) 0%, transparent 100%)' }}>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-5
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-4 sm:mb-5
                           bg-hud-green/10 border border-hud-green/30 text-hud-green text-[11px] font-sans tracking-widest uppercase">
             <span className="w-2 h-2 rounded-full bg-hud-green animate-pulse" />
             LiveWar3D
@@ -168,21 +168,25 @@ export default function PromoModal({ authUser, onClose, onOpenAuth, initialPlan 
           </div>
         </div>
 
-        {/* ── PLAN CARDS ── */}
-        <div className="grid md:grid-cols-2 gap-5 px-7 pb-7">
+        {/* ── PLAN CARDS ── Phone: Pro first with its button under the price,
+            the free plan in a few lines (the Pro list already compares) */}
+        <div className="grid md:grid-cols-2 gap-6 md:gap-5 px-4 sm:px-7 pb-5 sm:pb-7">
 
           {/* FREE */}
-          <div className="rounded-2xl p-6 flex flex-col"
+          <div className="rounded-2xl p-4 md:p-6 flex flex-col"
                style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.12)' }}>
-            <div className="mb-5">
-              <div className="text-white/50 text-[11px] font-sans tracking-[0.3em] uppercase mb-3">Free plan</div>
+            <div className="md:mb-5">
+              <div className="text-white/50 text-[11px] font-sans tracking-[0.3em] uppercase mb-2 md:mb-3">Free plan</div>
               <div className="flex items-end gap-1.5 mb-1">
-                <span className="text-white text-5xl font-mono font-black">$0</span>
+                <span className="text-white text-3xl md:text-5xl font-mono font-black">$0</span>
               </div>
               <div className="text-white/40 text-xs font-sans">No credit card required — free forever</div>
+              <p className="md:hidden mt-2 text-white/60 text-xs font-sans leading-relaxed">
+                Live military aircraft, warships and conflict events on the globe, the latest 5 news items and 3 threat alerts.
+              </p>
             </div>
 
-            <div className="space-y-2 flex-1 mb-5">
+            <div className="hidden md:block space-y-2 flex-1 mb-5">
               {COMPARE.map((f, i) => {
                 const available = f.free !== '—';
                 return (
@@ -200,14 +204,14 @@ export default function PromoModal({ authUser, onClose, onOpenAuth, initialPlan 
               })}
             </div>
 
-            <div className="py-3 rounded-xl text-center text-xs font-sans font-bold tracking-widest uppercase text-white/30"
+            <div className="hidden md:block py-3 rounded-xl text-center text-xs font-sans font-bold tracking-widest uppercase text-white/30"
                  style={{ border: '1px solid rgba(255,255,255,0.1)' }}>
               Current plan
             </div>
           </div>
 
           {/* PRO */}
-          <div className="rounded-2xl p-6 flex flex-col relative"
+          <div className="order-first md:order-none rounded-2xl p-5 md:p-6 flex flex-col relative"
                style={{
                  background: 'linear-gradient(135deg, rgba(0,255,136,0.08) 0%, rgba(0,200,100,0.04) 100%)',
                  border: '2px solid rgba(0,255,136,0.55)',
@@ -221,10 +225,10 @@ export default function PromoModal({ authUser, onClose, onOpenAuth, initialPlan 
               </span>
             </div>
 
-            <div className="mb-5 mt-2">
+            <div className="mb-4 md:mb-5 mt-2">
               <div className="text-hud-green text-[11px] font-sans tracking-[0.3em] uppercase mb-3">Pro plan</div>
               <div className="flex items-end gap-2 mb-1">
-                <span className="text-white text-5xl font-mono font-black">${price.toFixed(2)}</span>
+                <span className="text-white text-4xl md:text-5xl font-mono font-black">${price.toFixed(2)}</span>
                 <span className="text-white/50 text-sm font-sans mb-2">/month</span>
               </div>
               <div className="text-white/50 text-xs font-sans">
@@ -234,7 +238,7 @@ export default function PromoModal({ authUser, onClose, onOpenAuth, initialPlan 
               </div>
             </div>
 
-            <div className="space-y-2 flex-1 mb-5">
+            <div className="order-3 md:order-none space-y-2 flex-1 mt-5 md:mt-0 md:mb-5">
               {COMPARE.map((f, i) => (
                 <div key={i} className="flex items-center justify-between gap-3">
                   <span className="text-xs font-sans text-white/80">{f.label}</span>
@@ -243,38 +247,40 @@ export default function PromoModal({ authUser, onClose, onOpenAuth, initialPlan 
               ))}
             </div>
 
-            <button
-              onClick={handleUpgrade}
-              disabled={loading}
-              className="w-full py-3.5 rounded-xl text-[15px] font-sans font-bold
-                         transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{
-                background: loading ? 'rgba(0,255,136,0.15)' : 'rgba(0,255,136,0.2)',
-                border: '2px solid rgba(0,255,136,0.7)',
-                color: '#00ff88',
-                boxShadow: '0 0 20px rgba(0,255,136,0.15)',
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = 'rgba(0,255,136,0.3)';
-                e.currentTarget.style.boxShadow = '0 0 32px rgba(0,255,136,0.3)';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = 'rgba(0,255,136,0.2)';
-                e.currentTarget.style.boxShadow = '0 0 20px rgba(0,255,136,0.15)';
-              }}
-            >
-              {loading ? 'Redirecting to checkout...' :
-               authUser ? `Get Pro${annual ? ' — best value' : ''} →` :
-               'Create account & upgrade →'}
-            </button>
-            {error && <p className="text-red-400 text-[11px] font-sans mt-3 text-center">{error}</p>}
+            <div>
+              <button
+                onClick={handleUpgrade}
+                disabled={loading}
+                className="w-full py-3.5 rounded-xl text-[15px] font-sans font-bold
+                           transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{
+                  background: loading ? 'rgba(0,255,136,0.15)' : 'rgba(0,255,136,0.2)',
+                  border: '2px solid rgba(0,255,136,0.7)',
+                  color: '#00ff88',
+                  boxShadow: '0 0 20px rgba(0,255,136,0.15)',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = 'rgba(0,255,136,0.3)';
+                  e.currentTarget.style.boxShadow = '0 0 32px rgba(0,255,136,0.3)';
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = 'rgba(0,255,136,0.2)';
+                  e.currentTarget.style.boxShadow = '0 0 20px rgba(0,255,136,0.15)';
+                }}
+              >
+                {loading ? 'Redirecting to checkout...' :
+                 authUser ? `Get Pro${annual ? ' — best value' : ''} →` :
+                 'Create account & upgrade →'}
+              </button>
+              {error && <p className="text-red-400 text-[11px] font-sans mt-3 text-center">{error}</p>}
+            </div>
           </div>
 
         </div>
 
         {/* ── TRUST ── */}
-        <div className="px-7 pb-6 border-t pt-4" style={{ borderColor: 'rgba(255,255,255,0.07)' }}>
-          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-1.5">
+        <div className="px-4 sm:px-7 pb-5 sm:pb-6 border-t pt-4" style={{ borderColor: 'rgba(255,255,255,0.07)' }}>
+          <div className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-8 gap-y-1.5">
             {['🔒 Secure payment via Stripe', '✓ Cancel anytime', '✓ No hidden fees', '✓ Real data only'].map((t, i) => (
               <span key={i} className="text-white/35 text-[11px] font-sans">{t}</span>
             ))}

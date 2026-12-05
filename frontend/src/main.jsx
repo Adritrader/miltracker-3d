@@ -6,6 +6,12 @@ import './index.css';
 // /admin: the owner's panel, loaded only on that path (no globe, no ads)
 const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
 const isAdminPath = /^\/admin\/?$/.test(window.location.pathname);
+// index.html locks html/body/#root to the window for the globe; the panel is a
+// normal page and must scroll (it was clipped at the bottom of the screen)
+if (isAdminPath) {
+  document.documentElement.style.cssText += ';height:auto;overflow:auto';
+  for (const el of [document.body, document.getElementById('root')]) el.style.cssText += ';height:auto;min-height:100%;overflow:visible';
+}
 
 // A tab left open across a deploy asks for lazy chunks whose hashed filenames
 // no longer exist. Reload once to pick up the new build instead of crashing;

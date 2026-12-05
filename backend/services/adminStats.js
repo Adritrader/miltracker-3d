@@ -40,6 +40,25 @@ export function monthsAgoStart(now, count) {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - (count - 1), 1));
 }
 
+// Statuses of a subscription that was (or still is) paid for; incomplete and
+// abandoned checkouts never were
+const COUNTS_AS_SUBSCRIBER = new Set(['active', 'trialing', 'past_due', 'unpaid', 'canceled']);
+const endOf = (s) => s.endedAt || (s.status === 'canceled' ? s.canceledAt : null);
+
+/**
+ * Was the subscription paying at instant t? Active and past-due ones from
+ * their start; ended ones from their start until they ended. Trials, unpaid
+ * and incomplete ones do not count, as in the MRR.
+ */
+function payingAt(s, t) {
+  const start = Date.parse(s.created || '');
+  if (Number.isFinite(start) && start > t) return false;
+  if (s.status === 'active' || s.status === 'past_due') return true;
+  if (s.status !== 'canceled') return false;
+  const end = Date.parse(endOf(s) || '');
+  return Number.isFinite(end) && end > t;
+}
+
 function mainCurrency(rows) {
   const counts = new Map();
   for (const r of rows) if (r.currency) counts.set(r.currency, (counts.get(r.currency) || 0) + 1);
@@ -93,15 +112,36 @@ export function revenueSummary({ subscriptions = [], invoices = [], refunds = []
   const revenueByMonth = [...byMonth.values()].map(m => ({
     ...m, gross: round2(m.gross), refunds: round2(m.refunds), net: round2(m.gross - m.refunds),
   }));
-  const paidSince = (t0) => round2(invoices
-    .filter(i => same(i) && Date.parse(i.paidAt) >= t0)
-    .reduce((t, i) => t + (Number(i.amount) || 0), 0));
+  const paidIn = (t0, t1 = Infinity) => invoices.filter(i => {
+    const t = Date.parse(i.paidAt);
+    return same(i) && t >= t0 && t < t1;
+  });
+  const total = (list) => round2(list.reduce((t, i) => t + (Number(i.amount) || 0), 0));
+
+  // MRR and paying subscriptions at an instant, at today's list prices
+  const sameSubs = subscriptions.filter(same);
+  const mrrAt = (t) => {
+    const paying = sameSubs.filter(s => payingAt(s, t));
+    return { mrr: round2(paying.reduce((x, s) => x + monthlyValue(s), 0)), subscriptions: paying.length };
+  };
+  const monthEnd = (k) => Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 1) - 1;
+  const mrrByMonth = keys.map(k => ({ month: k, ...mrrAt(Math.min(now, monthEnd(k))) }));
+  const before = mrrAt(now - 30 * DAY);
+  const newSubs30d = subscriptions.filter(s => {
+    const t = Date.parse(s.created || '');
+    return COUNTS_AS_SUBSCRIBER.has(s.status) && t >= now - 30 * DAY && t <= now;
+  }).length;
 
   return {
     currency,
     otherCurrencies,
     mrr: round2(mrr),
     arr: round2(mrr * 12),
+    arpu: counting.length ? round2(mrr / counting.length) : 0,
+    mrr30dAgo: before.mrr,
+    activeSubscriptions30dAgo: before.subscriptions,
+    newSubs30d,
+    mrrByMonth,
     activeSubscriptions: counting.length,
     byInterval,
     pastDue: subscriptions.filter(s => s.status === 'past_due').length,
@@ -109,7 +149,9 @@ export function revenueSummary({ subscriptions = [], invoices = [], refunds = []
     churned30d,
     renewalsNext30d,
     revenueByMonth,
-    last30dGross: paidSince(now - 30 * DAY),
+    last30dGross: total(paidIn(now - 30 * DAY)),
+    last30dPayments: paidIn(now - 30 * DAY).length,
+    prev30dGross: total(paidIn(now - 60 * DAY, now - 30 * DAY)),
     windowGross: round2(revenueByMonth.reduce((t, m) => t + m.gross, 0)),
     windowNet: round2(revenueByMonth.reduce((t, m) => t + m.net, 0)),
   };
@@ -130,7 +172,7 @@ export function userSummary({ users = [], profiles = [], now = Date.now(), weeks
   const thisWeek = weekStart(now);
   const keys = Array.from({ length: weeks }, (_, i) => thisWeek - (weeks - 1 - i) * 7 * DAY);
   const perWeek = new Map(keys.map(k => [k, 0]));
-  let verified = 0, proStripe = 0, proManual = 0, signups7d = 0, signedIn7d = 0;
+  let verified = 0, proStripe = 0, proManual = 0, signups7d = 0, signupsPrev7d = 0, signedIn7d = 0;
   for (const u of users) {
     if (isVerified(u)) verified++;
     const src = planSource(byId.get(u.id), now);
@@ -139,6 +181,7 @@ export function userSummary({ users = [], profiles = [], now = Date.now(), weeks
     const created = Date.parse(u.created_at || '');
     if (Number.isFinite(created)) {
       if (created >= now - 7 * DAY) signups7d++;
+      else if (created >= now - 14 * DAY) signupsPrev7d++;
       const w = weekStart(created);
       if (perWeek.has(w)) perWeek.set(w, perWeek.get(w) + 1);
     }
@@ -152,6 +195,7 @@ export function userSummary({ users = [], profiles = [], now = Date.now(), weeks
     proStripe,
     proManual,
     signups7d,
+    signupsPrev7d,
     signedIn7d,
     signupsByWeek: keys.map(k => ({ week: new Date(k).toISOString().slice(0, 10), count: perWeek.get(k) })),
   };
@@ -197,9 +241,86 @@ export function parseProChange(body = {}) {
   return { action, days };
 }
 
+// ── Overview: what needs a look, and what happened lately ───────────────────
+
+/**
+ * Things the owner may have to act on. Account checks need the user list;
+ * pass users: null when it could not be loaded and they are left out.
+ *   pastDue               renewal payment failing (Stripe retries)
+ *   cancelling            paid until the period ends, then stops
+ *   payingWithoutAccount  pays, but no account with that email (cannot use Pro)
+ *   payingWithoutPro      pays, has an account, Pro not on it yet (restored at login)
+ *   unverified            accounts from the last 30 days (older than 1 h) whose email is not confirmed
+ *   manualProEnding       Pro given by hand that ends within 7 days
+ */
+export function attentionItems({ subscriptions = [], users = null, profiles = [], now = Date.now() } = {}) {
+  const paying = subscriptions.filter(s => PAID.has(s.status));
+  const who = (s) => ({ email: s.email || null, date: s.periodEnd || null });
+  const byDate = (a, b) => String(a.date || '').localeCompare(String(b.date || ''));
+  const out = {
+    pastDue: paying.filter(s => s.status === 'past_due').map(who).sort(byDate),
+    cancelling: paying.filter(s => s.cancelAtPeriodEnd).map(who).sort(byDate),
+  };
+  if (!users) return out;
+
+  const byEmail = new Map(users.filter(u => u.email).map(u => [u.email.toLowerCase(), u]));
+  const profileById = new Map(profiles.map(p => [p.id, p]));
+  out.payingWithoutAccount = [];
+  out.payingWithoutPro = [];
+  for (const s of paying) {
+    const u = s.email ? byEmail.get(s.email.toLowerCase()) : null;
+    if (!u) out.payingWithoutAccount.push(who(s));
+    else if (!planSource(profileById.get(u.id), now)) out.payingWithoutPro.push(who(s));
+  }
+  out.unverified = users.filter(u => {
+    const t = Date.parse(u.created_at || '');
+    return !isVerified(u) && t >= now - 30 * DAY && t <= now - 3600_000;
+  }).length;
+  const userById = new Map(users.map(u => [u.id, u]));
+  out.manualProEnding = profiles
+    .filter(p => planSource(p, now) === 'manual' && p.plan_expires_at)
+    .filter(p => { const t = Date.parse(p.plan_expires_at); return t >= now && t <= now + 7 * DAY; })
+    .map(p => ({ email: userById.get(p.id)?.email || null, date: p.plan_expires_at }))
+    .sort(byDate);
+  return out;
+}
+
+/**
+ * The latest events, newest first: sign-ups, new subscriptions, renewal
+ * payments, cancellations (asked for, and ended) and refunds. A
+ * subscription's first payment is part of its 'subscribed' event.
+ */
+export function activityFeed({ users = [], subscriptions = [], invoices = [], refunds = [], now = Date.now(), days = 30, limit = 20 } = {}) {
+  const since = now - days * DAY;
+  const out = [];
+  const add = (at, kind, fields) => {
+    const t = Date.parse(at || '');
+    if (Number.isFinite(t) && t >= since && t <= now + 60_000) out.push({ at: new Date(t).toISOString(), kind, ...fields });
+  };
+  for (const u of users || []) {
+    add(u.created_at, 'signup', { email: u.email || null, verified: isVerified(u), provider: u.provider || null });
+  }
+  const subById = new Map();
+  for (const s of subscriptions) {
+    if (!COUNTS_AS_SUBSCRIBER.has(s.status)) continue;
+    subById.set(s.subscriptionId, s);
+    const plan = { email: s.email || null, amount: s.amount, currency: s.currency, interval: s.interval };
+    add(s.created, 'subscribed', plan);
+    const end = endOf(s);
+    if (end) add(end, 'ended', plan);
+    else if (s.cancelAtPeriodEnd && s.canceledAt) add(s.canceledAt, 'cancelling', { ...plan, until: s.periodEnd || null });
+  }
+  for (const inv of invoices) {
+    const s = subById.get(inv.subscriptionId);
+    if (s && Math.abs(Date.parse(inv.paidAt) - Date.parse(s.created)) < DAY) continue;
+    add(inv.paidAt, 'payment', { email: inv.email || s?.email || null, amount: inv.amount, currency: inv.currency, interval: s?.interval || null });
+  }
+  for (const r of refunds) add(r.created, 'refund', { amount: r.amount, currency: r.currency });
+  return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
+}
+
 // ── Finance ─────────────────────────────────────────────────────────────────
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
-const COUNTS_AS_SUBSCRIBER = new Set(['active', 'trialing', 'past_due', 'unpaid', 'canceled']);
 
 /** 'YYYY-MM-DD' of every UTC day from the day of `start` to the day of `end`. */
 export function dayRange(start, end) {

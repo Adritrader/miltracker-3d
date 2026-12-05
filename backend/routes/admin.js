@@ -15,7 +15,10 @@ import {
   isEnabled as dbEnabled, listAuthUsers, listProfiles, getProfile, upsertProfile,
   countNewsletter, resendSignupConfirmation,
 } from '../services/supabaseStore.js';
-import { revenueSummary, userSummary, userRows, parseProChange, monthsAgoStart, financeSummary, monthlyValue } from '../services/adminStats.js';
+import {
+  revenueSummary, userSummary, userRows, parseProChange, monthsAgoStart, financeSummary, monthlyValue,
+  attentionItems, activityFeed,
+} from '../services/adminStats.js';
 import { planSource, profileIsPro } from '../services/plan.js';
 import { getBanner, saveBanner, validateBanner, publicBanner } from '../services/siteBanner.js';
 import { tweetNow, tweetingStatus, buildTweetText } from '../services/twitterService.js';
@@ -64,24 +67,28 @@ export function createAdminRouter({ getAlerts = () => [], startedAt = new Date()
       return res.json(overviewCache.body);
     }
     const since = monthsAgoStart(now, MONTHS);
-    const [revenue, users, newsletter] = await Promise.allSettled([
+    const [stripeRows, dbRows, newsletter] = await Promise.allSettled([
       isStripeEnabled()
         ? Promise.all([listSubscriptions(), listPaidInvoices(since), listRefunds(since)])
-          .then(([subscriptions, invoices, refunds]) => revenueSummary({ subscriptions, invoices, refunds, now, months: MONTHS }))
+          .then(([subscriptions, invoices, refunds]) => ({ subscriptions, invoices, refunds }))
         : Promise.reject(new Error('Stripe is not configured')),
       dbEnabled()
-        ? Promise.all([listAuthUsers(), listProfiles()]).then(([u, p]) => userSummary({ users: u, profiles: p, now }))
+        ? Promise.all([listAuthUsers(), listProfiles()]).then(([users, profiles]) => ({ users, profiles }))
         : Promise.reject(new Error('Database is not configured')),
       dbEnabled() ? countNewsletter() : Promise.reject(new Error('Database is not configured')),
     ]);
-    for (const [name, r] of [['revenue', revenue], ['users', users], ['newsletter', newsletter]]) {
+    for (const [name, r] of [['revenue', stripeRows], ['users', dbRows], ['newsletter', newsletter]]) {
       if (r.status === 'rejected') console.error(`[Admin] overview ${name}:`, r.reason?.message);
     }
+    const s = settled(stripeRows) || { subscriptions: [], invoices: [], refunds: [] };
+    const d = settled(dbRows);
     const body = {
       generatedAt: new Date(now).toISOString(),
-      revenue: settled(revenue), revenueError: failure(revenue),
-      users: settled(users), usersError: failure(users),
+      revenue: settled(stripeRows) ? revenueSummary({ ...s, now, months: MONTHS }) : null, revenueError: failure(stripeRows),
+      users: d ? userSummary({ ...d, now }) : null, usersError: failure(dbRows),
       newsletter: settled(newsletter), newsletterError: failure(newsletter),
+      attention: attentionItems({ subscriptions: s.subscriptions, users: d?.users || null, profiles: d?.profiles || [], now }),
+      activity: activityFeed({ users: d?.users || [], ...s, now }),
     };
     overviewCache = { at: now, body };
     res.json(body);

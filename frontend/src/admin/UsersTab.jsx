@@ -2,7 +2,7 @@
 // re-send the confirmation email). Paying users are managed in Stripe.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminGet, adminSend, ago, day } from './adminApi.js';
-import { Button, Notice, Panel } from './ui.jsx';
+import { Button, DataTable, Notice, Panel } from './ui.jsx';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -11,6 +11,8 @@ const FILTERS = [
   { id: 'manual', label: 'Pro by hand' },
   { id: 'unverified', label: 'Email not verified' },
 ];
+
+const PAGE = 100;
 
 const GRANTS = [
   { days: 30, label: '30 days' },
@@ -38,6 +40,7 @@ export default function UsersTab() {
   const [filter, setFilter] = useState('all');
   const [busy, setBusy] = useState(null);       // user id with an action running
   const [flash, setFlash] = useState(null);     // { level, text }
+  const [shown, setShown] = useState(PAGE);
 
   const load = useCallback(async () => {
     setState(s => ({ ...s, loading: true, error: '' }));
@@ -91,14 +94,14 @@ export default function UsersTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <input
-          type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by email"
+          type="search" value={query} onChange={e => { setQuery(e.target.value); setShown(PAGE); }} placeholder="Search by email"
           aria-label="Search by email"
-          className="w-64 max-w-full rounded-md border border-white/15 bg-black/30 px-3 py-1.5 text-[13px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60"
+          className="w-full sm:w-64 rounded-md border border-white/15 bg-black/30 px-3 py-1.5 text-[13px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60"
         />
         <div className="flex flex-wrap gap-1" role="group" aria-label="Filter">
           {FILTERS.map(f => (
-            <button key={f.id} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}
-              className={`px-2.5 py-1 rounded-full border text-[12px] ${filter === f.id ? 'border-sky-400/60 bg-sky-500/20 text-sky-100' : 'border-white/10 text-slate-300 hover:bg-white/5'}`}>
+            <button key={f.id} onClick={() => { setFilter(f.id); setShown(PAGE); }} aria-pressed={filter === f.id}
+              className={`px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-full border text-[12px] ${filter === f.id ? 'border-sky-400/60 bg-sky-500/20 text-sky-100' : 'border-white/10 text-slate-300 hover:bg-white/5'}`}>
               {f.label}
             </button>
           ))}
@@ -112,65 +115,57 @@ export default function UsersTab() {
       {state.error && <Notice level="critical">{state.error}</Notice>}
       {flash && <Notice level={flash.level}>{flash.text}</Notice>}
 
-      <Panel className="p-0 overflow-x-auto">
-        <table className="w-full text-[12px]">
-          <thead>
-            <tr className="text-left text-slate-400 border-b border-white/10">
-              <th className="font-normal px-4 py-2">Email</th>
-              <th className="font-normal px-3 py-2">Signed up</th>
-              <th className="font-normal px-3 py-2">Last login</th>
-              <th className="font-normal px-3 py-2">Email check</th>
-              <th className="font-normal px-3 py-2">Plan</th>
-              <th className="font-normal px-3 py-2">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(u => (
-              <tr key={u.id} className="border-t border-white/5 align-top">
-                <td className="px-4 py-2 text-slate-100">
-                  <div className="break-all">{u.email || '(no email)'}</div>
+      <Panel flush>
+        <DataTable
+          rows={rows.slice(0, shown)}
+          rowKey={u => u.id}
+          empty={state.loading ? 'Loading…' : 'No accounts match.'}
+          columns={[
+            { key: 'email', label: 'Email', td: 'text-slate-100', render: u => (
+              <>
+                <div className="break-all">{u.email || '(no email)'}</div>
+                {(u.admin || (u.provider && u.provider !== 'email')) && (
                   <div className="text-[11px] text-slate-500">
                     {[u.admin && 'admin', u.provider && u.provider !== 'email' && `via ${u.provider}`].filter(Boolean).join(' · ')}
                   </div>
-                </td>
-                <td className="px-3 py-2 text-slate-300 tabular-nums whitespace-nowrap">{day(u.createdAt)}</td>
-                <td className="px-3 py-2 text-slate-300 whitespace-nowrap">{u.lastSignInAt ? ago(u.lastSignInAt) : 'never'}</td>
-                <td className="px-3 py-2 whitespace-nowrap">
-                  {u.verified ? <span className="text-slate-300">Verified</span> : (
-                    <div className="space-y-1">
-                      <div className="text-amber-200">Not verified</div>
-                      <Button onClick={() => resend(u)} disabled={busy === u.id}>Re-send email</Button>
-                    </div>
-                  )}
-                </td>
-                <td className="px-3 py-2 whitespace-nowrap"><PlanCell u={u} /></td>
-                <td className="px-3 py-2">
-                  {u.source === 'stripe' ? (
-                    <span className="text-slate-500">Managed in Stripe</span>
-                  ) : u.admin ? (
-                    <span className="text-slate-500">Always Pro</span>
-                  ) : (
+                )}
+              </>
+            ) },
+            { key: 'createdAt', label: 'Signed up', td: 'tabular-nums whitespace-nowrap text-slate-300', render: u => day(u.createdAt) },
+            { key: 'lastSignInAt', label: 'Last login', td: 'whitespace-nowrap text-slate-300', render: u => (u.lastSignInAt ? ago(u.lastSignInAt) : 'never') },
+            { key: 'plan', label: 'Plan', td: 'whitespace-nowrap', render: u => <PlanCell u={u} /> },
+            { key: 'verified', label: 'Email check', td: 'whitespace-nowrap', render: u => (u.verified ? <span className="text-slate-300">Verified</span> : (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-amber-200">Not verified</span>
+                <Button onClick={() => resend(u)} disabled={busy === u.id}>Re-send email</Button>
+              </div>
+            )) },
+            { key: 'actions', label: 'Actions', wide: true, render: u => (
+              u.source === 'stripe' ? <span className="text-slate-500">Managed in Stripe</span>
+                : u.admin ? <span className="text-slate-500">Always Pro</span>
+                  : (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <select
                         value="" disabled={busy === u.id}
                         aria-label={u.source === 'manual' ? `Change the Pro end date of ${u.email}` : `Give Pro to ${u.email}`}
                         onChange={e => { const g = GRANTS[Number(e.target.value)]; if (g) grant(u, g); }}
-                        className="rounded-md border border-white/15 bg-black/30 px-2 py-1 text-[12px] text-slate-200 disabled:opacity-50"
+                        className="rounded-md border border-white/15 bg-black/30 px-2 py-1.5 sm:py-1 text-[12px] text-slate-200 disabled:opacity-50"
                       >
                         <option value="" disabled>{u.source === 'manual' ? 'Change end date…' : 'Give Pro…'}</option>
                         {GRANTS.map((g, i) => <option key={g.label} value={i}>{g.days ? `for ${g.label}` : g.label.toLowerCase()}</option>)}
                       </select>
                       {u.source === 'manual' && <Button kind="danger" onClick={() => revoke(u)} disabled={busy === u.id}>Remove Pro</Button>}
                     </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {!state.loading && rows.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">No accounts match.</td></tr>
-            )}
-          </tbody>
-        </table>
+                  )
+            ) },
+          ]}
+          footer={rows.length > shown ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-slate-400">Showing {shown} of {rows.length}</span>
+              <Button onClick={() => setShown(v => v + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</Button>
+            </div>
+          ) : null}
+        />
       </Panel>
     </div>
   );

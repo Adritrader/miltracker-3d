@@ -2,9 +2,9 @@
 // week or month, with averages, plus how subscriptions moved.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminGet, money } from './adminApi.js';
-import BarChart from './BarChart.jsx';
-import { groupDays, tickEvery } from './periods.js';
-import { Button, Notice, Panel, Segmented, StatTile } from './ui.jsx';
+import { BarChart, FlowChart, TrendChart } from './charts.jsx';
+import { groupDays } from './periods.js';
+import { Button, DataTable, Notice, Panel, Segmented, StatTile } from './ui.jsx';
 
 const RANGES = [
   { id: '30d', label: '30 days' },
@@ -50,25 +50,29 @@ export default function FinanceTab() {
   const nDays = data?.days.length || 0;
   const t = data?.totals;
   const perDay = t && nDays ? t.net / nDays : 0;
-  const every = tickEvery(periods.length);
   const periodWord = by;
   // Same daily average as the tiles, scaled to a full period (partial first/last periods would drag a plain mean down)
   const avgPerPeriod = perDay * (by === 'month' ? 30.44 : by === 'week' ? 7 : 1);
   const subsNow = data?.subscriptionsNow;
 
+  const breakdown = [...periods].reverse().filter(p => by !== 'day' || p.payments || p.refunds || p.newSubs || p.cancellations);
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <Segmented label="Period" options={RANGES} value={range} onChange={pickRange} />
         <Segmented label="Group by" value={by} onChange={setBy} options={[
           { id: 'day', label: 'Day', disabled: !DAY_OK.has(range), title: DAY_OK.has(range) ? '' : 'Pick 30 or 90 days to see single days' },
           { id: 'week', label: 'Week' },
           { id: 'month', label: 'Month' },
         ]} />
-        <span className="ml-auto text-[12px] text-slate-400">
-          {data ? `${data.from} → ${data.to} · updated ${new Date(data.generatedAt).toLocaleTimeString()}` : ''}
-        </span>
-        <Button onClick={() => load(range, true)} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</Button>
+        <div className="ml-auto flex items-center gap-3">
+          <span className="text-[12px] text-slate-400 hidden sm:inline">
+            {data ? `${data.from} → ${data.to} · updated ${new Date(data.generatedAt).toLocaleTimeString()}` : ''}
+          </span>
+          <Button onClick={() => load(range, true)} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</Button>
+        </div>
+        {data && <p className="w-full sm:hidden text-[11px] text-slate-400 -mt-1">{data.from} → {data.to}</p>}
       </div>
 
       {error && <Notice level="critical">{error}</Notice>}
@@ -83,102 +87,80 @@ export default function FinanceTab() {
 
       {data && (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <StatTile label="Net revenue" value={fmt(t.net)} sub={`${fmt(t.gross)} charged in this period`} />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <StatTile label="Net revenue" value={fmt(t.net)} sub={`${fmt(t.gross)} charged · ${fmt(perDay * 30.44)} a month on average`} />
             <StatTile label="Stripe fees" value={fmt(t.fees)} sub={`${data.averages.feeRate}% of what was charged`} />
             <StatTile label="Refunds and disputes" value={fmt(t.refunds + t.disputes)}
               sub={t.disputes ? `${fmt(t.disputes)} in disputes` : 'no disputes'} />
             <StatTile label="Payments" value={t.payments}
               sub={t.payments ? `${fmt(data.averages.payment)} on average` : 'none in this period'} />
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <StatTile label="Average per day" value={fmt(perDay)} sub="net, over every day in the period" />
-            <StatTile label="Average per week" value={fmt(perDay * 7)} sub="net, daily average × 7" />
-            <StatTile label="Average per month" value={fmt(perDay * 30.44)} sub="net, daily average × 30.4" />
+            <StatTile label="Average net per day" value={fmt(perDay)} sub={`${fmt(perDay * 7)} a week · over every day in the period`} />
             <StatTile label="Paying subscriptions now" value={subsNow?.paying ?? '—'}
-              sub={subsNow ? `MRR ${money(subsNow.mrr, subsNow.priceCurrency)} · ${money(subsNow.arpu, subsNow.priceCurrency)} per subscriber` : ''} />
+              sub={subsNow ? `MRR ${money(subsNow.mrr, subsNow.priceCurrency)} · ${money(subsNow.arpu, subsNow.priceCurrency)} each` : ''} />
+            <StatTile label="New subscriptions" value={t.newSubs} sub="started in this period" />
+            <StatTile label="Subscriptions ended" value={t.cancellations}
+              sub={t.newSubs || t.cancellations ? `net ${t.newSubs - t.cancellations >= 0 ? '+' : '−'}${Math.abs(t.newSubs - t.cancellations)} in this period` : 'in this period'} />
           </div>
 
           <Panel>
             <BarChart
-              title={`Net revenue per ${periodWord} (after fees and refunds)`}
+              title={`Net revenue per ${periodWord}`}
+              sub="After Stripe's fees and refunds"
+              name="Net revenue"
               data={periods.map(p => ({
-                key: p.key, tick: p.tick, value: p.net,
-                label: `${p.label} · ${fmt(p.gross)} charged, ${fmt(p.fees)} fees${p.refunds ? `, ${fmt(p.refunds)} refunded` : ''}`,
+                key: p.key, tick: p.tick, value: p.net, label: p.label,
+                note: `${fmt(p.gross)} charged · ${fmt(p.fees)} fees${p.refunds ? ` · ${fmt(p.refunds)} refunded` : ''} · ${plural(p.payments, 'payment')}`,
               }))}
               format={fmt}
-              tickEvery={every}
               height={220}
               average={avgPerPeriod}
               averageLabel={`Average per ${periodWord}:`}
             />
           </Panel>
 
-          <div className="grid lg:grid-cols-3 gap-4">
+          <div className="grid lg:grid-cols-2 gap-3 sm:gap-4">
             <Panel>
-              <BarChart
-                title={`Paying subscriptions (end of each ${periodWord})`}
+              <TrendChart
+                title="Paying subscriptions"
+                sub={`At the end of each ${periodWord}`}
+                name="Paying"
                 data={periods.map(p => ({ key: p.key, tick: p.tick, label: p.label, value: p.activeSubs }))}
                 format={count}
                 integer
-                tickEvery={tickEvery(periods.length, 6)}
               />
             </Panel>
             <Panel>
-              <BarChart
-                title={`New subscriptions per ${periodWord}`}
-                data={periods.map(p => ({ key: p.key, tick: p.tick, label: p.label, value: p.newSubs }))}
-                format={count}
-                integer
-                tickEvery={tickEvery(periods.length, 6)}
-              />
-            </Panel>
-            <Panel>
-              <BarChart
-                title={`Subscriptions ended per ${periodWord}`}
-                data={periods.map(p => ({ key: p.key, tick: p.tick, label: p.label, value: p.cancellations }))}
-                format={count}
-                integer
-                tickEvery={tickEvery(periods.length, 6)}
+              <FlowChart
+                title="Subscriptions started and ended"
+                sub={`Per ${periodWord}`}
+                upName="Started" downName="Ended"
+                data={periods.map(p => ({ key: p.key, tick: p.tick, label: p.label, up: p.newSubs, down: p.cancellations }))}
               />
             </Panel>
           </div>
 
-          <Panel className="p-0 overflow-x-auto">
-            <h3 className="text-[13px] font-semibold text-slate-200 px-4 pt-3 pb-2">Breakdown per {periodWord}, newest first</h3>
-            <table className="w-full text-[12px] tabular-nums">
-              <thead>
-                <tr className="text-slate-400 border-b border-white/10">
-                  <th className="font-normal text-left px-4 py-2">{periodWord[0].toUpperCase() + periodWord.slice(1)}</th>
-                  <th className="font-normal text-right px-3 py-2">Charged</th>
-                  <th className="font-normal text-right px-3 py-2">Fees</th>
-                  <th className="font-normal text-right px-3 py-2">Refunds</th>
-                  <th className="font-normal text-right px-3 py-2">Net</th>
-                  <th className="font-normal text-right px-3 py-2">Payments</th>
-                  <th className="font-normal text-right px-3 py-2">New / ended</th>
-                  <th className="font-normal text-right px-4 py-2">Paying</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...periods].reverse().filter(p => by !== 'day' || p.payments || p.refunds || p.newSubs || p.cancellations).map(p => (
-                  <tr key={p.key} className="border-t border-white/5 text-slate-200">
-                    <td className="text-left px-4 py-1.5 whitespace-nowrap">{p.label}</td>
-                    <td className="text-right px-3 py-1.5">{fmt(p.gross)}</td>
-                    <td className="text-right px-3 py-1.5 text-slate-400">{p.fees ? `−${fmt(p.fees)}` : '—'}</td>
-                    <td className="text-right px-3 py-1.5 text-slate-400">{p.refunds + p.disputes ? `−${fmt(p.refunds + p.disputes)}` : '—'}</td>
-                    <td className="text-right px-3 py-1.5 font-semibold">{fmt(p.net)}</td>
-                    <td className="text-right px-3 py-1.5">{p.payments}</td>
-                    <td className="text-right px-3 py-1.5">{p.newSubs} / {p.cancellations}</td>
-                    <td className="text-right px-4 py-1.5">{p.activeSubs}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {by === 'day' && <p className="px-4 py-2 text-[11px] text-slate-400">Days with no movement are left out of this table.</p>}
+          <Panel flush>
+            <DataTable
+              caption={`Breakdown per ${periodWord}, newest first`}
+              rows={breakdown}
+              rowKey={p => p.key}
+              empty="No movement in this period."
+              columns={[
+                { key: 'label', label: periodWord[0].toUpperCase() + periodWord.slice(1), td: 'whitespace-nowrap' },
+                { key: 'net', label: 'Net', align: 'right', aside: true, render: p => <b className="font-semibold text-slate-100">{fmt(p.net)}</b> },
+                { key: 'gross', label: 'Charged', align: 'right', render: p => fmt(p.gross) },
+                { key: 'fees', label: 'Fees', align: 'right', render: p => (p.fees ? `−${fmt(p.fees)}` : '—'), td: 'text-slate-400' },
+                { key: 'refunds', label: 'Refunds', align: 'right', render: p => (p.refunds + p.disputes ? `−${fmt(p.refunds + p.disputes)}` : '—'), td: 'text-slate-400' },
+                { key: 'payments', label: 'Payments', align: 'right' },
+                { key: 'subs', label: 'Started / ended', align: 'right', render: p => `${p.newSubs} / ${p.cancellations}` },
+                { key: 'activeSubs', label: 'Paying', align: 'right' },
+              ]}
+              footer={by === 'day' ? <span className="text-[11px] text-slate-400">Days with no movement are left out of this table.</span> : null}
+            />
           </Panel>
           <p className="text-[11px] text-slate-400">
             From Stripe's balance: charges, Stripe's fees (card processing and Billing), refunds and disputes, by the UTC day they happened.
-            Payouts to the bank are not counted. {plural(t.newSubs, 'subscription')} started and {t.cancellations} ended in this period.
+            Payouts to the bank are not counted.
           </p>
         </>
       )}

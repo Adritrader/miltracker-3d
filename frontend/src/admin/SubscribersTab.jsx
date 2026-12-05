@@ -4,7 +4,7 @@
 // email, and Pro is restored on login.
 import { useCallback, useEffect, useState } from 'react';
 import { adminGet, money, day } from './adminApi.js';
-import { Button, Notice, Panel, Segmented, StatusChip } from './ui.jsx';
+import { Button, DataTable, Notice, Panel, Segmented, StatusChip } from './ui.jsx';
 
 const STATUS_TEXT = {
   active: 'active', trialing: 'trial', past_due: 'payment failing (retrying)', canceled: 'ended',
@@ -57,8 +57,7 @@ export default function SubscribersTab() {
         <p className="text-[12px] text-slate-400">
           {data ? `${data.paidSubscriptions} paying · ${data.withPro} with Pro · ${data.withoutAccount} without an account` : 'Checking Stripe…'}
         </p>
-        <span className="ml-auto" />
-        <Button onClick={load} disabled={loading}>{loading ? 'Checking…' : 'Check again'}</Button>
+        <span className="ml-auto"><Button onClick={load} disabled={loading}>{loading ? 'Checking…' : 'Check again'}</Button></span>
       </div>
       {error && <Notice level="critical">{error}</Notice>}
       {data?.withoutAccount > 0 && (
@@ -67,48 +66,26 @@ export default function SubscribersTab() {
         </Notice>
       )}
       {data && (
-        <Panel className="p-0 overflow-x-auto">
-          <table className="w-full text-[12px]">
-            <thead>
-              <tr className="text-left text-slate-400 border-b border-white/10">
-                <th className="font-normal px-4 py-2">Customer</th>
-                <th className="font-normal px-3 py-2">Plan</th>
-                <th className="font-normal px-3 py-2">Status</th>
-                <th className="font-normal px-3 py-2">Started</th>
-                <th className="font-normal px-3 py-2">{filter === 'ended' ? 'Ended' : 'Next renewal'}</th>
-                <th className="font-normal px-3 py-2 text-right">Paid in total</th>
-                <th className="font-normal px-3 py-2">Account</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => {
-                const s = statusOf(r);
-                return (
-                  <tr key={i} className="border-t border-white/5">
-                    <td className="px-4 py-2 text-slate-100 break-all">{r.email || '(no email)'}</td>
-                    <td className="px-3 py-2 text-slate-300 whitespace-nowrap">
-                      {r.interval === 'year' ? 'Annual' : r.interval === 'month' ? 'Monthly' : r.interval} · {money(r.amount, r.currency || 'usd')}
-                    </td>
-                    <td className="px-3 py-2 text-slate-300">{STATUS_TEXT[r.status] || r.status}{r.paying && r.cancelAtPeriodEnd ? ` · ends ${day(r.periodEnd)}` : ''}</td>
-                    <td className="px-3 py-2 text-slate-300 tabular-nums whitespace-nowrap">{day(r.created)}</td>
-                    <td className="px-3 py-2 text-slate-300 tabular-nums whitespace-nowrap">{r.status === 'canceled' ? day(r.endedAt) : r.paying && !r.cancelAtPeriodEnd ? day(r.periodEnd) : '—'}</td>
-                    <td className="px-3 py-2 text-slate-200 tabular-nums text-right whitespace-nowrap">{money(r.totalPaid || 0, r.currency || 'usd')}</td>
-                    <td className="px-3 py-2"><StatusChip level={s.level} label={s.text} /></td>
-                  </tr>
-                );
-              })}
-              {rows.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-400">None.</td></tr>
-              )}
-              {rows.length > 1 && (
-                <tr className="border-t border-white/10">
-                  <td colSpan={5} className="px-4 py-2 text-slate-400">{rows.length} subscriptions</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-slate-100 font-semibold whitespace-nowrap">{money(totalPaid, cur)}</td>
-                  <td />
-                </tr>
-              )}
-            </tbody>
-          </table>
+        <Panel flush>
+          <DataTable
+            rows={rows}
+            empty="None."
+            columns={[
+              { key: 'email', label: 'Customer', render: r => r.email || '(no email)', td: 'text-slate-100 break-all' },
+              { key: 'plan', label: 'Plan', td: 'whitespace-nowrap', aside: true,
+                render: r => `${r.interval === 'year' ? 'Annual' : r.interval === 'month' ? 'Monthly' : r.interval} · ${money(r.amount, r.currency || 'usd')}` },
+              { key: 'status', label: 'Status',
+                render: r => `${STATUS_TEXT[r.status] || r.status}${r.paying && r.cancelAtPeriodEnd ? ` · ends ${day(r.periodEnd)}` : ''}` },
+              { key: 'created', label: 'Started', render: r => day(r.created), td: 'tabular-nums whitespace-nowrap' },
+              { key: 'next', label: filter === 'ended' ? 'Ended' : 'Next renewal', td: 'tabular-nums whitespace-nowrap',
+                render: r => (r.status === 'canceled' ? day(r.endedAt) : r.paying && !r.cancelAtPeriodEnd ? day(r.periodEnd) : '—') },
+              { key: 'totalPaid', label: 'Paid in total', align: 'right', td: 'whitespace-nowrap', render: r => money(r.totalPaid || 0, r.currency || 'usd') },
+              { key: 'account', label: 'Account', wide: true, render: r => { const st = statusOf(r); return <StatusChip level={st.level} label={st.text} />; } },
+            ]}
+            footer={rows.length > 1
+              ? <span>{rows.length} subscriptions · <b className="text-slate-100 font-semibold">{money(totalPaid, cur)}</b> paid in total</span>
+              : null}
+          />
         </Panel>
       )}
     </div>
