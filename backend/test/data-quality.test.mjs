@@ -85,6 +85,13 @@ test('severity: defence news is not a conflict alert; the war as background is n
     ['Ukrainian heavy ground robot LOKO approved for military use – photos', 'medium'],
     ['2 soldiers killed in noncombat vehicle accident in Jordan', 'medium'],
     ['Senegal navy rescues 1,350 migrants from nine boats', 'medium'],
+    // Figurative, or not war: an attack word needs a military or conflict context
+    ['Eisenkot on cusp of new Israel government after torpedo attempt backfires', 'medium'],
+    ["Vatican report finds 'explosion' of cases where nuns and friars are abused by superiors", 'low'],
+    ['Argentina: Massive fire and explosions at petrochemical plant', 'low'],
+    ['Ukraine says naval drone torpedoed a Russian landing ship', 'critical'],
+    ['UK jobs and security boost as Norway chooses British helicopters to hunt Russian submarines', 'medium'],
+    ['Americans’ Confidence in Military Slumps amid Iran War: Survey', 'medium'],
   ];
   for (const [title, want] of cases) assert.equal(classifySeverity(title), want, title);
 });

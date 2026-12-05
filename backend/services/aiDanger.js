@@ -171,23 +171,23 @@ export function distKm(lat1, lon1, lat2, lon2) {
 
 // Specific kinetic events
 // ("invasion" alone is not here: "since Russia's invasion" is background, not an event)
-const KINETIC_RE = /\b(air ?strikes?|missile (strikes?|attacks?|barrage|salvo|launch(es)?|fire)|ballistic missiles?|cruise missiles?|hypersonic missiles?|drone (strikes?|attacks?|swarms?)|kamikaze drones?|shaheds?|rocket (fire|attacks?|barrage)|rockets? (fired|launched)|bomb(ing|ings|ed)|bombard(s|ed|ing|ment)?|shell(ing|ed)|artillery (fire|strikes?|barrage)|explosions?|blasts? (at|in|near|on|hits?|kills?|rocks?)|direct (\w+ )?hit|intercept(ed|s|ion)?|shot down|(downs?|downed) (over )?[\d,]+|launch(es|ed)? (an? )?invasion|invad(ed|es|ing)|ground (offensive|assault|incursion)|naval battle|sank|sunk|torpedo(ed)?)\b/i;
+const KINETIC_RE = /\b(air ?strikes?|missile (strikes?|attacks?|barrage|salvo|launch(es)?|fire)|ballistic missiles?|cruise missiles?|hypersonic missiles?|drone (strikes?|attacks?|swarms?)|kamikaze drones?|shaheds?|rocket (fire|attacks?|barrage)|rockets? (fired|launched)|bomb(ing|ings|ed)|bombard(s|ed|ing|ment)?|shell(ing|ed)|artillery (fire|strikes?|barrage)|explosions?|blasts? (at|in|near|on|hits?|kills?|rocks?)|direct (\w+ )?hit|intercept(ed|s|ion)?|shot down|(downs?|downed) (over )?[\d,]+|launch(es|ed)? (an? )?invasion|invad(ed|es|ing)|ground (offensive|assault|incursion)|naval battle|sank|sunk|torpedo(ed|es)? (attacks?|strikes?|hits?)|torpedoed (an? |the )?(\w+ ){0,2}(ship|vessel|warship|submarine|tanker|frigate|destroyer|cruiser|boat))\b/i;
 // Generic attack verbs: only kinetic together with a military actor/asset or casualties
 const ATTACK_VERB_RE = /\b(attack(ed|s|ing)?|strikes?|struck|stormed|raid(ed|s)?|ambush(ed)?|fired on|opened fire)\b/i;
 const CASUALTY_RE = /\b(killed|kills|dead|deaths?|died|casualties|fatalities|wounded|injured|death toll)\b/i;
 const MILITARY_RE = /\b(military|troops|soldiers|army|navy|naval|air force|marines|warships?|destroyers?|frigates?|carriers?|submarines?|fighter jets?|jets|bombers?|drones?|uavs?|missiles?|rockets?|artillery|tanks?|idf|irgc|hezbollah|hamas|houthis?|militants?|militias?|forces|bases?|frontline|front line|brigades?|battalions?|special forces|quds force|wagner)\b/i;
 const MEDIUM_RE = /\b(drills?|exercises?|sanctions?|tensions?|standoff|mobiliz\w*|reinforce\w*|deploy(s|ed|ment)?|patrols?|surveillance|warns?|warning|buildup|escalat\w*|clash(es)?|incursions?|provocat\w*|ceasefire|hostages?|blockade|siege|nuclear)\b/i;
-const HOT_PLACE_RE = /\b(iran(ian)?s?|israel(i)?s?|gaza(ns?)?|leban(on|ese)|syrian?s?|iraq(i)?s?|yemen(i)?s?|hormuz|persian gulf|red sea|ukrain(e|ian)s?|russian?s?|kremlin|taiwan(ese)?|north korean?s?|sudan(ese)?|west bank|crimea|donbas)\b/i;
+const HOT_PLACE_RE = /\b(iran(ian)?s?|israel(i)?s?|gaza(ns?)?|leban(on|ese)|syrian?s?|iraq(i)?s?|yemen(i)?s?|hormuz|persian gulf|red sea|ukrain(e|ian)s?|russian?s?|kremlin|taiwan(ese)?|north korean?s?|sudan(ese)?|west bank|crimea|donbas|beirut|kyiv|kiev|kharkiv|odesa|odessa|zaporizhzhia|donetsk|luhansk|sevastopol|belgorod|tehran|damascus|aleppo|baghdad|sanaa|aden|tel aviv|jerusalem|rafah|khan younis|khartoum|darfur|el fasher|pyongyang|taipei)\b/i;
 // Commentary, explainers, politics: lower by one level / cap at medium
 const OPINION_RE = /^(opinion|analysis|explainer|editorial|commentary|podcast|watch|video|in pictures|interview|letters?)\b|\b(op-ed|opinion)\b|\?\s*$|\b(must|should) (be|end|stop|not)\b|\bunderstanding\b|\blessons\b|\bthe case (for|against)\b|^(why|how|what) /i;
-const NON_KINETIC_RE = /\b(talks|negotiat\w*|elections?|vote[sd]?|summit|diplomat\w*|meets?|meeting|visits?|budget|contracts?|procurement|lawmakers?|bill|court|trial|arrest(s|ed)?|sentenced|appoint\w*|resign\w*|nominat\w*|says he|says she)\b/i;
+const NON_KINETIC_RE = /\b(talks|negotiat\w*|elections?|vote[sd]?|summit|diplomat\w*|meets?|meeting|visits?|budget|contracts?|procurement|lawmakers?|bill|court|trial|arrest(s|ed)?|sentenced|appoint\w*|resign\w*|nominat\w*|says he|says she|survey|polls?)\b/i;
 // A military headline is "high" only inside a conflict: a hot place, an armed
 // group, or escalation. Otherwise it is defence news (a navy picks a
 // helicopter, an air force updates a policy) and stays medium.
 const ARMED_GROUP_RE = /\b(idf|irgc|hezbollah|hamas|houthis?|quds force|wagner|militants?|militias?|insurgents?|rebels?|jihadists?|isis|al-shabaab)\b/i;
 const ESCALATION_RE = /\b(deploy(s|ed|ing|ment)?|clash(es|ed)?|incursions?|intrusions?|build-?up|mobiliz\w*|blockade|siege|hostages?|threat(s|en|ens|ened)?|ultimatum|standoff|violat\w*|seiz(e|ed|es|ure)|captur(e|ed|es)|scrambl\w*|airspace)\b/i;
 // The means of war rather than an event: requests, purchases, programmes
-const CAPABILITY_RE = /\b(needs?|wants?|asks? for|calls? for|seeks?|requests?|approv(ed|es)|selects?|orders?|purchases?|buys?|acquires?|unveils?|showcases?|prototypes?|concepts?|programs?|programmes?|production|deliveries|recruit\w*|polic(y|ies)|establish(es|ed)?)\b/i;
+const CAPABILITY_RE = /\b(needs?|wants?|asks? for|calls? for|seeks?|requests?|approv(ed|es)|selects?|chooses|chose|picks|orders?|purchases?|buys?|acquires?|jobs|unveils?|showcases?|prototypes?|concepts?|programs?|programmes?|production|deliveries|recruit\w*|polic(y|ies)|establish(es|ed)?)\b/i;
 const ACCIDENT_RE = /\b(non-?combat|accident(al|ally|s)?|mishap)\b/i;
 // The war as background or a listicle: "since Russia's invasion", "Five ways …"
 const BACKGROUND_RE = /\b(since|after|years? (of|into))\b.{0,40}\b(invasion|war)\b|^(\d+|two|three|four|five|six|seven|eight|nine|ten) (ways|things|reasons|takeaways|lessons|charts|maps)\b/i;
@@ -208,7 +208,8 @@ export function classifySeverity(title = '', description = '') {
   const inConflict = HOT_PLACE_RE.test(t) || ARMED_GROUP_RE.test(t);
 
   let level;
-  const kineticInTitle = KINETIC_RE.test(t) || (ATTACK_VERB_RE.test(t) && (MILITARY_RE.test(t) || casualty));
+  // An attack word needs a military or conflict-zone context ("explosion of cases", a refinery fire)
+  const kineticInTitle = (KINETIC_RE.test(t) && conflictContext) || (ATTACK_VERB_RE.test(t) && (MILITARY_RE.test(t) || casualty));
   if (kineticInTitle) level = 'critical';
   else if (casualty) level = ACCIDENT_RE.test(t) ? 'medium' : 'high';
   else if (MILITARY_RE.test(t) && (inConflict || ESCALATION_RE.test(t))) level = 'high';
