@@ -12,6 +12,7 @@ import DangerZoneLayer from './components/DangerZoneLayer.jsx';
 import NewsLayer from './components/NewsLayer.jsx';
 import ConflictLayer from './components/ConflictLayer.jsx';
 import MilitaryBasesLayer from './components/MilitaryBasesLayer.jsx';
+import CountryForcesLayer from './components/CountryForcesLayer.jsx';
 import NotableFlights from './components/NotableFlights.jsx';
 import { useWatchZones, WatchZonesSection, WatchToasts } from './components/WatchZones.jsx';
 import { BACKEND } from './utils/config.js';
@@ -67,6 +68,7 @@ const DEFAULT_FILTERS = {
   showConflicts: true,
   showFIRMS:     true,
   showBases:     true,
+  showForces:    false,   // military strength per country: off until chosen
   showCameras:   true,
   showOnGround:  false,
   country:     'ALL',
@@ -630,6 +632,12 @@ function App() {
           viewer={viewer}
           visible={filters.showBases}
           onSelect={handleEntityClick}
+        />
+        </ErrorBoundary>
+        <ErrorBoundary name="CountryForcesLayer" silent>
+        <CountryForcesLayer
+          viewer={viewer}
+          visible={filters.showForces}
         />
         </ErrorBoundary>
         <ErrorBoundary name="CameraLayer" silent>

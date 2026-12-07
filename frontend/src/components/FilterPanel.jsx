@@ -13,6 +13,7 @@ const COLOR_MAP = {
   'hud-green': { bg: 'rgba(0,255,136,0.2)', border: '#00ff88', dot: '#00ff88', text: 'text-hud-green' },
   'hud-blue':  { bg: 'rgba(0,170,255,0.2)', border: '#00aaff', dot: '#00aaff', text: 'text-hud-blue'  },
   'hud-amber': { bg: 'rgba(255,170,0,0.2)', border: '#ffaa00', dot: '#ffaa00', text: 'text-hud-amber'  },
+  'violet':    { bg: 'rgba(167,139,250,0.2)', border: '#a78bfa', dot: '#a78bfa', text: 'text-violet-300' },
 };
 
 const SOURCE_BADGE = {
@@ -473,6 +474,7 @@ const PanelBody = ({ filters, set, spaceView, onSpaceViewChange, isPro = false, 
         <Toggle label="Danger zones"    checked={filters.showDanger}        onChange={v => set('showDanger', v)} />
         <Toggle label="Fires (NASA FIRMS)" checked={filters.showFIRMS ?? true} onChange={v => set('showFIRMS', v)} color="hud-amber" />
         <Toggle label="Military bases"  checked={filters.showBases}         onChange={v => set('showBases', v)} color="hud-amber" />
+        <Toggle label="Military strength" hint="Spending, troops and arsenal per country" checked={!!filters.showForces} onChange={v => set('showForces', v)} color="violet" />
         <Toggle label="News on globe"   checked={filters.showNews && isPro}  onChange={proOnly(v => set('showNews', v))} color="hud-amber" locked={!isPro} />
         <Toggle label="Live cameras & TV" checked={filters.showCameras && isPro} onChange={proOnly(v => set('showCameras', v))} color="hud-blue" locked={!isPro} />
         <Toggle label="Aircraft on ground" checked={filters.showOnGround}   onChange={v => set('showOnGround', v)} />

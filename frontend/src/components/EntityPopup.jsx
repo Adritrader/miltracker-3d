@@ -20,6 +20,7 @@ import { authFetch } from '../utils/authFetch.js';
 import { getShipWikiTitle } from '../utils/shipWiki.js';
 
 import { BACKEND } from '../utils/config.js';
+import { formatUsd, formatCount, FORCES_COLOR } from '../utils/militaryStrength.js';
 
 const Row = ({ label, value, highlight }) => (
   <div className="flex justify-between items-center py-px border-b border-hud-border/40">
@@ -27,6 +28,79 @@ const Row = ({ label, value, highlight }) => (
     <span className={`font-mono text-xs font-bold ${highlight || 'text-white'}`}>{value ?? '—'}</span>
   </div>
 );
+
+// ── Military strength of a country (CountryForcesLayer) ─────────────────────
+const ForcesHeading = ({ children, source }) => (
+  <div className="flex items-baseline justify-between gap-2 pt-2 pb-0.5">
+    <span className="hud-label text-[11px] text-violet-300">{children}</span>
+    {source && <span className="font-sans text-[10px] text-hud-muted">{source}</span>}
+  </div>
+);
+const SHIPS = [
+  ['carriers', 'AIRCRAFT CARRIERS'], ['cruisers', 'CRUISERS'], ['destroyers', 'DESTROYERS'], ['frigates', 'FRIGATES'],
+  ['corvettes', 'CORVETTES'], ['amphibious', 'AMPHIBIOUS SHIPS'],
+];
+function ForcesBody({ entity: c }) {
+  const e = c.equipment || {};
+  const notes = e.notes || {};
+  const withNote = (k) => (notes[k] ? `${formatCount(e[k])} (${notes[k].toLowerCase()})` : formatCount(e[k]));
+  const subs = (e.subsNuclear || 0) + (e.subsOther || 0);
+  const ships = SHIPS.filter(([k]) => e[k] > 0);
+  const p = c.personnel;
+  const src = Object.fromEntries((c.sources || []).map(s => [s.id, s]));
+  return (
+    <>
+      <ForcesHeading source={c.spending ? `SIPRI ${c.spending.year}` : null}>SPENDING</ForcesHeading>
+      {c.spending ? (
+        <>
+          <Row label="PER YEAR" value={formatUsd(c.spending.usd)} highlight="text-violet-200" />
+          {c.spending.pctGdp != null && <Row label="SHARE OF GDP" value={`${c.spending.pctGdp}%`} />}
+          {c.rank && <Row label="WORLD RANK" value={`#${c.rank}`} />}
+        </>
+      ) : (
+        <p className="text-hud-text text-xs py-1">Not reported in the SIPRI figures published by the World Bank.</p>
+      )}
+
+      {p && (
+        <>
+          <ForcesHeading source={p.year ? `IISS ${p.year}` : 'IISS'}>PERSONNEL</ForcesHeading>
+          <Row label="ACTIVE" value={formatCount(p.active)} highlight="text-violet-200" />
+          <Row label="RESERVE" value={formatCount(p.reserve)} />
+          <Row label="PARAMILITARY" value={formatCount(p.paramilitary)} />
+        </>
+      )}
+
+      {c.equipment && (
+        <>
+          <ForcesHeading source="approx. · IISS 2020, Flight Global 2023">EQUIPMENT</ForcesHeading>
+          <Row label="COMBAT AIRCRAFT" value={formatCount(e.combatAircraft)} />
+          <Row label="ATTACK HELICOPTERS" value={formatCount(e.attackHelicopters)} />
+          <Row label="MAIN BATTLE TANKS" value={formatCount(e.tanks)} />
+          {ships.map(([k, label]) => <Row key={k} label={label} value={withNote(k)} />)}
+          {subs > 0 && <Row label="SUBMARINES" value={e.subsNuclear ? `${formatCount(subs)} (${formatCount(e.subsNuclear)} nuclear)` : formatCount(subs)} />}
+          {!ships.length && !subs && <Row label="MAJOR WARSHIPS" value="None" />}
+          {c.note && <p className="text-amber-200/80 text-[11px] leading-snug pt-1">{c.note}</p>}
+        </>
+      )}
+
+      {c.nuclear && (
+        <>
+          <ForcesHeading source={c.nuclear.year ? `SIPRI ${c.nuclear.year}` : 'SIPRI'}>NUCLEAR WARHEADS</ForcesHeading>
+          <Row label="STOCKPILE" value={formatCount(c.nuclear.total)} highlight="text-amber-300" />
+          <Row label="DEPLOYED" value={formatCount(c.nuclear.deployed)} />
+        </>
+      )}
+
+      <p className="text-hud-muted text-[10px] leading-snug pt-2">
+        Approximate public estimates.{' '}
+        {[c.spending && 'spending', p && 'personnel', c.equipment && 'equipment', c.nuclear && 'nuclear'].filter(id => id && src[id]).map((id, i) => (
+          <span key={id}>{i ? ' · ' : ''}<a href={src[id].url} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{src[id].name}</a></span>
+        ))}
+        {src.equipment ? ` (${src.equipment.licence}).` : ''}
+      </p>
+    </>
+  );
+}
 
 /** Compact image banner shown at the top of every popup */
 const EntityImage = ({ src, alt, pending = false, credit = null }) => {
@@ -92,7 +166,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
 
   // Wikipedia photo + summary for bases (verified title) and named ships
   const isShipEntity = !!entity && (entity.type_entity === 'ship' || !!entity.mmsi);
-  const wikiTitle = entity?.type === 'base' ? entity.wiki
+  const wikiTitle = (entity?.type === 'base' || entity?.type === 'forces') ? entity.wiki
                   : isShipEntity ? getShipWikiTitle(entity.name) : null;
   const { summary: wiki, loading: wikiLoading } = useWikiSummary(wikiTitle);
 
@@ -182,10 +256,11 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
   const isConflict = entity.eventCategory === 'conflict' || entity.type === 'conflict';
   const isFirms    = entity.type === 'firms';
   const isBase     = entity.type === 'base';
+  const isForces   = entity.type === 'forces';
   // B1: check entity.type === 'alert' explicitly; fall back to field presence for legacy data
-  const isAlert    = !isAircraft && !isShip && !isConflict && !isFirms && !isBase &&
+  const isAlert    = !isAircraft && !isShip && !isConflict && !isFirms && !isBase && !isForces &&
                      (entity.type === 'alert' || !!(entity.title && entity.message && entity.severity));
-  const isNews     = !isAircraft && !isShip && !isConflict && !isFirms && !isBase && !isAlert &&
+  const isNews     = !isAircraft && !isShip && !isConflict && !isFirms && !isBase && !isForces && !isAlert &&
                      (entity.type === 'news' || entity.type === 'geo_event' || !!entity.source);
 
   // ── Pre-compute aircraft fields (before JSX) ──────────────────────────────
@@ -272,14 +347,14 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
         imageUrl  = r && r.code !== '??' ? getCountryFallbackImage(r.code) : null;
       }
     }
-  } else if (isShip || isBase) {
+  } else if (isShip || isBase || isForces) {
     if (wiki?.image) {
       imageUrl    = wiki.image;
       imageCredit = wiki.url ? { text: 'Wikipedia', href: wiki.url } : null;
     } else if (wikiLoading) {
       imagePending = true;
     } else {
-      imageUrl = isShip ? getShipImageUrl(entity) : getBaseImageUrl(entity.baseType);
+      imageUrl = isShip ? getShipImageUrl(entity) : isBase ? getBaseImageUrl(entity.baseType) : null;
     }
   }
   else if (isConflict)   imageUrl = getConflictImageUrl(entity.type || entity.eventType);
@@ -306,6 +381,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
       ship:     800_000,
       firms:    200_000,
       base:     300_000,
+      forces:   3_500_000,
       conflict: 400_000,
       news:     600_000,
       geo_event:600_000,
@@ -325,7 +401,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
   };
 
   const borderColor = isAircraft ? '#4488ff' : isShip ? '#00aaff' : isConflict ? '#ff4400'
-                    : isFirms ? '#ff6600' : isBase ? '#4af7ff' : isAlert ? '#ff3b3b' : '#ffaa00';
+                    : isFirms ? '#ff6600' : isBase ? '#4af7ff' : isForces ? FORCES_COLOR : isAlert ? '#ff3b3b' : '#ffaa00';
 
   return (
     <>
@@ -366,12 +442,12 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0"
                   style={{ background: `${borderColor}22`, color: borderColor }} aria-hidden="true">
-              {isAircraft ? '\u25b2' : isShip ? '\u25ac' : isConflict ? '\u25c6' : isFirms ? '\uD83D\uDD25' : isBase ? '\u2b21' : isAlert ? '\u26a0' : '\u25a0'}
+              {isAircraft ? '\u25b2' : isShip ? '\u25ac' : isConflict ? '\u25c6' : isFirms ? '\uD83D\uDD25' : isBase ? '\u2b21' : isForces ? '\u25c9' : isAlert ? '\u26a0' : '\u25a0'}
             </span>
             <div className="min-w-0">
               <div className="font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
                 {isAircraft ? 'Aircraft' : isShip ? 'Vessel' : isConflict ? 'Conflict event'
-                 : isFirms ? 'Thermal hotspot' : isBase ? 'Military facility' : isAlert ? 'Threat alert' : 'News'}
+                 : isFirms ? 'Thermal hotspot' : isBase ? 'Military facility' : isForces ? 'Military strength' : isAlert ? 'Threat alert' : 'News'}
               </div>
               <div className="text-white font-sans font-semibold text-[14px] sm:text-[15px] leading-tight truncate max-w-[200px] sm:max-w-[300px]">
                 {isAircraft ? (entity.callsign || 'UNKNOWN')
@@ -379,6 +455,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                  : isConflict? (entity.eventType || entity.type || 'EVENT').toUpperCase()
                  : isFirms   ? `FRP ${entity.frp != null ? Number(entity.frp).toFixed(1) + ' MW' : '—'}`
                  : isBase    ? (entity.name || 'BASE')
+                 : isForces  ? entity.name
                  : isAlert   ? (entity.title?.slice(0, 28) || 'ALERT')
                  : entity.source || 'NEWS'}
               </div>
@@ -422,6 +499,14 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
                   {entity.note}
                 </p>
               )}
+              {wikiBlurb}
+            </>
+          )}
+
+          {/* COUNTRY MILITARY STRENGTH */}
+          {isForces && (
+            <>
+              <ForcesBody entity={entity} />
               {wikiBlurb}
             </>
           )}
@@ -756,7 +841,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
           )}
 
           {/* SAT IMG — Pro only */}
-          {entity.lat != null && entity.lon != null && onSatellite && (
+          {entity.lat != null && entity.lon != null && onSatellite && !isForces && (
             isPro ? (
               <button
                 className="hud-btn"
