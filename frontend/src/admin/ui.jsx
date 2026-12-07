@@ -113,7 +113,7 @@ export function Segmented({ label, options, value, onChange }) {
             disabled={o.disabled} title={o.title} onClick={() => onChange(o.id)}
             className={`px-3 py-1.5 sm:px-2.5 sm:py-1 text-[12px] whitespace-nowrap border-l border-white/10 first:border-l-0 disabled:opacity-40 disabled:cursor-not-allowed ${
               value === o.id ? 'bg-sky-500/25 text-sky-100' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}>
-            {o.label}
+            {o.short ? <><span className="sm:hidden">{o.short}</span><span className="hidden sm:inline">{o.label}</span></> : o.label}
           </button>
         ))}
       </div>
@@ -194,6 +194,70 @@ export function DataTable({ columns, rows, rowKey = (r, i) => i, empty = 'None.'
         </table>
       </div>
       {footer && <div className="border-t border-white/10 px-4 py-2 text-[12px] text-slate-300">{footer}</div>}
+    </div>
+  );
+}
+
+export const inputClass = 'w-full rounded-md border border-white/15 bg-black/30 px-3 py-1.5 text-[13px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60 disabled:opacity-50';
+
+/** A labelled form control; hint under it in grey. */
+export function Field({ label, hint, children, className = '' }) {
+  return (
+    <label className={`block min-w-0 ${className}`}>
+      <span className="block text-[11px] text-slate-400 mb-1">{label}</span>
+      {children}
+      {hint ? <span className="block text-[11px] text-slate-500 mt-1 leading-snug">{hint}</span> : null}
+    </label>
+  );
+}
+
+/** Modal box over the page; Escape or the backdrop closes it. */
+export function Dialog({ title, onClose, children, wide = false }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label={title}
+        className={`w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-xl sm:rounded-xl border border-white/10 bg-[#0a0e1a] shadow-2xl`}>
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#0a0e1a] px-4 py-3">
+          <h2 className="text-[14px] font-semibold text-slate-100">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-100 text-xl leading-none px-1">×</button>
+        </div>
+        <div className="p-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Small toggle chips (filters): options [{ id, label, count? }]. */
+export function Chips({ label, options, value, onChange }) {
+  return (
+    <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
+      {options.map(o => (
+        <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={value === o.id}
+          className={`px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-full border text-[12px] ${value === o.id ? 'border-sky-400/60 bg-sky-500/20 text-sky-100' : 'border-white/10 text-slate-300 hover:bg-white/5'}`}>
+          {o.label}{o.count != null ? <span className="ml-1 text-slate-400 tabular-nums">{o.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The tab's own loading / refresh row: note on the left, buttons on the right. */
+export function Toolbar({ children, note, onRefresh, loading }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      {children}
+      <div className="ml-auto flex items-center gap-3">
+        {note ? <span className="text-[12px] text-slate-400 hidden sm:inline">{note}</span> : null}
+        {onRefresh && <Button onClick={onRefresh} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</Button>}
+      </div>
     </div>
   );
 }

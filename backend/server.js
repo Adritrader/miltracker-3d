@@ -25,7 +25,8 @@ import { enrichWithCarrierOps } from './services/carrierAirWing.js';
 import { getCameras, startCameraHealth, cameraSummary, ownChannelStatus, startOwnChannelCheck } from './services/cameraService.js';
 import { maybeTweetAlert, tweetingStatus } from './services/twitterService.js';
 import { createAdminRouter } from './routes/admin.js';
-import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, analyticsOverview, subscribeNewsletter, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
+import { createMessagingRouter } from './routes/messaging.js';
+import { archiveAlerts, snapshotPositions, upsertDailyStats, purgeOldSnapshots, isEnabled as supabaseEnabled, getEntityTrail, getRecentAlerts, getDailyStats, getActiveEntities, archiveConflicts, getRecentConflicts, archiveNews, getRecentNews, archiveAIInsight, getRecentInsights, analyticsFleetComposition, analyticsAircraftTypes, analyticsHourlyActivity, analyticsTopEntities, analyticsAltitudeDistribution, analyticsSpeedDistribution, analyticsConflictsByZone, analyticsConflictsByType, analyticsNewsBySource, analyticsAlertsBySeverity, analyticsOverview, getProfile, upsertProfile, findProfileIdByCustomer, supabaseClient, classifyDbError, checkDbHealth } from './services/supabaseStore.js';
 import { identifyAircraft, enrichBatchWithIntel, getCachedIntel, getIntelCacheStats } from './services/aiAircraftIntel.js';
 import { getAircraftPhoto } from './services/aircraftPhotos.js';
 import { requirePro, attachViewer, isAdminUser, forgetPlan, refreshPlan } from './services/access.js';
@@ -701,27 +702,8 @@ app.post('/api/auth/verify-recaptcha', async (req, res) => {
   }
 });
 
-// ─── Newsletter subscription ─────────────────────────────────────────────────
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-app.post('/api/newsletter/subscribe', async (req, res) => {
-  const { email } = req.body || {};
-  if (!email || typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
-    return res.status(400).json({ error: 'Invalid email address' });
-  }
-  if (!supabaseEnabled()) {
-    // Gracefully accept even when DB is not wired — log for later import
-    console.warn('[Newsletter] subscription received but no database is configured — it was NOT stored');
-    return res.json({ ok: true });
-  }
-  try {
-    await subscribeNewsletter(email.trim().toLowerCase());
-    res.json({ ok: true });
-  } catch (err) {
-    // DB error (e.g. table not yet created) — log and accept gracefully
-    console.error('[Newsletter] subscribe error:', err.message); // no email in logs (PII)
-    res.json({ ok: true }); // don't surface DB errors to users
-  }
-});
+// ─── Newsletter, emails, feedback (public routes and their admin side) ──────
+app.use(createMessagingRouter());
 
 // ─── User profile ─────────────────────────────────────────────────────────────
 // Requires valid Supabase JWT in Authorization header (issued by supabase.auth)

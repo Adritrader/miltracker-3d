@@ -595,7 +595,7 @@ const FilterPanel = ({
   aircraftCount, shipCount, liveShipCount = null, newsCount, conflictCount = 0, alertCount,
   connected, lastUpdate, aircraftSource = 'loading', aircraftFreshAt = null,
   spaceView = false, onSpaceViewChange,
-  isMobile = false, onSearchOpen, onLoginClick,
+  isMobile = false, onSearchOpen, onLoginClick, onOpenFeedback,
   isPro = false, authUser = null, onOpenPricing, proTools = null,
 }) => {
   const set = (key, value) => onFilterChange({ ...filters, [key]: value });
@@ -695,6 +695,11 @@ const FilterPanel = ({
             <a href="/about.html" className="text-hud-muted hover:text-slate-300">About</a>
             <a href="/privacy.html" className="text-hud-muted hover:text-slate-300">Privacy</a>
             <a href="/terms.html" className="text-hud-muted hover:text-slate-300">Terms</a>
+            {onOpenFeedback && (
+              <button type="button" onClick={() => { setDrawerOpen(false); onOpenFeedback(); }} className="text-hud-muted hover:text-slate-300">
+                Feedback
+              </button>
+            )}
           </nav>
         </div>
       </>

@@ -32,8 +32,11 @@ function who(list, withDate) {
   return names.join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '');
 }
 
-function Attention({ a, rev }) {
+function Attention({ a, rev, feedback }) {
   const items = [];
+  if (feedback?.new) {
+    items.push({ level: 'info', tab: 'feedback', text: `${plural(feedback.new, 'new feedback message')} to read` });
+  }
   if (a?.pastDue?.length) {
     items.push({ level: 'warning', tab: 'subscribers', who: who(a.pastDue),
       text: `${plural(a.pastDue.length, 'renewal payment')} failing — Stripe is retrying; they keep Pro meanwhile` });
@@ -158,9 +161,13 @@ export default function OverviewTab() {
       {data?.revenueError && <Notice level="warning">Revenue unavailable: {data.revenueError}</Notice>}
       {data?.usersError && <Notice level="warning">Accounts unavailable: {data.usersError}</Notice>}
 
-      {data && <Attention a={data.attention} rev={rev} />}
+      {data && <Attention a={data.attention} rev={rev} feedback={data.feedback} />}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-3">
+        <StatTile label="Total billed" value={rev?.lifetime ? money(rev.lifetime.total, rev.lifetime.currency) : '—'}
+          sub={rev?.lifetime ? (rev.lifetime.first
+            ? `${plural(rev.lifetime.invoices, 'paid invoice')} since ${day(rev.lifetime.first)} · details in Finance`
+            : 'no paid invoices yet') : ''} />
         <StatTile label="Monthly recurring revenue" value={rev ? m(rev.mrr) : '—'}
           delta={rev && delta(rev.mrr, rev.mrr30dAgo, (v) => m(v), 'vs 30 days ago')}
           trend={mrrMonths.length > 2 ? mrrMonths.map(x => x.mrr) : null}
@@ -184,7 +191,9 @@ export default function OverviewTab() {
         <StatTile label="Pro accounts" value={users ? users.pro : '—'}
           sub={users ? `${users.proStripe} paying · ${users.proManual} given by hand · ${pct(users.proStripe, users.total)} of accounts pay` : ''} />
         <StatTile label="Newsletter subscribers" value={data?.newsletter ?? '—'}
-          sub={data?.newsletterError ? 'unavailable' : 'nothing is sent yet'} />
+          sub={data?.newsletterError ? 'unavailable' : <a href="#newsletter" className="text-sky-300 hover:text-sky-200">Write an issue →</a>} />
+        <StatTile label="Feedback to read" value={data?.feedback ? data.feedback.new : '—'}
+          sub={data?.feedback ? <a href="#feedback" className="text-sky-300 hover:text-sky-200">{plural(data.feedback.total, 'message')} in all →</a> : 'run migration 008 to collect it'} />
       </div>
 
       <div className="grid lg:grid-cols-2 gap-3 sm:gap-4">

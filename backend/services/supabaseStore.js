@@ -1045,18 +1045,86 @@ export async function analyticsOverview(hours = 24) {
 }
 
 // ─── Newsletter ──────────────────────────────────────────────────────────────
+// Postgres / PostgREST codes for a column that does not exist yet: the
+// newsletter table before migrations/008_admin_tools.sql
+const MISSING_COLUMN_CODES = new Set(['42703', 'PGRST204']);
+
+/** True when an error means migrations/008_admin_tools.sql has not been run. */
+export function needsMigration(err) {
+  return MISSING_COLUMN_CODES.has(err?.code) || classifyDbError(err) === 'schema_missing';
+}
+
 /**
- * Subscribe an email to the newsletter table.
- * Returns { ok: true } or throws on DB error.
- * Silently ignores duplicate emails (upsert behaviour).
+ * Add an email to the newsletter. status 'pending' waits for the confirmation
+ * link (double opt-in), 'active' is subscribed at once. Someone who had
+ * unsubscribed and signs up again is subscribed again.
+ * Returns { status, created } — status is the row's status afterwards.
  */
-export async function subscribeNewsletter(email) {
+export async function subscribeNewsletter(email, { status = 'active', source = null } = {}) {
   if (!supabase) throw new Error('Database not configured');
-  const { error } = await supabase
-    .from('newsletter_subscribers')
-    .upsert({ email, subscribed_at: new Date().toISOString() }, { onConflict: 'email', ignoreDuplicates: true });
+  const now = new Date().toISOString();
+  const { data: row, error } = await supabase
+    .from('newsletter_subscribers').select('id, status').eq('email', email).maybeSingle();
+  if (error && MISSING_COLUMN_CODES.has(error.code)) {
+    // Before migration 008: the table only has email + subscribed_at
+    const { error: e2 } = await supabase
+      .from('newsletter_subscribers')
+      .upsert({ email, subscribed_at: now }, { onConflict: 'email', ignoreDuplicates: true });
+    if (e2) throw e2;
+    return { status: 'active', created: true, legacy: true };
+  }
   if (error) throw error;
-  return { ok: true };
+  if (row) {
+    if (row.status === 'active' || row.status === status) return { status: row.status, created: false };
+    const { error: e3 } = await supabase.from('newsletter_subscribers')
+      .update({ status, subscribed_at: now, unsubscribed_at: null, confirmed_at: status === 'active' ? now : null })
+      .eq('id', row.id);
+    if (e3) throw e3;
+    return { status, created: false };
+  }
+  const { error: e4 } = await supabase.from('newsletter_subscribers').insert({
+    email, status, source, subscribed_at: now, confirmed_at: status === 'active' ? now : null,
+  });
+  if (e4) throw e4;
+  return { status, created: true };
+}
+
+/** Confirm (double opt-in) or unsubscribe one address. False when it is not on the list. */
+export async function setNewsletterStatus(email, status) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const now = new Date().toISOString();
+  const fields = status === 'active'
+    ? { status, confirmed_at: now, unsubscribed_at: null }
+    : { status, unsubscribed_at: now };
+  const { data, error } = await supabaseAdmin
+    .from('newsletter_subscribers').update(fields).eq('email', email).select('id');
+  if (error) throw error;
+  return (data || []).length > 0;
+}
+
+/** Every newsletter row. legacy: true before migration 008 (no status columns). */
+export async function listNewsletter() {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  try {
+    return { legacy: false, rows: await allRows('newsletter_subscribers', 'id, email, subscribed_at, status, confirmed_at, unsubscribed_at, source', 'subscribed_at') };
+  } catch (err) {
+    if (!MISSING_COLUMN_CODES.has(err?.code)) throw err;
+    const rows = await allRows('newsletter_subscribers', 'id, email, subscribed_at', 'subscribed_at');
+    return { legacy: true, rows: rows.map(r => ({ ...r, status: 'active' })) };
+  }
+}
+
+export async function updateNewsletterRow(id, status) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const now = new Date().toISOString();
+  const fields = status === 'active' ? { status, confirmed_at: now, unsubscribed_at: null } : { status, unsubscribed_at: now };
+  const { data, error } = await supabaseAdmin.from('newsletter_subscribers').update(fields).eq('id', id).select('id');
+  if (error) throw error;
+  return (data || []).length > 0;
+}
+
+export async function deleteNewsletterRow(id) {
+  return deleteRow('newsletter_subscribers', id);
 }
 
 // ─── User profiles ────────────────────────────────────────────────────────────
@@ -1137,14 +1205,16 @@ export async function listProfiles() {
   return out;
 }
 
-/** Newsletter subscribers (count only). */
+/** Newsletter subscribers who get it (count only); everyone before migration 008. */
 export async function countNewsletter() {
   if (!supabaseAdmin) throw new Error('Database not configured');
-  const { count, error } = await supabaseAdmin
-    .from('newsletter_subscribers')
-    .select('id', { count: 'exact', head: true });
-  if (error) throw error;
-  return count ?? 0;
+  const head = () => supabaseAdmin.from('newsletter_subscribers').select('id', { count: 'exact', head: true });
+  const { count, error } = await head().eq('status', 'active');
+  if (!error) return count ?? 0;
+  // A HEAD request gets no error body, so a missing column shows as a bare error: count all
+  const all = await head();
+  if (all.error) throw all.error;
+  return all.count ?? 0;
 }
 
 /** Send the sign-up confirmation email again (admin panel). */
@@ -1175,4 +1245,97 @@ export async function setSetting(key, value) {
     .from('app_settings')
     .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
   if (error) throw error;
+}
+
+// ─── Admin tools: generic rows (migrations/008_admin_tools.sql) ─────────────
+// email_campaigns, email_suppressions, feedback, expenses — backend only.
+
+/** Every row of a table, 1000 at a time, newest `order` first. */
+async function allRows(table, columns, order, { max = 50_000 } = {}) {
+  const out = [];
+  for (let from = 0; from < max; from += 1000) {
+    let q = supabaseAdmin.from(table).select(columns);
+    if (order) q = q.order(order, { ascending: false });
+    const { data, error } = await q.range(from, from + 999);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+async function insertRow(table, row) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { data, error } = await supabaseAdmin.from(table).insert(row).select().single();
+  if (error) throw error;
+  return data;
+}
+
+async function updateRow(table, id, fields) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { data, error } = await supabaseAdmin.from(table).update(fields).eq('id', id).select().maybeSingle();
+  if (error) throw error;
+  return data;   // null: no such row
+}
+
+async function deleteRow(table, id) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { data, error } = await supabaseAdmin.from(table).delete().eq('id', id).select('id');
+  if (error) throw error;
+  return (data || []).length > 0;
+}
+
+// Emails sent from the panel
+export const insertCampaign = (row) => insertRow('email_campaigns', row);
+export const updateCampaign = (id, fields) => updateRow('email_campaigns', id, fields);
+export async function listCampaigns(limit = 100) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { data, error } = await supabaseAdmin.from('email_campaigns')
+    .select('id, created_at, finished_at, kind, audience, subject, recipients, sent, failed, status, error, created_by')
+    .order('created_at', { ascending: false }).limit(limit);
+  if (error) throw error;
+  return data || [];
+}
+export async function getCampaign(id) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { data, error } = await supabaseAdmin.from('email_campaigns').select('*').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+// Addresses that unsubscribed from announcements
+export async function listSuppressions() {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const rows = await allRows('email_suppressions', 'email, reason, created_at', 'created_at');
+  return rows;
+}
+export async function addSuppression(email, reason = 'unsubscribed') {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { error } = await supabaseAdmin.from('email_suppressions')
+    .upsert({ email, reason, created_at: new Date().toISOString() }, { onConflict: 'email' });
+  if (error) throw error;
+}
+export async function removeSuppression(email) {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const { error } = await supabaseAdmin.from('email_suppressions').delete().eq('email', email);
+  if (error) throw error;
+}
+
+// Feedback from the live map
+export const insertFeedback = (row) => insertRow('feedback', row);
+export const updateFeedback = (id, fields) => updateRow('feedback', id, fields);
+export const deleteFeedback = (id) => deleteRow('feedback', id);
+export async function listFeedback() {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  return allRows('feedback', 'id, created_at, user_id, email, kind, rating, message, page, user_agent, status, admin_note, replied_at', 'created_at', { max: 10_000 });
+}
+
+// Expenses (Accounting)
+export const insertExpense = (row) => insertRow('expenses', row);
+export const updateExpense = (id, fields) => updateRow('expenses', id, fields);
+export const deleteExpense = (id) => deleteRow('expenses', id);
+export async function listExpenses() {
+  if (!supabaseAdmin) throw new Error('Database not configured');
+  const rows = await allRows('expenses', 'id, created_at, date, vendor, category, description, amount, currency, recurring, ends_on', 'date');
+  return rows.map(r => ({ ...r, amount: Number(r.amount) }));
 }

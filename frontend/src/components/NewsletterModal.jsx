@@ -15,6 +15,7 @@ export default function NewsletterModal({ onClose }) {
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState('');
   const [done,    setDone]    = useState(false);
+  const [confirm, setConfirm] = useState(false);   // double opt-in: an email to click first
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -42,6 +43,8 @@ export default function NewsletterModal({ onClose }) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || `HTTP ${res.status}`);
       }
+      const data = await res.json().catch(() => ({}));
+      setConfirm(!!data.confirm);
       setDone(true);
     } catch (err) {
       setError(err.message || 'Subscription failed. Please try again.');
@@ -86,9 +89,11 @@ export default function NewsletterModal({ onClose }) {
           {done ? (
             <div className="text-center py-4 space-y-3">
               <div className="text-hud-green text-3xl">✓</div>
-              <div className="text-hud-green text-sm font-sans tracking-wider">SUBSCRIBED</div>
+              <div className="text-hud-green text-sm font-sans tracking-wider">{confirm ? 'CHECK YOUR INBOX' : 'SUBSCRIBED'}</div>
               <div className="text-hud-text text-xs font-sans">
-                Intel briefings will be sent to <span className="text-white">{email}</span>
+                {confirm
+                  ? <>We sent a confirmation link to <span className="text-white">{email}</span>. Click it to start getting the briefings.</>
+                  : <>Intel briefings will be sent to <span className="text-white">{email}</span></>}
               </div>
               <button
                 onClick={onClose}

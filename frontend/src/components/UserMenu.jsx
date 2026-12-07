@@ -18,7 +18,7 @@ const PRO_FEATURES = [
   'Advanced analytics',
 ];
 
-export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, isPro, onOpenPricing, onOpenAccount }) {
+export default function UserMenu({ user, onLogout, onOpenNewsletter, onOpenFeedback, profile, isPro, onOpenPricing, onOpenAccount }) {
   const [open, setOpen]               = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [portalError, setPortalError] = useState('');
@@ -243,6 +243,14 @@ export default function UserMenu({ user, onLogout, onOpenNewsletter, profile, is
                   onClick={() => { setOpen(false); onOpenNewsletter?.(); }}
                   color="amber"
                 />
+                {onOpenFeedback && (
+                  <ActionBtn
+                    icon="✎"
+                    label="Feedback"
+                    sub="Bugs, ideas, praise"
+                    onClick={() => { setOpen(false); onOpenFeedback(); }}
+                  />
+                )}
               </div>
 
               {/* Sign out */}

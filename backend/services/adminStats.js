@@ -42,15 +42,15 @@ export function monthsAgoStart(now, count) {
 
 // Statuses of a subscription that was (or still is) paid for; incomplete and
 // abandoned checkouts never were
-const COUNTS_AS_SUBSCRIBER = new Set(['active', 'trialing', 'past_due', 'unpaid', 'canceled']);
-const endOf = (s) => s.endedAt || (s.status === 'canceled' ? s.canceledAt : null);
+export const COUNTS_AS_SUBSCRIBER = new Set(['active', 'trialing', 'past_due', 'unpaid', 'canceled']);
+export const endOf = (s) => s.endedAt || (s.status === 'canceled' ? s.canceledAt : null);
 
 /**
  * Was the subscription paying at instant t? Active and past-due ones from
  * their start; ended ones from their start until they ended. Trials, unpaid
  * and incomplete ones do not count, as in the MRR.
  */
-function payingAt(s, t) {
+export function payingAt(s, t) {
   const start = Date.parse(s.created || '');
   if (Number.isFinite(start) && start > t) return false;
   if (s.status === 'active' || s.status === 'past_due') return true;
@@ -59,7 +59,7 @@ function payingAt(s, t) {
   return Number.isFinite(end) && end > t;
 }
 
-function mainCurrency(rows) {
+export function mainCurrency(rows) {
   const counts = new Map();
   for (const r of rows) if (r.currency) counts.set(r.currency, (counts.get(r.currency) || 0) + 1);
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'usd';

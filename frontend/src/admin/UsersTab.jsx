@@ -1,8 +1,11 @@
 // Accounts: search, plan, and the hand-run actions (give / remove Pro,
-// re-send the confirmation email). Paying users are managed in Stripe.
+// re-send the confirmation email, write an email). Paying users are managed
+// in Stripe.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminGet, adminSend, ago, day } from './adminApi.js';
-import { Button, DataTable, Notice, Panel } from './ui.jsx';
+import { Composer } from './Composer.jsx';
+import { downloadCsv } from './csv.js';
+import { Button, DataTable, Dialog, Notice, Panel } from './ui.jsx';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -34,6 +37,25 @@ function PlanCell({ u }) {
   return <span className="text-slate-400">Free</span>;
 }
 
+function EmailUser({ user, onClose }) {
+  const [mail, setMail] = useState(null);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    adminGet('/api/admin/email/status').then(setMail).catch(err => setError(err.message));
+  }, []);
+  return (
+    <Dialog title={`Email ${user.email}`} onClose={onClose} wide>
+      {error && <Notice level="critical">{error}</Notice>}
+      {sent && <Notice level="good">Sent. It is in the history under Email users.</Notice>}
+      {mail ? (
+        <Composer kind="users" lockedEmails={user.email} mail={{ configured: mail.configured, adminEmail: mail.adminEmail }}
+          onSent={() => setSent(true)} />
+      ) : !error && <p className="text-[12px] text-slate-400">Loading…</p>}
+    </Dialog>
+  );
+}
+
 export default function UsersTab() {
   const [state, setState] = useState({ loading: true, rows: [], total: 0, error: '' });
   const [query, setQuery] = useState('');
@@ -41,6 +63,7 @@ export default function UsersTab() {
   const [busy, setBusy] = useState(null);       // user id with an action running
   const [flash, setFlash] = useState(null);     // { level, text }
   const [shown, setShown] = useState(PAGE);
+  const [emailing, setEmailing] = useState(null);
 
   const load = useCallback(async () => {
     setState(s => ({ ...s, loading: true, error: '' }));
@@ -109,6 +132,16 @@ export default function UsersTab() {
         <span className="ml-auto text-[12px] text-slate-400">
           {state.loading ? 'Loading…' : `${rows.length} of ${state.total} accounts`}
         </span>
+        <Button onClick={() => downloadCsv('livewar3d-accounts.csv', rows, [
+          { label: 'email', value: u => u.email },
+          { label: 'signed up', value: u => u.createdAt },
+          { label: 'last login', value: u => u.lastSignInAt },
+          { label: 'email verified', value: u => (u.verified ? 'yes' : 'no') },
+          { label: 'plan', value: u => u.plan },
+          { label: 'pro source', value: u => u.source },
+          { label: 'pro until', value: u => u.expiresAt },
+          { label: 'sign-in method', value: u => u.provider },
+        ])} disabled={!rows.length}>CSV</Button>
         <Button onClick={load} disabled={state.loading}>Reload</Button>
       </div>
 
@@ -141,7 +174,9 @@ export default function UsersTab() {
               </div>
             )) },
             { key: 'actions', label: 'Actions', wide: true, render: u => (
-              u.source === 'stripe' ? <span className="text-slate-500">Managed in Stripe</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {u.email && <Button onClick={() => setEmailing(u)}>Email</Button>}
+                {u.source === 'stripe' ? <span className="text-slate-500">Pro managed in Stripe</span>
                 : u.admin ? <span className="text-slate-500">Always Pro</span>
                   : (
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -156,7 +191,8 @@ export default function UsersTab() {
                       </select>
                       {u.source === 'manual' && <Button kind="danger" onClick={() => revoke(u)} disabled={busy === u.id}>Remove Pro</Button>}
                     </div>
-                  )
+                  )}
+              </div>
             ) },
           ]}
           footer={rows.length > shown ? (
@@ -167,6 +203,7 @@ export default function UsersTab() {
           ) : null}
         />
       </Panel>
+      {emailing && <EmailUser user={emailing} onClose={() => setEmailing(null)} />}
     </div>
   );
 }

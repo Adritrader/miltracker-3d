@@ -201,12 +201,20 @@ export async function listPaidInvoices(since) {
     if (!inv.amount_paid) continue;
     out.push({
       id: inv.id,
+      number: inv.number || null,
       amount: inv.amount_paid / 100,
+      // Tax is null when Stripe Tax is off; subtotal is before tax and discounts
+      subtotal: inv.subtotal != null ? inv.subtotal / 100 : null,
+      tax: inv.tax != null ? inv.tax / 100 : null,
       currency: inv.currency,
       paidAt: toIso(inv.status_transitions?.paid_at || inv.created),
       email: inv.customer_email || null,
+      name: inv.customer_name || null,
+      country: inv.customer_address?.country || null,
       reason: inv.billing_reason || null,
       subscriptionId: typeof inv.subscription === 'string' ? inv.subscription : inv.subscription?.id || null,
+      pdf: inv.invoice_pdf || null,
+      url: inv.hosted_invoice_url || null,
     });
   }
   return out;

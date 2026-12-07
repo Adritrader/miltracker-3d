@@ -46,7 +46,7 @@ const Seg = ({ label, value, valueClass = 'text-hud-green', children }) => (
 // Small ghost buttons of the status bar
 const BAR_BTN = 'font-sans text-[11px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] text-slate-400 transition-colors duration-150';
 
-const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount = null, conflictCount = 0, connected = false, isMobile = false, onOpenLegal, onNewsletterOpen, speedUnit = 'kt', onToggleSpeedUnit, channelLive = false, onWatchLive }) => {
+const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount = null, conflictCount = 0, connected = false, isMobile = false, onOpenLegal, onNewsletterOpen, onFeedbackOpen, speedUnit = 'kt', onToggleSpeedUnit, channelLive = false, onWatchLive }) => {
   const [coords, setCoords]     = useState(null);   // { lat, lon }
   const [cameraAlt, setCamAlt]  = useState(null);
   const [utcTime, setUtcTime]   = useState('');
@@ -230,6 +230,15 @@ const CoordinateHUD = ({ viewer, aircraftCount = 0, shipCount = 0, liveShipCount
               className={`${BAR_BTN} hover:border-hud-amber/60 hover:text-hud-amber`}
             >
               ✉
+            </button>
+          )}
+          {onFeedbackOpen && (
+            <button
+              onClick={onFeedbackOpen}
+              title="Send us feedback: a bug, an idea…"
+              className={`${BAR_BTN} hover:border-hud-green/60 hover:text-hud-green`}
+            >
+              Feedback
             </button>
           )}
           <button

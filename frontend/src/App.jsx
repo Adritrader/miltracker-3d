@@ -48,6 +48,7 @@ const CameraModal = lazy(() => import('./components/CameraModal.jsx'));
 const LegalModal = lazy(() => import('./components/LegalModal.jsx'));
 const AuthModal = lazy(() => import('./components/AuthModal.jsx'));
 const NewsletterModal = lazy(() => import('./components/NewsletterModal.jsx'));
+const FeedbackModal = lazy(() => import('./components/FeedbackModal.jsx'));
 import SiteBanner from './components/SiteBanner.jsx';
 const AccountPanel = lazy(() => import('./components/AccountPanel.jsx'));
 
@@ -120,6 +121,7 @@ function App() {
   const [legalPage, setLegalPage] = useState(null); // 'privacy' | 'cookies' | 'terms'
   const [authOpen, setAuthOpen] = useState(false);
   const [newsletterOpen, setNewsletterOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   // /pro page buttons link to /?upgrade=annual|monthly: open the pricing modal
   const [pricingOpen, setPricingOpen] = useState(() => {
     try { return ['annual', 'monthly', '1'].includes(new URLSearchParams(window.location.search).get('upgrade')); }
@@ -495,6 +497,7 @@ function App() {
   const handleToggleSpeedUnit   = useCallback(() => setSpeedUnit(u => u === 'kt' ? 'kmh' : 'kt'), []);
   const handleToggleAltUnit     = useCallback(() => setAltUnit(u => u === 'ft' ? 'm' : 'ft'), []);
   const handleOpenNewsletter    = useCallback(() => setNewsletterOpen(true), []);
+  const handleOpenFeedback      = useCallback(() => setFeedbackOpen(true), []);
   const handleOpenAuth          = useCallback(() => setAuthOpen(true), []);
   const handleOpenPricing       = useCallback(() => setPricingOpen(true), []);
   const handleOpenAccount       = useCallback(() => setAccountOpen(true), []);
@@ -660,6 +663,7 @@ function App() {
         authUser={authUser}
         onLogout={handleLogout}
         onOpenNewsletter={handleOpenNewsletter}
+        onOpenFeedback={handleOpenFeedback}
         onOpenLegal={setLegalPage}
         isPro={isPro}
         profile={profile}
@@ -692,6 +696,7 @@ function App() {
           isMobile={isMobile}
           onSearchOpen={() => setSearchOpen(true)}
           onLoginClick={handleOpenAuth}
+          onOpenFeedback={handleOpenFeedback}
           isPro={isPro}
           authUser={authUser}
           onOpenPricing={handleOpenPricing}
@@ -871,6 +876,7 @@ function App() {
         isMobile={isMobile}
         onOpenLegal={setLegalPage}
         onNewsletterOpen={handleOpenNewsletter}
+        onFeedbackOpen={handleOpenFeedback}
         speedUnit={speedUnit}
         onToggleSpeedUnit={handleToggleSpeedUnit}
         channelLive={!!ownChannel?.live}
@@ -1015,6 +1021,13 @@ function App() {
       {newsletterOpen && (
         <Suspense fallback={null}>
         <NewsletterModal onClose={() => setNewsletterOpen(false)} />
+        </Suspense>
+      )}
+
+      {/* Feedback (read in /admin → Feedback) */}
+      {feedbackOpen && (
+        <Suspense fallback={null}>
+        <FeedbackModal onClose={() => setFeedbackOpen(false)} userEmail={authUser?.email || ''} />
         </Suspense>
       )}
 

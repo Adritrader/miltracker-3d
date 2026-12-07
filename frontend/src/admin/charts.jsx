@@ -2,17 +2,19 @@
 // they fit a phone as well as a wide screen.
 //   BarChart    an amount per period (one series), optional dashed average
 //   TrendChart  a level over time: line + area from zero, value at the end
-//   FlowChart   two counts per period: new above the axis, ended below
+//   FlowChart   two amounts per period: in above the axis, out below
+//   ForecastChart  a level, actual then projected: dashed line + scenario band
 //   Sparkline   the small trend inside a stat tile
 //   MeterList   named rows with a bar each (funnel, top pages, countries…)
-// Colours: blue #338ced (slot 1) and orange #e76624 (slot 2), checked with
-// the dataviz palette validator against the dark panel (#0c0f17). Text never
+// Colours: blue #338ced (slot 1), orange #e76624 (slot 2) and aqua #00a888
+// (slot 3), checked all-pairs with the dataviz palette validator against the
+// dark panel (#0c0f17). Text never
 // wears a series colour. Every chart has a tooltip for mouse, touch (drag
 // sideways) and keyboard (arrow keys), and a table view.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-export const COLORS = { blue: '#338ced', orange: '#e76624' };
-const HOVER = { [COLORS.blue]: '#6aaef2', [COLORS.orange]: '#f08a55' };
+export const COLORS = { blue: '#338ced', orange: '#e76624', aqua: '#00a888' };
+const HOVER = { [COLORS.blue]: '#6aaef2', [COLORS.orange]: '#f08a55', [COLORS.aqua]: '#33c2a5' };
 const GRID = '#1b2433';
 const ZERO = '#3a4a60';
 const AXIS = '#8391a7';
@@ -58,10 +60,16 @@ function niceScale(min, max, { integer = false, ticks = 4 } = {}) {
 
 const gutter = (labels) => Math.max(24, Math.ceil(Math.max(0, ...labels.map(l => String(l).length)) * DIGIT_W) + 10);
 
+/** Months ('YYYY-MM' keys) over more than one year: the x labels name the year where it changes. */
+const MONTH_KEY = /^\d{4}-\d{2}$/;
+const monthYears = (data) => data.length > 0 && data.every(d => MONTH_KEY.test(d.key))
+  && data[0].key.slice(0, 4) !== data[data.length - 1].key.slice(0, 4);
+
 /** Which columns get an x label: as many as fit without touching, always the latest. */
 function tickFilter(data, plotW) {
   const n = data.length;
-  const gap = Math.max(34, Math.max(0, ...data.map(d => String(d.tick ?? '').length)) * DIGIT_W + 16);
+  const extra = monthYears(data) ? 4 : 0;   // " ’27"
+  const gap = Math.max(34, (Math.max(0, ...data.map(d => String(d.tick ?? '').length)) + extra) * DIGIT_W + 16);
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / gap))));
   return (i) => (n - 1 - i) % every === 0;
 }
@@ -200,9 +208,14 @@ function YAxis({ ticks, y, x0, x1, format }) {
 }
 
 function XTicks({ data, x, show, height, width }) {
-  return data.map((d, i) => (show(i) ? (
-    <text key={d.key} x={x(i)} y={height - 6} textAnchor={tickAnchor(x(i), d.tick, width)} fontSize="11" fill={AXIS} fontFamily={FONT}>{d.tick}</text>
-  ) : null));
+  const years = monthYears(data);
+  let year = null;
+  return data.map((d, i) => {
+    if (!show(i)) return null;
+    let text = d.tick;
+    if (years && d.key.slice(0, 4) !== year) { year = d.key.slice(0, 4); text = `${d.tick} ’${year.slice(2)}`; }
+    return <text key={d.key} x={x(i)} y={height - 6} textAnchor={tickAnchor(x(i), text, width)} fontSize="11" fill={AXIS} fontFamily={FONT}>{text}</text>;
+  });
 }
 
 const svgProps = (label, n) => ({
@@ -333,16 +346,19 @@ export function TrendChart({ data, format = String, title, sub, height = 200, in
 }
 
 /**
- * Two counts per period on one axis: `up` above zero (blue), `down` below
- * (orange), e.g. subscriptions started and ended. data: [{ key, tick, label, up, down }].
+ * Two amounts per period on one axis: `up` above zero (blue), `down` below
+ * (orange), e.g. subscriptions started and ended, or income and expenses.
+ * data: [{ key, tick, label, up, down, note? }]. format(value, axis) for
+ * money; counts by default.
  */
-export function FlowChart({ data, title, sub, height = 200, upName = 'New', downName = 'Ended' }) {
+export function FlowChart({ data, title, sub, height = 200, upName = 'New', downName = 'Ended', format = null }) {
   const [ref, width] = useWidth();
   const n = data.length;
   const ups = data.map(d => Number(d.up) || 0);
   const downs = data.map(d => Number(d.down) || 0);
-  const { lo, hi, ticks } = niceScale(-Math.max(0, ...downs), Math.max(0, ...ups), { integer: true, ticks: height < 170 ? 3 : 4 });
-  const fmt = (v) => String(Math.abs(Math.round(v)));
+  const { lo, hi, ticks } = niceScale(-Math.max(0, ...downs), Math.max(0, ...ups), { integer: !format, ticks: height < 170 ? 3 : 4 });
+  const show = (v, axis = false) => (format ? format(Math.abs(v), axis) : String(Math.abs(Math.round(v))));
+  const fmt = (v) => show(v, true);
   const pad = { top: 12, right: 4, bottom: 22, left: gutter(ticks.map(fmt)) };
   const plotW = Math.max(1, width - pad.left - pad.right);
   const plotH = height - pad.top - pad.bottom;
@@ -357,9 +373,9 @@ export function FlowChart({ data, title, sub, height = 200, upName = 'New', down
   return (
     <Frame
       title={title} sub={sub}
-      legend={<><Swatch color={COLORS.blue}>{upName} {sum(ups)}</Swatch><Swatch color={COLORS.orange}>{downName} {sum(downs)}</Swatch></>}
-      live={h ? `${h.label}: ${ups[hover]} ${upName.toLowerCase()}, ${downs[hover]} ${downName.toLowerCase()}` : ''}
-      table={<ChartTable head={['', upName, downName]} rows={data.map((d, i) => [d.label, ups[i], downs[i]])} />}
+      legend={<><Swatch color={COLORS.blue}>{upName} {show(sum(ups))}</Swatch><Swatch color={COLORS.orange}>{downName} {show(sum(downs))}</Swatch></>}
+      live={h ? `${h.label}: ${show(ups[hover])} ${upName.toLowerCase()}, ${show(downs[hover])} ${downName.toLowerCase()}` : ''}
+      table={<ChartTable head={['', upName, downName]} rows={data.map((d, i) => [d.label, show(ups[i]), show(downs[i])])} />}
     >
       <div ref={ref} className="relative w-full" style={{ height }}>
         {width > 0 && (
@@ -377,8 +393,100 @@ export function FlowChart({ data, title, sub, height = 200, upName = 'New', down
           </svg>
         )}
         {h && (
-          <Tooltip x={cx(hover)} y={pad.top + plotH / 2} width={width} title={h.label}
-            rows={[{ value: ups[hover], name: upName, color: COLORS.blue }, { value: downs[hover], name: downName, color: COLORS.orange }]} />
+          <Tooltip x={cx(hover)} y={pad.top + plotH / 2} width={width} title={h.label} note={h.note}
+            rows={[{ value: show(ups[hover]), name: upName, color: COLORS.blue }, { value: show(downs[hover]), name: downName, color: COLORS.orange }]} />
+        )}
+      </div>
+    </Frame>
+  );
+}
+
+function LineKey({ dashed = false, text }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <svg width="18" height="4" aria-hidden="true"><line x1="0" x2="18" y1="2" y2="2" stroke={COLORS.blue} strokeWidth="2" strokeDasharray={dashed ? '4 3' : undefined} /></svg>
+      {text}
+    </span>
+  );
+}
+
+/**
+ * A level that is measured up to now and projected after: solid line for
+ * the actual values, dashed for the expected projection, and a light band
+ * between the cautious and strong scenarios. One hue; the styles carry the
+ * meaning and the legend names them.
+ * data: [{ key, tick, label, actual?, base?, low?, high?, note? }] — the
+ * last actual point should also carry base/low/high so the lines join.
+ */
+export function ForecastChart({ data, format = String, title, sub, height = 240, integer = false, name = 'Value' }) {
+  const [ref, width] = useWidth();
+  const n = data.length;
+  const num = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const all = data.flatMap(d => [num(d.actual), num(d.base), num(d.low), num(d.high)]).filter(v => v != null);
+  const { lo, hi, ticks } = niceScale(0, Math.max(0, ...all), { integer, ticks: height < 170 ? 3 : 4 });
+  const pad = { top: 22, right: 8, bottom: 22, left: gutter(ticks.map(v => format(v, true))) };
+  const plotW = Math.max(1, width - pad.left - pad.right);
+  const plotH = height - pad.top - pad.bottom;
+  const y = (v) => pad.top + plotH - ((v - lo) / (hi - lo)) * plotH;
+  const step = n > 1 ? plotW / (n - 1) : 0;
+  const px = (i) => (n > 1 ? pad.left + step * i : pad.left + plotW / 2);
+  const [hover, scrub] = useScrub(n, (x) => (n > 1 ? Math.round((x - pad.left) / step) : 0), ref);
+  const path = (key) => {
+    let d = '';
+    data.forEach((p, i) => { const v = num(p[key]); if (v != null) d += `${d ? 'L' : 'M'}${px(i).toFixed(1)},${y(v).toFixed(1)}`; });
+    return d;
+  };
+  const bandIdx = data.map((p, i) => i).filter(i => num(data[i].low) != null && num(data[i].high) != null);
+  const band = bandIdx.length > 1
+    ? `${bandIdx.map((i, k) => `${k ? 'L' : 'M'}${px(i).toFixed(1)},${y(num(data[i].high)).toFixed(1)}`).join('')}${[...bandIdx].reverse().map(i => `L${px(i).toFixed(1)},${y(num(data[i].low)).toFixed(1)}`).join('')}Z`
+    : '';
+  const lastBase = [...data.keys()].reverse().find(i => num(data[i].base) != null);
+  const lastActual = [...data.keys()].reverse().find(i => num(data[i].actual) != null);
+  const h = hover != null ? data[hover] : null;
+  const tipRows = h ? [
+    num(h.actual) != null && { value: format(num(h.actual)), name: 'actual', color: COLORS.blue, shape: 'line' },
+    num(h.base) != null && num(h.actual) == null && { value: format(num(h.base)), name: 'expected', color: COLORS.blue, shape: 'line' },
+  ].filter(Boolean) : [];
+  const tipNote = h && num(h.low) != null && num(h.actual) == null ? `Range ${format(num(h.low))} – ${format(num(h.high))}${h.note ? ` · ${h.note}` : ''}` : h?.note;
+  const hy = h ? y(num(h.actual) ?? num(h.base) ?? 0) : 0;
+
+  return (
+    <Frame
+      title={title} sub={sub}
+      legend={<>
+        <LineKey text="Actual" />
+        <LineKey dashed text="Expected" />
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-3.5 h-2.5 rounded-sm" style={{ background: COLORS.blue, opacity: 0.25 }} />Cautious – strong</span>
+      </>}
+      live={h ? `${h.label}: ${tipRows.map(r => `${r.value} ${r.name}`).join(', ')}` : ''}
+      table={<ChartTable head={['', `${name} actual`, 'Expected', 'Cautious', 'Strong']} rows={data.map(d => [
+        d.label, num(d.actual) != null ? format(num(d.actual)) : '', num(d.base) != null ? format(num(d.base)) : '',
+        num(d.low) != null ? format(num(d.low)) : '', num(d.high) != null ? format(num(d.high)) : '',
+      ])} />}
+    >
+      <div ref={ref} className="relative w-full" style={{ height }}>
+        {width > 0 && n > 0 && (
+          <svg width={width} height={height} {...svgProps(title, n)} {...scrub}>
+            <YAxis ticks={ticks} y={y} x0={pad.left} x1={width - pad.right} format={(v) => format(v, true)} />
+            {band && <path d={band} fill={COLORS.blue} opacity="0.16" />}
+            <path d={path('base')} fill="none" stroke={COLORS.blue} strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
+            <path d={path('actual')} fill="none" stroke={COLORS.blue} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            <XTicks data={data} x={px} show={tickFilter(data, plotW)} height={height} width={width} />
+            {hover != null && <line x1={px(hover)} x2={px(hover)} y1={pad.top} y2={y(0)} stroke={ZERO} strokeWidth="1" />}
+            {lastActual != null && <circle cx={px(lastActual)} cy={y(num(data[lastActual].actual))} r="4" fill={COLORS.blue} stroke={SURFACE} strokeWidth="2" />}
+            {lastBase != null && lastBase !== lastActual && (
+              <>
+                <circle cx={px(lastBase)} cy={y(num(data[lastBase].base))} r="4" fill={SURFACE} stroke={COLORS.blue} strokeWidth="2" />
+                {hover !== lastBase && (
+                  <text x={px(lastBase) - 8} y={y(num(data[lastBase].base)) - 10} textAnchor="end" fontSize="11" fill={LABEL} fontFamily={FONT} {...HALO}>{format(num(data[lastBase].base))}</text>
+                )}
+              </>
+            )}
+            {hover != null && <circle cx={px(hover)} cy={hy} r="4" fill={num(h.actual) != null ? COLORS.blue : SURFACE} stroke={num(h.actual) != null ? SURFACE : COLORS.blue} strokeWidth="2" />}
+          </svg>
+        )}
+        {h && tipRows.length > 0 && (
+          <Tooltip x={px(hover)} y={Math.min(height - 30, Math.max(30, hy))} width={width} rows={tipRows} title={h.label} note={tipNote} />
         )}
       </div>
     </Frame>
