@@ -20,7 +20,8 @@ import { authFetch } from '../utils/authFetch.js';
 import { getShipWikiTitle } from '../utils/shipWiki.js';
 
 import { BACKEND } from '../utils/config.js';
-import { formatUsd, formatCount, FORCES_COLOR } from '../utils/militaryStrength.js';
+import { FORCES_COLOR } from '../utils/militaryStrength.js';
+import ForcesCard from './ForcesCard.jsx';
 
 const Row = ({ label, value, highlight }) => (
   <div className="flex justify-between items-center py-px border-b border-hud-border/40">
@@ -29,80 +30,6 @@ const Row = ({ label, value, highlight }) => (
   </div>
 );
 
-// ── Military strength of a country (CountryForcesLayer) ─────────────────────
-const ForcesHeading = ({ children, source }) => (
-  <div className="flex items-baseline justify-between gap-2 pt-2 pb-0.5">
-    <span className="hud-label text-[11px] text-violet-300">{children}</span>
-    {source && <span className="font-sans text-[10px] text-hud-muted">{source}</span>}
-  </div>
-);
-const SHIPS = [
-  ['carriers', 'AIRCRAFT CARRIERS'], ['cruisers', 'CRUISERS'], ['destroyers', 'DESTROYERS'], ['frigates', 'FRIGATES'],
-  ['corvettes', 'CORVETTES'], ['amphibious', 'AMPHIBIOUS SHIPS'],
-];
-function ForcesBody({ entity: c }) {
-  const e = c.equipment || {};
-  const notes = e.notes || {};
-  const withNote = (k) => (notes[k] ? `${formatCount(e[k])} (${notes[k].toLowerCase()})` : formatCount(e[k]));
-  const subs = (e.subsNuclear || 0) + (e.subsOther || 0);
-  const ships = SHIPS.filter(([k]) => e[k] > 0);
-  const p = c.personnel;
-  const src = Object.fromEntries((c.sources || []).map(s => [s.id, s]));
-  return (
-    <>
-      <ForcesHeading source={c.spending ? `SIPRI ${c.spending.year}` : null}>SPENDING</ForcesHeading>
-      {c.spending ? (
-        <>
-          <Row label="PER YEAR" value={formatUsd(c.spending.usd)} highlight="text-violet-200" />
-          {c.spending.pctGdp != null && <Row label="SHARE OF GDP" value={`${c.spending.pctGdp}%`} />}
-          {c.rank && <Row label="WORLD RANK" value={`#${c.rank}`} />}
-        </>
-      ) : (
-        <p className="text-hud-text text-xs py-1">Not reported in the SIPRI figures published by the World Bank.</p>
-      )}
-
-      {p && (
-        <>
-          <ForcesHeading source={p.year ? `IISS ${p.year}` : 'IISS'}>PERSONNEL</ForcesHeading>
-          <Row label="ACTIVE" value={formatCount(p.active)} highlight="text-violet-200" />
-          <Row label="RESERVE" value={formatCount(p.reserve)} />
-          <Row label="PARAMILITARY" value={formatCount(p.paramilitary)} />
-        </>
-      )}
-
-      {c.equipment && (
-        <>
-          <ForcesHeading source="approx. · IISS 2020, Flight Global 2023">EQUIPMENT</ForcesHeading>
-          <Row label="COMBAT AIRCRAFT" value={formatCount(e.combatAircraft)} />
-          <Row label="ATTACK HELICOPTERS" value={formatCount(e.attackHelicopters)} />
-          <Row label="MAIN BATTLE TANKS" value={formatCount(e.tanks)} />
-          {ships.map(([k, label]) => <Row key={k} label={label} value={withNote(k)} />)}
-          {subs > 0 && <Row label="SUBMARINES" value={e.subsNuclear ? `${formatCount(subs)} (${formatCount(e.subsNuclear)} nuclear)` : formatCount(subs)} />}
-          {!ships.length && !subs && <Row label="MAJOR WARSHIPS" value="None" />}
-          {c.note && <p className="text-amber-200/80 text-[11px] leading-snug pt-1">{c.note}</p>}
-        </>
-      )}
-
-      {c.nuclear && (
-        <>
-          <ForcesHeading source={c.nuclear.year ? `SIPRI ${c.nuclear.year}` : 'SIPRI'}>NUCLEAR WARHEADS</ForcesHeading>
-          <Row label="STOCKPILE" value={formatCount(c.nuclear.total)} highlight="text-amber-300" />
-          <Row label="DEPLOYED" value={formatCount(c.nuclear.deployed)} />
-        </>
-      )}
-
-      <p className="text-hud-muted text-[10px] leading-snug pt-2">
-        Approximate public estimates.{' '}
-        {[c.spending && 'spending', p && 'personnel', c.equipment && 'equipment', c.nuclear && 'nuclear'].filter(id => id && src[id]).map((id, i) => (
-          <span key={id}>{i ? ' · ' : ''}<a href={src[id].url} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{src[id].name}</a></span>
-        ))}
-        {src.equipment ? ` (${src.equipment.licence}).` : ''}
-      </p>
-    </>
-  );
-}
-
-/** Compact image banner shown at the top of every popup */
 const EntityImage = ({ src, alt, pending = false, credit = null }) => {
   const [state, setState] = useState('loading'); // loading | ok | err
   useEffect(() => { setState('loading'); }, [src]);
@@ -506,7 +433,7 @@ const EntityPopup = ({ entity, viewer, onClose, isMobile = false, trackedList = 
           {/* COUNTRY MILITARY STRENGTH */}
           {isForces && (
             <>
-              <ForcesBody entity={entity} />
+              <ForcesCard entity={entity} />
               {wikiBlurb}
             </>
           )}

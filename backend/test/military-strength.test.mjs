@@ -66,3 +66,31 @@ test('the main powers have personnel and equipment figures', () => {
   assert.match(byIso.RUS.note, /2022/);
   assert.match(byIso.UKR.note, /2022/);
 });
+
+test('card rankings: largest figure, places with ties, nothing for zero', async () => {
+  const { rankings, forcesCards, formatCompact } = await import('../../frontend/src/utils/militaryStrength.js');
+  const r = rankings([
+    { iso3: 'A', equipment: { tanks: 10, carriers: 0 } },
+    { iso3: 'B', equipment: { tanks: 30, carriers: 2 } },
+    { iso3: 'C', equipment: { tanks: 10, carriers: 0 } },
+  ]);
+  assert.equal(r.tanks.max, 30);
+  assert.equal(r.tanks.leader, 'B');
+  assert.deepEqual(r.tanks.rank, { B: 1, A: 2, C: 2 });
+  assert.deepEqual(r.carriers.rank, { B: 1 });
+  const cards = forcesCards(data);
+  assert.equal(cards.USA.stats.spending.rank, 1);
+  assert.equal(cards.RUS.stats.warheads.rank, 1);
+  assert.equal(cards.ESP.stats.warheads.rank, null);
+  assert.equal(cards.ESP.countryCount, data.countries.length);
+  assert.deepEqual([1134000, 13800, 122200, 5750].map(formatCompact), ['1.13M', '13.8k', '122k', '5,750']);
+});
+
+test('every silhouette the card uses is drawn', async () => {
+  const { SILHOUETTES, silhouetteSvg } = await import('../../frontend/src/utils/forceSilhouettes.js');
+  for (const k of ['fighter', 'helicopter', 'tank', 'carrier', 'destroyer', 'frigate', 'corvette', 'submarine', 'amphibious', 'soldier', 'nuclear']) {
+    assert.ok(SILHOUETTES[k]?.paths.length, k);
+    assert.ok(SILHOUETTES[k].paths.every(d => /^M[\d.,\s\-A-Za-z]+$/.test(d) && !d.includes('NaN')), k);
+    assert.match(silhouetteSvg(k), /^<svg [^>]*viewBox="0 0 \d+ \d+"/);
+  }
+});
